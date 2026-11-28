@@ -130,9 +130,9 @@
   <label>Groq API key (main brain; free from console.groq.com/keys; stored only in this browser)</label>
   <input type="password" id="sGroq" placeholder="gsk_...">
   <div style="margin-top:6px"><button id="sGroqTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Groq key</button></div>
-  <small id="sGroqMsg">Paste the key, press Test, then Save. Every agent uses Groq automatically. Your key is sent only to api.groq.com.</small>
-  <label>Gemini API key (optional backup, used if Groq is busy; free from aistudio.google.com/apikey)</label>
-  <input type="password" id="sKey" placeholder="optional">
+  <small id="sGroqMsg">Paste the key, press Test, then Save. JARVIS and ULTRON use Groq automatically; the other agents use Gemini. Your key is sent only to api.groq.com.</small>
+  <label>Gemini API key (FRIDAY, KHONSHU and VISION use it, and it is the backup for JARVIS and ULTRON; free from aistudio.google.com/apikey)</label>
+  <input type="password" id="sKey" placeholder="AIza...">
   <label>Your name</label>
   <input type="text" id="sName">
   <label>GitHub token (lets ULTRON read your repos and propose changes as pull requests)</label>

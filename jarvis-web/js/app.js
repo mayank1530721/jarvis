@@ -25,7 +25,8 @@
     return { ...cfg(), model: m, base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: fb };
   };
   // Groq is the main brain whenever a Groq key is saved (unless the agent has its own endpoint). Gemini is the backup.
-  const usesGroq = id => { const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && (!p.model || p.provider === "groq")); };
+  const GROQ_AGENTS = ["jarvis", "ultron"];   // the others stay on Gemini
+  const usesGroq = id => { if (!GROQ_AGENTS.includes(id)) return false; const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && !p.model); };
   function cfgFor(id) {
     const c = cfg(), p = J.prefs.get(id);
     if (usesGroq(id)) return groqCfg(p.model && !/^gemini/i.test(p.model) ? p.model : "");
@@ -536,6 +537,7 @@
   // The other provider to try if the first fails. Only JARVIS and ULTRON can use Groq. If one of them uses Groq, the shared provider
   // is the backup; if one uses the shared provider and a Groq key is saved, Groq is the backup.
   function altFor(id) {
+    if (!GROQ_AGENTS.includes(id)) return null;
     const p = J.prefs.get(id), shared = cfg();
     if (usesGroq(id)) return shared.key ? { cfg: shared, label: "Gemini" } : null;
     if (!p.base && !p.key && groqKey()) return { cfg: groqCfg(), label: "Groq" };
@@ -1217,7 +1219,7 @@
     $("sPersonaLabel").textContent = a.name + " personality";
     $("sVoiceHeading").textContent = a.name + " VOICE";
     $("aProvider").value = d.provider || "shared";
-    $("aProvider").disabled = false;
+    $("aProvider").disabled = !GROQ_AGENTS.includes(draftAgent);
     $("aModel").value = d.model; $("aBase").value = d.base; $("aKey").value = d.key;
     const usingGroq = $("aProvider").value === "groq";
     $("aModel").placeholder = usingGroq ? "default llama-3.3-70b-versatile; for coding try openai/gpt-oss-120b" : "e.g. qwen2.5-coder:32b";
