@@ -519,11 +519,11 @@
   const GH_TOOLS = [
     { type: "function", function: { name: "github_repos", description: "List the user's GitHub repositories (name, default branch, private or public)." } },
     { type: "function", function: { name: "github_read", description: "Read one file, or list a folder, in a GitHub repository. Read before you change anything.",
-        parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, path: { type: "string", description: "File or folder path. Empty for the repository root." }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." } }, required: ["repo"] } } },
-    { type: "function", function: { name: "github_propose_change", description: "Propose changes to files in a repository. The user sees exactly what will change and must approve; it is then committed to a NEW branch with a pull request. It never changes the default branch and never merges. Give the COMPLETE new content of each file, not a patch. Only call when the user asked for a change.",
+        parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, path: { type: "string", description: "File or folder path. Empty for the repository root." }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." }, start: { type: "number", description: "Character to start reading from, for long files. The result tells you the next value." } }, required: ["repo"] } } },
+    { type: "function", function: { name: "github_propose_change", description: "Propose changes to files in a repository. The user sees exactly what will change and must approve; it is then committed to a NEW branch with a pull request. It never changes the default branch and never merges. For each file give EITHER the complete new content, OR find + replace to change one exact piece of text that appears once in the file (best for small edits in big files). Only call when the user asked for a change.",
         parameters: { type: "object", properties: {
           repo: { type: "string", description: "owner/name" }, message: { type: "string", description: "Short commit message." }, branch: { type: "string", description: "Short branch name; ultron/ is added." },
-          files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string", description: "Full new file content." } }, required: ["path", "content"] } },
+          files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string", description: "Full new file content (omit when using find/replace)." }, find: { type: "string", description: "Exact text to replace; must appear exactly once in the existing file." }, replace: { type: "string", description: "Text that replaces it." } }, required: ["path"] } },
           pr_title: { type: "string" }, pr_body: { type: "string", description: "What changed and why." } }, required: ["repo", "message", "files"] } } }
   ];
   // The other provider to try if the first fails. Only JARVIS and ULTRON can use Groq. If one of them uses Groq, the shared provider
@@ -631,13 +631,14 @@
       const list = await J.github.repos(ghToken());
       return list.length ? list.map(r => r.name + " (" + (r.private ? "private" : "public") + ", default " + r.branch + ")").join("\n") : "The token can see no repositories. Give it access to some on GitHub.";
     },
-    github_read: async ({ repo, path, ref }) => {
-      const r = await J.github.read(ghToken(), repo, path || "", ref);
+    github_read: async ({ repo, path, ref, start }) => {
+      const r = await J.github.read(ghToken(), repo, path || "", ref, start);
       logActivity("Read " + repo + "/" + (path || ""), S.agent);
-      return r.type === "dir" ? "Folder:\n" + r.entries.join("\n") : r.text + (r.truncated ? "\n[truncated: file is " + r.size + " bytes; ask for a narrower file]" : "");
+      return r.type === "dir" ? "Folder:\n" + r.entries.join("\n") : r.text + (r.truncated ? "\n[Part of the file only: characters " + r.from + " to " + r.next + " of " + r.chars + ". Call github_read again with start=" + r.next + " to continue. Do not rewrite the whole file from a partial read; use find/replace for edits.]" : "");
     },
     github_propose_change: async a => {
-      const p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body });
+      let p;
+      try { p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body }); } catch (e) { return "The change was not made: " + e.message; }
       if (!(await askChange(J.github.describe(p)))) { logActivity("Change declined", S.agent); return "The user declined, so nothing was changed."; }
       const r = await J.github.apply(ghToken(), p);
       logActivity("Opened " + (r.pr ? "pull request" : "branch") + " on " + p.owner + "/" + p.repo, S.agent);
@@ -1020,7 +1021,51 @@
     }
     if (S.carry) { const job = S.carry; S.carry = null; await send(job); }
   }
+  // ---------- council: agents really talk to each other ----------
+  // JARVIS runs the turns himself, in a fixed order, so it does not depend on a model choosing to call a tool.
+  // Each agent reads everything said so far and replies in their own voice; then JARVIS sums up.
+  const COUNCIL_RE = /^\s*(?:\/(?:council|huddle|roundtable)\b|(?:council|huddle|roundtable)\s*:)\s*(.*)$/is;
+  async function runCouncil(topic, rounds) {
+    if (S.privateChat) { add("sys", "The council is not available during a private chat."); return; }
+    topic = String(topic || "").trim();
+    if (!topic) { add("sys", "Tell me what the council should discuss, for example: council should we make a Roblox obby or a tycoon first?"); return; }
+    const seats = ["ultron", "khonshu", "vision", "friday"].filter(x => agent(x).status === "online" && cfgFor(x).key);
+    if (seats.length < 2) { add("sys", "The council needs at least two agents with a working AI key."); return; }
+    S.busy = true; S.query = topic; setState("thinking");
+    add("me", "council: " + topic);
+    const said = [];
+    const transcript = () => said.length ? said.map(s => s.name + ": " + s.text).join("\n\n") : "(nobody has spoken yet)";
+    try {
+      for (let r = 0; r < rounds; r++) {
+        for (const id of seats) {
+          const a = agent(id);
+          const note = add("sys", a.name + " is thinking...");
+          const sys = J.prefs.get(id).persona + "\n" + J.STYLE + "\nYou are in a council meeting with " + seats.filter(x => x !== id).map(x => agent(x).name).join(", ") + ", called by JARVIS for the user. " +
+            (r === 0 ? "Give your view on the topic from your own specialty." : "Round " + (r + 1) + ": react to what the others said. Name who you agree or disagree with and why, and move toward a decision.") +
+            " Plain text, under 90 words, in your own voice. No tools, no formal verdict block. Never claim anyone said something they did not say.";
+          try {
+            const msg = await J.model.call({ cfg: cfgFor(id), alt: altFor(id), system: sys, tools: [], status: () => {}, history: [{ role: "user", content: "Topic: " + topic + "\n\nSo far:\n" + transcript() }] });
+            const text = String(msg.content || "").trim() || "(no answer)";
+            note.remove(); add("sys", a.name + ": " + text); said.push({ name: a.name, text }); logActivity(a.name + " spoke in the council", id);
+          } catch (e) { note.remove(); add("sys", a.name + " could not answer: " + e.message); }
+        }
+      }
+      if (said.length) {
+        const wrap = add("sys", "JARVIS is summing up...");
+        try {
+          const msg = await J.model.call({ cfg: cfgFor("jarvis"), alt: altFor("jarvis"), tools: [], status: () => {},
+            system: J.prefs.get("jarvis").persona + "\n" + J.STYLE + "\nThe council just met. Sum up for the user in under 100 words: where they agree, where they split, and what you recommend doing next. Only use what was actually said.",
+            history: [{ role: "user", content: "Topic: " + topic + "\n\n" + transcript() }] });
+          wrap.remove();
+          const out = String(msg.content || "").trim();
+          if (out) { add("ai", out); say(out, "jarvis"); const h = hist(S.agent); h.push({ role: "user", content: "[Council on: " + topic + "]\n" + transcript() }, { role: "assistant", content: out }); saveHist(S.agent); }
+        } catch (e) { wrap.remove(); add("sys", "JARVIS could not sum up: " + e.message); }
+      }
+    } finally { S.busy = false; renderAgents(); if (!S.speaking) setState("idle"); }
+  }
   async function handleCommand(text) {
+    const cm = COUNCIL_RE.exec(text);
+    if (cm) { await runCouncil(cm[1], /\b(debate|rounds?|long)\b/i.test(text) ? 3 : 2); return true; }
     const it = J.parseIntent(text, { pending: S.pending ? S.pending.agent : null, active: S.agent, last: S.last });
     if (!it) return false;
     if (it.type === "cancel" && it.passthrough) { clearPending(); return false; }
@@ -1083,7 +1128,7 @@
     add("me", text); h.push({ role: "user", content: text });
     renderVitals();
     const thinking = add("sys", "...");
-    const maxSteps = (id === "ultron" && handsToken()) ? 30 : 8;   // a build-test-fix loop needs more rounds than a chat
+    const maxSteps = id === "ultron" ? 40 : 14;   // a build-test-fix loop needs more rounds than a chat
     try {
       let finished = false;
       for (let step = 0; step < maxSteps; step++) {
@@ -1117,7 +1162,7 @@
       }
       if (!finished) {
         thinking.remove();
-        const note = maxSteps > 8 ? "I've hit my step limit for one request. Everything so far is saved in the workspace; say 'continue' and I'll pick up from here." : "I ran out of steps on that one. Try asking again, a bit more simply.";
+        const note = "I've used all " + maxSteps + " steps on this one. Everything so far is kept; say 'continue' and I'll pick up where I stopped.";
         add("ai", note); h.push({ role: "assistant", content: note });
       }
     } catch (e) {
@@ -1177,6 +1222,13 @@
     for (const b of $("sAgentPick").children) b.classList.toggle("on", b.dataset.id === draftAgent);
   }
   // ---------- storage info, backup and restore ----------
+  $("sTestGh").onclick = async () => {
+    const out = $("sTestGhOut"), tok = $("sGithub").value.trim();
+    if (!tok) { out.textContent = "Paste a token above first."; return; }
+    out.textContent = "Testing...";
+    try { const r = await J.github.check(tok, ""); out.textContent = (r.ok ? "OK. " : "Problem. ") + r.text; }
+    catch (e) { out.textContent = "Test failed: " + e.message; }
+  };
   const SECRET_KEYS = /^jarvis\.(cfg|groqKey|uplika|uplikaRelay|github|agentToken|agentBase|agentprefs)$/;
   async function renderStorageInfo() {
     let t = J.kv.mode() === "indexeddb" ? "Stored in this browser's database (IndexedDB)." : "Stored in the browser's small localStorage (about 5 MB); IndexedDB isn't available here.";

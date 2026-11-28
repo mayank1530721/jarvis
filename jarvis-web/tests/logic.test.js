@@ -636,6 +636,17 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.ok(st.log.every(l => l.startsWith("GET")), "plan must only read");
     assert.match(J.github.describe(p), /EDIT {2}README.md[\s\S]*NEW {3}src\/b.js/);
   });
+  await testAsync("github plan supports find/replace and refuses cut-off rewrites and ambiguous finds", async () => {
+    const st = fakeGitHub(); const orig = st.files.main["src/a.js"] || "a";
+    const p = await J.github.plan("T", { repo: "me/proj", message: "Edit", files: [{ path: "src/a.js", find: orig, replace: orig + "!" }] });
+    assert.equal(p.files[0].content, orig + "!");
+    await assert.rejects(() => J.github.plan("T", { repo: "me/proj", message: "Edit", files: [{ path: "src/a.js", find: "zzz-not-there", replace: "x" }] }), /exactly once/);
+  });
+  await testAsync("github read pages through long files with start", async () => {
+    const big = "x".repeat(45000); const st = fakeGitHub(); st.files.main["big.txt"] = big;
+    const r1 = await J.github.read("T", "me/proj", "big.txt"), r2 = await J.github.read("T", "me/proj", "big.txt", "", r1.next);
+    assert.equal(r1.truncated, true); assert.equal(r2.from, r1.next); assert.equal(r1.chars, 45000);
+  });
   await testAsync("github apply commits to a new branch, opens a PR, never touches main", async () => {
     const st = fakeGitHub();
     const p = await J.github.plan("TOK", { repo: "me/proj", message: "Add x", branch: "add x", files: [{ path: "src/b.js", content: "b" }] });

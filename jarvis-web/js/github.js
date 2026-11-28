@@ -5,7 +5,7 @@
   "use strict";
   var J = root.J = root.J || {};
   var API = "https://api.github.com";
-  var MAX_FILES = 10, MAX_FILE = 200000, MAX_READ = 12000;
+  var MAX_FILES = 10, MAX_FILE = 200000, MAX_READ = 20000;
 
   function b64enc(text) {
     var bytes = new TextEncoder().encode(text), bin = "";
@@ -60,15 +60,15 @@
   }
 
   // A file's text, or a directory's entries.
-  async function read(token, repo, path, ref) {
+  async function read(token, repo, path, ref, start) {
     var r = need(repo), p = path ? safePath(path) : "";
     if (path && p === null) throw new Error("That path is not allowed.");
     var q = ref ? "?ref=" + encodeURIComponent(ref) : "";
     var d = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/contents/" + (p ? enc(p) : "") + q);
     if (Array.isArray(d)) return { type: "dir", entries: d.map(function (e) { return e.name + (e.type === "dir" ? "/" : ""); }) };
     if (d.type !== "file" || d.encoding !== "base64") return { type: d.type || "other", text: "(not a text file)", sha: d.sha };
-    var text = b64dec(d.content);
-    return { type: "file", text: text.slice(0, MAX_READ), truncated: text.length > MAX_READ, size: d.size, sha: d.sha };
+    var text = b64dec(d.content), from = Math.max(0, Number(start) || 0);
+    return { type: "file", text: text.slice(from, from + MAX_READ), truncated: text.length > from + MAX_READ, next: from + MAX_READ, from: from, size: d.size, chars: text.length, sha: d.sha };
   }
 
   // Work out exactly what a change would do, without changing anything.
@@ -81,13 +81,22 @@
     for (var i = 0; i < files.length; i++) {
       var path = safePath(files[i].path), content = String(files[i].content == null ? "" : files[i].content);
       if (!path) throw new Error("Path not allowed: " + files[i].path);
-      if (content.length > MAX_FILE) throw new Error(path + " is too large for one change.");
       var sha = null, before = "";
       try {
         var cur = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/contents/" + enc(path) + "?ref=" + encodeURIComponent(base));
         if (Array.isArray(cur) || cur.type !== "file") throw new Error(path + " is a folder, not a file.");
         sha = cur.sha; before = b64dec(cur.content);
       } catch (e) { if (e.status !== 404) throw e; }
+      // Small edit: replace one exact piece of text instead of sending the whole file back.
+      if (files[i].find != null && String(files[i].find) !== "") {
+        if (!sha) throw new Error(path + " does not exist, so there is nothing to find and replace in it.");
+        var find = String(files[i].find), parts = before.split(find).length - 1;
+        if (parts !== 1) throw new Error("In " + path + " the text to find appears " + parts + " times; it must appear exactly once. Use a longer, unique piece of text.");
+        content = before.replace(find, function () { return String(files[i].replace == null ? "" : files[i].replace); });
+      } else if (sha && before.length > 3000 && content.length < before.length * 0.5) {
+        throw new Error(path + " would shrink from " + before.length + " to " + content.length + " characters. That looks like a cut-off file. Read the whole file (use start to page through it), or use find/replace for a small edit.");
+      }
+      if (content.length > MAX_FILE) throw new Error(path + " is too large for one change.");
       out.push({ path: path, content: content, sha: sha, action: sha ? (before === content ? "same" : "edit") : "new", lines: content.split("\n").length, oldLines: sha ? before.split("\n").length : 0 });
     }
     var changed = out.filter(function (f) { return f.action !== "same"; });
@@ -122,6 +131,25 @@
     return { branch: branch, url: url, files: p.files.length, pr: !!p.pr };
   }
 
-  J.github = { parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
+  // Settings "Test GitHub": say exactly what works and what does not, instead of a vague failure later.
+  async function check(token, repo) {
+    var lines = [], me;
+    try { me = await call(token, "GET", "/user"); } catch (e) { return { ok: false, text: e.message }; }
+    lines.push("Token works. Signed in as " + me.login + ".");
+    var list;
+    try { list = await repos(token); } catch (e) { return { ok: false, text: lines.concat(e.message).join("\n") }; }
+    if (!list.length) return { ok: false, text: lines.concat("But the token can see NO repositories. On GitHub, edit the token and choose the repositories it may use.").join("\n") };
+    lines.push("It can see " + list.length + " repositories, for example: " + list.slice(0, 5).map(function (r) { return r.name; }).join(", ") + ".");
+    var target = parseRepo(repo) || parseRepo(list[0].name), ok = true;
+    try {
+      var info = await call(token, "GET", "/repos/" + target.owner + "/" + target.repo);
+      var perm = info.permissions || {};
+      lines.push(target.owner + "/" + target.repo + ": " + (perm.push ? "can read and write." : "READ ONLY. In the token settings set Contents and Pull requests to Read and write."));
+      if (!perm.push) ok = false;
+    } catch (e) { ok = false; lines.push(e.message); }
+    return { ok: ok, text: lines.join("\n") };
+  }
+
+  J.github = { check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
