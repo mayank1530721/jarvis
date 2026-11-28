@@ -18,10 +18,17 @@
   // The connection one agent uses: the shared settings, unless that agent has its own model/endpoint/key.
   // An agent with its own endpoint never receives the shared key (it could be a different service).
   const groqKey = () => String(store.get("jarvis.groqKey", "") || "");
-  const groqCfg = model => ({ ...cfg(), model: model || "llama-3.3-70b-versatile", base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: "" });
+  const groqCfg = model => {
+    const m = model || "llama-3.3-70b-versatile";
+    // Groq limits each model separately, so when one is busy the next is tried automatically.
+    const fb = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant"].filter(x => x !== m).join(",");
+    return { ...cfg(), model: m, base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: fb };
+  };
+  // Groq is the main brain whenever a Groq key is saved (unless the agent has its own endpoint). Gemini is the backup.
+  const usesGroq = id => { const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && (!p.model || p.provider === "groq")); };
   function cfgFor(id) {
     const c = cfg(), p = J.prefs.get(id);
-    if (p.provider === "groq") return groqCfg(p.model);
+    if (usesGroq(id)) return groqCfg(p.model && !/^gemini/i.test(p.model) ? p.model : "");
     if (!p.model && !p.base && !p.key) return c;
     const base = p.base || c.base, local = /localhost|127\.0\.0\.1/.test(base);
     return { ...c, model: p.model || c.model, base,
@@ -529,10 +536,9 @@
   // The other provider to try if the first fails. Only JARVIS and ULTRON can use Groq. If one of them uses Groq, the shared provider
   // is the backup; if one uses the shared provider and a Groq key is saved, Groq is the backup.
   function altFor(id) {
-    if (id !== "jarvis" && id !== "ultron") return null;
     const p = J.prefs.get(id), shared = cfg();
-    if (p.provider === "groq") return shared.key ? { cfg: shared, label: "the shared provider" } : null;
-    if (!p.model && !p.base && !p.key && groqKey()) return { cfg: groqCfg(), label: "Groq" };
+    if (usesGroq(id)) return shared.key ? { cfg: shared, label: "Gemini" } : null;
+    if (!p.base && !p.key && groqKey()) return { cfg: groqCfg(), label: "Groq" };
     return null;
   }
 
@@ -1118,7 +1124,7 @@
     if (!S.privateChat && await handleCommand(text)) return;
     if (!cfgFor(S.agent).key) {
       const own = J.prefs.get(S.agent);
-      add("sys", own.provider === "groq" ? "This agent is set to Groq but no Groq key is saved. Add it in Settings, or switch the agent back to the shared provider." : (own.model || own.base || own.key) ? "This agent has its own endpoint but no API key. Add one for it in Settings, or clear its endpoint." : "Open Settings and paste your API key first.");
+      add("sys", own.provider === "groq" ? "This agent is set to Groq but no Groq key is saved. Add it in Settings." : (own.model || own.base || own.key) ? "This agent has its own endpoint but no API key. Add one for it in Settings, or clear its endpoint." : "Open Settings and paste your API key first.");
       return;
     }
     const id = S.agent, h = S.privateChat ? S.privateHistory : hist(id);
@@ -1211,7 +1217,7 @@
     $("sPersonaLabel").textContent = a.name + " personality";
     $("sVoiceHeading").textContent = a.name + " VOICE";
     $("aProvider").value = d.provider || "shared";
-    $("aProvider").disabled = !["jarvis", "ultron"].includes(draftAgent);
+    $("aProvider").disabled = false;
     $("aModel").value = d.model; $("aBase").value = d.base; $("aKey").value = d.key;
     const usingGroq = $("aProvider").value === "groq";
     $("aModel").placeholder = usingGroq ? "default llama-3.3-70b-versatile; for coding try openai/gpt-oss-120b" : "e.g. qwen2.5-coder:32b";
@@ -1292,21 +1298,10 @@
   $("sGroqTest").onclick = async () => {
     const msg = $("sGroqMsg"); msg.textContent = "Testing...";
     const key = $("sGroq").value.trim();
-    const want = (draft.ultron && draft.ultron.provider === "groq" && draft.ultron.model) || "llama-3.3-70b-versatile";
+    const want = "llama-3.3-70b-versatile";
     const r = await J.model.testKey("https://api.groq.com/openai/v1", key, want);
     msg.textContent = (r.ok ? "OK: " : "Problem: ") + r.message + (r.ok && key && !/^gsk_/.test(key) ? " (Groq keys normally start with gsk_, so double-check this is the right one.)" : "");
     msg.style.color = r.ok ? "#5dffb0" : "#ff8a8a";
-  };
-  $("sGroqUse").onclick = () => {
-    formToDraft();
-    for (const id of ["jarvis", "ultron"]) {
-      if (!draft[id]) continue;
-      draft[id].provider = "groq";
-      if (/^gemini/i.test(draft[id].model || "")) draft[id].model = "";   // a Gemini model name does not exist on Groq
-      draft[id].base = ""; draft[id].key = "";
-    }
-    draftToForm();
-    const msg = $("sGroqMsg"); msg.style.color = ""; msg.textContent = "JARVIS and ULTRON are set to Groq. Press Save to keep it. Gemini stays as their backup.";
   };
   $("sSave").onclick = () => {
     store.set("jarvis.groqKey", $("sGroq").value.trim());

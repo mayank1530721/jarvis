@@ -87,7 +87,8 @@
       var he = new Error("API error " + res.status + ": " + detail);
       he.status = res.status;
       if (res.status === 429 || res.status >= 500) he.retry = he.next = true;   // busy or rate limited
-      else if (res.status === 404) he.next = true;                              // model name not available
+      else if (res.status === 404 || res.status === 413) he.next = true;        // model name not available, or request too big for this model's limit
+      else if (res.status === 400 && /tool_use_failed|failed to call a function|failed_generation/i.test(detail)) he.next = true;   // the model fumbled a tool call; another model usually does not
       throw he;
     }
     try {

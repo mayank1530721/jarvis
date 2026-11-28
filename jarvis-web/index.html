@@ -127,51 +127,49 @@
 
 <dialog id="settings">
   <h3>Settings</h3>
-  <label>API key (stored only in this browser)</label>
-  <input type="password" id="sKey" placeholder="paste your key">
-  <label>Model</label>
-  <input type="text" id="sModel">
-  <label>API base URL (any OpenAI-compatible service)</label>
-  <input type="text" id="sBase">
-  <label>Backup models (tried in order if the main one is busy; separate with commas)</label>
-  <input type="text" id="sFallbacks">
-  <small>Default is Google Gemini. Change the model, base URL and backups to switch provider later.</small>
-  <label>Groq API key (optional; lets JARVIS and ULTRON use Groq when selected below)</label>
-  <input type="password" id="sGroq" placeholder="gsk_... (stored only in this browser)">
-  <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">
-    <button id="sGroqTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Groq key</button>
-    <button id="sGroqUse" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Use Groq for JARVIS and ULTRON</button>
-  </div>
-  <small id="sGroqMsg">Saving the key is not enough: an agent only uses Groq when its Provider is set to Groq (the second button does that for JARVIS and ULTRON, then press Save). Otherwise Groq is just the backup when the main provider fails. Your Groq key is sent only to api.groq.com.</small>
-  <div style="margin-top:8px"><button id="sLocal" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Use local model (Ollama, works offline)</button></div>
-  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sChime" style="width:auto"> Let other agents jump into a chat now and then (one short remark, costs one extra AI call each time)</label>
-  <label>Uplika API key (optional, lets JARVIS and FRIDAY post to your social channels after you approve each post)</label>
-  <input type="password" id="sUplika" placeholder="from uplika.com dashboard, API Keys">
-  <label>GitHub token (optional, lets ULTRON read your repos and propose changes as pull requests)</label>
+  <label>Groq API key (main brain; free from console.groq.com/keys; stored only in this browser)</label>
+  <input type="password" id="sGroq" placeholder="gsk_...">
+  <div style="margin-top:6px"><button id="sGroqTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Groq key</button></div>
+  <small id="sGroqMsg">Paste the key, press Test, then Save. Every agent uses Groq automatically. Your key is sent only to api.groq.com.</small>
+  <label>Gemini API key (optional backup, used if Groq is busy; free from aistudio.google.com/apikey)</label>
+  <input type="password" id="sKey" placeholder="optional">
+  <label>Your name</label>
+  <input type="text" id="sName">
+  <label>GitHub token (lets ULTRON read your repos and propose changes as pull requests)</label>
   <input type="password" id="sGithub" placeholder="github_pat_... (fine-grained, only the repos you choose)">
   <div class="drow" style="justify-content:flex-start;gap:8px;align-items:center"><button type="button" id="sTestGh">Test GitHub</button><small id="sTestGhOut" style="white-space:pre-wrap"></small></div>
-  <label>Desktop agent token (optional, lets ULTRON read and write files in your workspace folder and run commands you approve; start desktop-agent/agent.py and paste the token it prints)</label>
+  <label>Uplika API key (lets JARVIS and FRIDAY post after you approve each post)</label>
+  <input type="password" id="sUplika" placeholder="from uplika.com dashboard, API Keys">
+  <label>Desktop agent token (lets ULTRON work in your workspace folder; start desktop-agent/agent.py and paste the token it prints)</label>
   <input type="password" id="sAgentToken" placeholder="printed by agent.py each time it starts">
   <label>Desktop agent address</label>
   <input type="text" id="sAgentBase" placeholder="http://127.0.0.1:8765">
-  <label>Uplika relay address (only if the browser blocks Uplika; see uplika-relay/)</label>
-  <input type="text" id="sRelay" placeholder="https://your-relay.workers.dev">
-  <label>Your name</label>
-  <input type="text" id="sName">
+  <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--c)">Advanced (you can ignore these)</summary>
+    <label>Gemini model</label>
+    <input type="text" id="sModel">
+    <label>API base URL (any OpenAI-compatible service)</label>
+    <input type="text" id="sBase">
+    <label>Gemini backup models (comma separated)</label>
+    <input type="text" id="sFallbacks">
+    <div style="margin-top:8px"><button id="sLocal" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Use local model (Ollama, works offline)</button></div>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sChime" style="width:auto"> Let other agents jump into a chat now and then (costs one extra AI call each time)</label>
+    <label>Uplika relay address (only if the browser blocks Uplika)</label>
+    <input type="text" id="sRelay" placeholder="https://your-relay.workers.dev">
+    <label>API base URL for this agent only</label>
+    <input type="text" id="aBase">
+    <label>API key for this agent only</label>
+    <input type="password" id="aKey" placeholder="leave blank normally">
+  </details>
 
   <div class="agent-pick" id="sAgentPick"></div>
   <label id="sPersonaLabel">Personality</label>
   <textarea id="sPersona"></textarea>
   <label>AI provider for this agent</label>
-  <select id="aProvider"><option value="shared">Shared provider</option><option value="groq">Groq</option></select>
-  <small>Groq uses your Groq key and the model below (or the default Llama 3.3 70B model if blank).</small>
-  <label>Model for this agent only (optional; blank uses the provider default)</label>
+  <select id="aProvider"><option value="shared">Automatic (Groq, Gemini as backup)</option><option value="groq">Always Groq</option></select>
+  <small>Leave this on Automatic unless you know you want something else.</small>
+  <label>Model for this agent only (optional; for ULTRON coding try openai/gpt-oss-120b)</label>
   <input type="text" id="aModel" placeholder="e.g. llama-3.3-70b-versatile">
   <datalist id="groqModels"><option value="llama-3.3-70b-versatile"><option value="openai/gpt-oss-120b"><option value="openai/gpt-oss-20b"><option value="llama-3.1-8b-instant"></datalist>
-  <label>API base URL for this agent only (optional; e.g. http://localhost:11434/v1 for Ollama)</label>
-  <input type="text" id="aBase">
-  <label>API key for this agent only (optional; local servers need none)</label>
-  <input type="password" id="aKey" placeholder="leave blank to reuse the shared key on the shared URL">
   <div class="voice-settings">
     <div class="voice-heading"><span id="sVoiceHeading">VOICE</span> <small>EACH AGENT HAS ITS OWN</small></div>
     <label for="sVoice">Voice</label>
