@@ -66,6 +66,25 @@
       }) });
     });
   }
+  // Last resort for Gemini: rewrite earlier function calls and their results as plain text, so no function call is left
+  // for it to ask a signature for. The model still sees what was done and what came back.
+  function flattenToolHistory(messages) {
+    var names = {};
+    return messages.map(function (m) {
+      if (m && m.role === "assistant" && m.tool_calls && m.tool_calls.length) {
+        m.tool_calls.forEach(function (tc) { names[tc.id] = tc.function && tc.function.name; });
+        var used = m.tool_calls.map(function (tc) { return (tc.function && tc.function.name || "tool") + "(" + String(tc.function && tc.function.arguments || "").slice(0, 200) + ")"; }).join(", ");
+        return { role: "assistant", content: (m.content ? String(m.content) + "\n" : "") + "[I used: " + used + "]" };
+      }
+      if (m && m.role === "tool") return { role: "user", content: "[Result of " + (names[m.tool_call_id] || "tool") + "]\n" + String(m.content == null ? "" : m.content) };
+      return m;
+    });
+  }
+  // When a provider says the request is too big for the model's per-minute limit, send much less: only the latest turns,
+  // with old tool output cut short.
+  function shrinkMessages(messages) {
+    return [messages[0]].concat(compactToolResults(recentHistory(messages.slice(1), 8), 1, 400));
+  }
   var noTools = {};   // models that said they cannot call tools; skipped for tool requests for the rest of the session
 
   // One attempt with one model. Errors are tagged: e.retry = worth trying the same model again,
@@ -103,8 +122,10 @@
       } catch (e3) {}
       detail = String(detail || "The provider returned no error details").replace(/\s+/g, " ").slice(0, 700);
       if (res.status === 400 && body.reasoning_effort && /reasoning/i.test(detail)) return callOnce(Object.assign({}, c, { reasoning: "" }), model, messages, tools, onToken, stream);   // this provider does not accept it
+      if (res.status === 400 && /thought_signature/i.test(detail) && !c._flat) return callOnce(Object.assign({}, c, { _flat: true }), model, flattenToolHistory(messages), tools, onToken, stream);   // the placeholder was not enough: drop the old function calls instead
       var he = new Error("API error " + res.status + ": " + detail);
       he.status = res.status;
+      he.tooBig = res.status === 413 || (res.status === 429 && /request too large|tokens per minute|\bTPM\b/i.test(detail));
       if (res.status === 429 || res.status >= 500) he.retry = he.next = true;   // busy or rate limited
       else if (res.status === 404 || res.status === 413) he.next = true;        // model name not available, or request too big for this model's limit
       else if (res.status === 400 && /tool[ _`]*calling[`]*\s+is\s+not\s+supported|does not support tool|tools? (?:are|is) not supported/i.test(detail)) { noTools[model] = true; he.next = true; }   // this model cannot use tools at all: try the next one
@@ -156,8 +177,8 @@
     var c = opts.cfg;
     var models = [c.model].concat(String(c.fallbacks || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean))
       .filter(function (m, i, a) { return m && a.indexOf(m) === i; });
-    var messages = [{ role: "system", content: opts.system }].concat(compactToolResults(recentHistory(opts.history, 30)));
-    var lastErr, stream = true;
+    var messages = [{ role: "system", content: opts.system }].concat(compactToolResults(recentHistory(opts.history, 16), 3, 800));
+    var lastErr, stream = true, shrunk = false;
     for (var i = 0; i < models.length; i++) {
       if (opts.tools && opts.tools.length && noTools[models[i]] && i < models.length - 1) continue;   // already known not to support tools
       for (var attempt = 0; attempt < 2; attempt++) {
@@ -165,6 +186,11 @@
         catch (e) {
           lastErr = e;
           if (e.parse && stream) { stream = false; attempt--; continue; }   // streaming broke: retry plainly
+          if (e.tooBig && !shrunk) {            // free tiers cap tokens per minute: send a much smaller request to the SAME model first
+            shrunk = true; messages = shrinkMessages(messages); attempt--;
+            if (opts.status) opts.status("That was too much for the model at once, sending less...");
+            continue;
+          }
           if (!e.next) throw e;                 // e.g. wrong key: retrying will not help
           if (e.retry && attempt === 0) {
             if (opts.status) opts.status("Model busy, retrying...");
@@ -209,6 +235,6 @@
     return { ok: true, models: models, message: "The key works." + (has ? "" : " But the model \"" + wantModel + "\" is not on your account's list, so pick another one (for example " + models.slice(0, 3).join(", ") + ").") };
   }
 
-  J.model = { withSignatures: withSignatures, noTools: noTools, testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
+  J.model = { flattenToolHistory: flattenToolHistory, shrinkMessages: shrinkMessages, withSignatures: withSignatures, noTools: noTools, testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

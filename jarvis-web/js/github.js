@@ -5,7 +5,7 @@
   "use strict";
   var J = root.J = root.J || {};
   var API = "https://api.github.com";
-  var MAX_FILES = 10, MAX_FILE = 200000, MAX_READ = 20000;
+  var MAX_FILES = 10, MAX_FILE = 200000, MAX_READ = 8000;
 
   function b64enc(text) {
     var bytes = new TextEncoder().encode(text), bin = "";
@@ -76,7 +76,7 @@
   async function tree(token, repo, ref) {
     var r = need(repo), d = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/git/trees/" + encodeURIComponent(ref || "HEAD") + "?recursive=1");
     var all = (d.tree || []).filter(function (e) { return e.type === "blob" && !SKIP.test(e.path); });
-    return { files: all.slice(0, 400).map(function (e) { return e.path + " (" + e.size + ")"; }), total: all.length, truncated: !!d.truncated || all.length > 400 };
+    return { files: all.slice(0, 150).map(function (e) { return e.path; }), total: all.length, truncated: !!d.truncated || all.length > 150 };
   }
   // Find where something is used. GitHub code search works on the default branch.
   async function search(token, repo, query) {
@@ -86,18 +86,33 @@
     return (d.items || []).map(function (i) { return i.path; });
   }
 
+  // Make a new repository (with a README so it is not empty) on the signed-in account.
+  async function createRepo(token, spec) {
+    var name = String(spec.name || "").trim();
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(name) || /^\.+$/.test(name)) throw new Error("A repository name can only use letters, numbers, dots, dashes and underscores.");
+    try {
+      var d = await call(token, "POST", "/user/repos", { name: name, description: String(spec.description || "").slice(0, 300), private: spec.isPrivate !== false, auto_init: true });
+      return { name: d.full_name, url: d.html_url, branch: d.default_branch };
+    } catch (e) {
+      if (e.status === 403 || e.status === 404) throw new Error("Your GitHub token is not allowed to create repositories. (Fine-grained tokens cannot.) Either create the repository yourself at github.com/new and give the token access to it, or make a classic token with the 'repo' scope. GitHub said: " + e.message);
+      if (e.status === 422) throw new Error("A repository with that name already exists on your account, or the name is not allowed. Pick another name.");
+      throw e;
+    }
+  }
+
   // Work out exactly what a change would do, without changing anything.
   async function plan(token, spec) {
     var r = need(spec.repo), files = spec.files || [];
     if (!files.length) throw new Error("No files given.");
     if (files.length > MAX_FILES) throw new Error("At most " + MAX_FILES + " files per change.");
     var info = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo);
-    var base = info.default_branch, out = [];
+    var base = info.default_branch, out = [], empty = false;
+    try { await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/contents/"); } catch (e) { if (e.status === 404) empty = true; else throw e; }   // GitHub answers 404 for a repository with no commits yet
     for (var i = 0; i < files.length; i++) {
       var path = safePath(files[i].path), content = String(files[i].content == null ? "" : files[i].content);
       if (!path) throw new Error("Path not allowed: " + files[i].path);
       var sha = null, before = "";
-      try {
+      if (!empty) try {
         var cur = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/contents/" + enc(path) + "?ref=" + encodeURIComponent(base));
         if (Array.isArray(cur) || cur.type !== "file") throw new Error(path + " is a folder, not a file.");
         sha = cur.sha; before = b64dec(cur.content);
@@ -116,18 +131,22 @@
     }
     var changed = out.filter(function (f) { return f.action !== "same"; });
     if (!changed.length) throw new Error("Nothing would change: every file already has that content.");
-    return { owner: r.owner, repo: r.repo, base: base, branch: "ultron/" + slug(spec.branch || spec.message),
-             message: String(spec.message || "Update from ULTRON").slice(0, 200), pr: spec.pr !== false, prTitle: String(spec.prTitle || spec.message || "Update from ULTRON").slice(0, 200),
+    return { owner: r.owner, repo: r.repo, base: base, empty: empty, branch: empty ? base : "ultron/" + slug(spec.branch || spec.message),
+             message: String(spec.message || "Update from ULTRON").slice(0, 200), pr: empty ? false : spec.pr !== false, prTitle: String(spec.prTitle || spec.message || "Update from ULTRON").slice(0, 200),
              prBody: String(spec.prBody || "Proposed by ULTRON (Jarvis). Review before merging."), files: changed };
   }
   function describe(p) {
-    return p.owner + "/" + p.repo + "\nNew branch: " + p.branch + "  (from " + p.base + ")\nCommit: " + p.message + "\n" + (p.pr ? "A pull request will be opened. Nothing is merged." : "No pull request.") + "\n\n" +
+    return p.owner + "/" + p.repo + "\n" + (p.empty ? "This repository is empty, so the files become its first commit on " + p.base + "." : "New branch: " + p.branch + "  (from " + p.base + ")") + "\nCommit: " + p.message + "\n" + (p.empty ? "Nothing existing is overwritten." : p.pr ? "A pull request will be opened. Nothing is merged." : "No pull request.") + "\n\n" +
       p.files.map(function (f) { return (f.action === "new" ? "NEW   " : "EDIT  ") + f.path + "  (" + (f.action === "new" ? f.lines + " lines" : f.oldLines + " -> " + f.lines + " lines") + ")"; }).join("\n");
   }
 
   // Do a plan the user approved. Always a new branch; never the default one.
   async function apply(token, p) {
     var base = "/repos/" + p.owner + "/" + p.repo;
+    if (p.empty) {   // a repository with no commits has nothing to protect; the first commit has to go on its default branch
+      for (var k = 0; k < p.files.length; k++) await call(token, "PUT", base + "/contents/" + enc(p.files[k].path), { message: p.message, content: b64enc(p.files[k].content), branch: p.base });
+      return { branch: p.base, url: "https://github.com/" + p.owner + "/" + p.repo, files: p.files.length, pr: false };
+    }
     if (p.branch === p.base) throw new Error("Refusing to write to the default branch.");
     var head = await call(token, "GET", base + "/git/ref/heads/" + encodeURIComponent(p.base).replace(/%2F/g, "/"));
     var branch = p.branch;
@@ -165,6 +184,6 @@
     return { ok: ok, text: lines.join("\n") };
   }
 
-  J.github = { tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
+  J.github = { createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

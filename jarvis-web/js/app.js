@@ -549,6 +549,8 @@
   const ghToken = () => String(store.get("jarvis.github", "") || "");
   const GH_TOOLS = [
     { type: "function", function: { name: "github_repos", description: "List the user's GitHub repositories (name, default branch, private or public)." } },
+    { type: "function", function: { name: "github_create_repo", description: "Create a NEW repository on the user's GitHub account (it starts with a README). The user is asked to approve first. After it exists, use github_propose_change to add files.",
+        parameters: { type: "object", properties: { name: { type: "string", description: "Repository name, e.g. my-cafe-site" }, description: { type: "string" }, private: { type: "boolean", description: "Default true." } }, required: ["name"] } } },
     { type: "function", function: { name: "github_tree", description: "List every file in a repository (path and size) in one call. Do this FIRST on an unfamiliar repository to learn its layout.",
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." } }, required: ["repo"] } } },
     { type: "function", function: { name: "github_search", description: "Search the code of a repository for a word, function or phrase and get the file paths that contain it. Use it to find where something is defined or used before changing it.",
@@ -665,6 +667,13 @@
     github_repos: async () => {
       const list = await J.github.repos(ghToken());
       return list.length ? list.map(r => r.name + " (" + (r.private ? "private" : "public") + ", default " + r.branch + ")").join("\n") : "The token can see no repositories. Give it access to some on GitHub.";
+    },
+    github_create_repo: async a => {
+      const me = await J.github.check(ghToken(), "").catch(() => null);
+      const owner = me && /Signed in as ([^.\s]+)/.exec(me.text);
+      if (!(await askChange("Create a NEW " + (a.private === false ? "PUBLIC" : "private") + " repository" + (owner ? " on " + owner[1] : "") + ":\n" + a.name + (a.description ? "\n" + a.description : "") + "\n\nIt starts with a README. Nothing else is touched."))) { logActivity("Repo creation declined", S.agent); return "The user declined, so no repository was created."; }
+      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); logActivity("Created repo " + r.name, S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add files; the user approves that too."; }
+      catch (e) { return "The repository was not created: " + e.message; }
     },
     github_tree: async ({ repo, ref }) => {
       const r = await J.github.tree(ghToken(), repo, ref);
@@ -1636,6 +1645,8 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
+  const VERSION = "2026-11-29 build D";
+  $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has
   tickClock();

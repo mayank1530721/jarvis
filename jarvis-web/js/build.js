@@ -7,11 +7,14 @@
   var J = root.J = root.J || {};
 
   // ---------- recognising a build request ----------
-  var BUILD_RE = /\b(build|make|create|design|develop|code|set up)\b[^.?!]{0,60}\b(web ?site|web ?page|landing page|homepage|home page|site)\b/i;
+  var BUILD_RE = /\b(build|make|create|design|develop|code|set up)\b[^.?!]{0,40}\b(web ?site|web ?page|landing page|homepage|home page)\b/i;
+  var BUILD_SITE_RE = /\b(build|make|create|design)\s+(me\s+|us\s+)?(a|an|my|our)\s+(\w+\s+){0,2}site\b/i;    // "build a site for my cafe"
   var QUESTION_RE = /^\s*(how|what|why|which|when|where|who|is|are|does|do|should|could|would|explain|tell me about)\b/i;
+  // Not a website request: it is about code hosting, or it is an order to a named agent (that goes through the normal hand-off).
+  var NOT_BUILD_RE = /\b(repo|repos|repository|github|git|push|commit|branch|pull request|merge)\b|\b(tell|ask|have|get|let|order|instruct)\s+(the\s+)?(ultron|friday|kh?onsh?u|vision|jarvis)\b|^\s*(hey\s+)?(ultron|friday|kh?onsh?u|vision)\b/i;
   function looksLikeBuild(text) {
     text = String(text || "");
-    return text.length < 600 && BUILD_RE.test(text) && !QUESTION_RE.test(text);
+    return text.length < 600 && (BUILD_RE.test(text) || BUILD_SITE_RE.test(text)) && !QUESTION_RE.test(text) && !NOT_BUILD_RE.test(text);
   }
   function extractUrls(text) {
     var m = String(text || "").match(/https?:\/\/[^\s<>"')\]]+/gi) || [];

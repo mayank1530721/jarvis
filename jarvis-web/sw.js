@@ -1,6 +1,6 @@
 // Keeps the Jarvis page available offline.
 // Online: always fetch the newest file and refresh the saved copy. Offline: use the saved copy.
-const CACHE = "jarvis-page-v38";
+const CACHE = "jarvis-page-v39";
 const SHELL = [
   "./", "./index.html", "./css/theme.css", "./css/app.css",
   "./js/util.js", "./js/agents.js", "./js/intent.js", "./js/council.js", "./js/uplika.js", "./js/github.js", "./js/hands.js", "./js/research.js", "./js/memory.js", "./js/mission.js", "./js/build.js", "./js/vault.js", "./js/voice.js", "./js/model.js", "./js/cores.js", "./js/app.js"
@@ -22,7 +22,7 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;  // never touch API calls
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" })   // always ask the server whether the file changed (GitHub Pages otherwise lets browsers reuse files for 10 minutes)
       .then(res => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }   // never save an error page
         return res;

@@ -668,7 +668,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
       if (u.pathname === "/search/code") { assert.match(decodeURIComponent(u.search), /repo:me\/proj/); return ok({ items: [{ path: "src/a.js" }] }); }
       return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) }; };
     try {
-      const t = await J.github.tree("T", "me/proj"); assert.deepEqual(t.files, ["src/a.js (10)"]);
+      const t = await J.github.tree("T", "me/proj"); assert.deepEqual(t.files, ["src/a.js"]);
       assert.deepEqual(await J.github.search("T", "me/proj", "foo"), ["src/a.js"]);
       await assert.rejects(() => J.github.search("T", "me/proj", "  "), /search for/);
     } finally { globalThis.fetch = real; }
@@ -803,6 +803,43 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   const base = { system: "s", history: [{ role: "user", content: "hi" }], tools: [] };
   const realSleep = globalThis.setTimeout;
 
+  await testAsync("Gemini still refusing signatures: old function calls are rewritten as plain text and the request goes through", async () => {
+    const sentBodies = [];
+    globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); sentBodies.push(b); return b.messages.some(m => m.tool_calls) ? badReply(400, "Function call is missing a thought_signature in functionCall parts") : goodReply("ok after flatten"); };
+    const hist = [{ role: "user", content: "map it" }, { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "github_tree", arguments: "{}" } }] }, { role: "tool", tool_call_id: "a", content: "src/a.js" }];
+    assert.equal((await J.model.call({ ...base, history: hist, cfg: BACKUP.cfg })).content, "ok after flatten");
+    const last = sentBodies[sentBodies.length - 1].messages;
+    assert.ok(!last.some(m => m.tool_calls || m.role === "tool")); assert.ok(last.some(m => /I used: github_tree/.test(String(m.content)))); assert.ok(last.some(m => /Result of github_tree/.test(String(m.content)) && /src\/a\.js/.test(m.content)));
+  });
+  await testAsync("Groq 'request too large' makes one smaller request to the same model before trying another", async () => {
+    const sizes = [];
+    globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); sizes.push(JSON.stringify(b.messages).length + ":" + b.model); return sizes.length === 1 ? badReply(413, "Request too large for model: tokens per minute (TPM): Limit 8000, Requested 9500") : goodReply("fits now"); };
+    const big = [{ role: "user", content: "start" }]; for (let i = 0; i < 12; i++) { big.push({ role: "assistant", content: null, tool_calls: [{ id: "t" + i, type: "function", function: { name: "r", arguments: "{}" } }] }, { role: "tool", tool_call_id: "t" + i, content: "x".repeat(3000) }); }
+    const msg = await J.model.call({ ...base, history: big, cfg: { ...PRIMARY, fallbacks: "other-model" } });
+    assert.equal(msg.content, "fits now"); assert.ok(sizes.every(s => s.endsWith(":" + PRIMARY.model)), "stayed on the same model"); assert.ok(parseInt(sizes[1]) < parseInt(sizes[0]) * 0.6, "second request is much smaller: " + sizes.join(" vs "));
+  });
+  await testAsync("github: create repo validates the name and explains a token that cannot create repos", async () => {
+    const real = globalThis.fetch; let body;
+    globalThis.fetch = async (u, o) => { body = JSON.parse(o.body); return { ok: false, status: 403, json: async () => ({ message: "Resource not accessible by personal access token" }) }; };
+    try {
+      await assert.rejects(() => J.github.createRepo("T", { name: "bad name!" }), /letters, numbers/);
+      await assert.rejects(() => J.github.createRepo("T", { name: "my-cafe-site" }), /not allowed to create repositories.*classic token/s);
+      assert.equal(body.auto_init, true); assert.equal(body.private, true);
+    } finally { globalThis.fetch = real; }
+  });
+  await testAsync("github: an empty repository gets its files as the first commit on the default branch", async () => {
+    const real = globalThis.fetch, puts = [];
+    globalThis.fetch = async (url, o) => { const u = new URL(url), ok = b => ({ ok: true, status: 200, json: async () => b });
+      if (u.pathname === "/repos/me/new") return ok({ default_branch: "main" });
+      if (u.pathname === "/repos/me/new/contents/") return { ok: false, status: 404, json: async () => ({ message: "This repository is empty." }) };
+      if (o && o.method === "PUT") { puts.push(JSON.parse(o.body)); return ok({}); }
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) }; };
+    try {
+      const p = await J.github.plan("T", { repo: "me/new", message: "First commit", files: [{ path: "index.html", content: "<h1>hi</h1>" }] });
+      assert.equal(p.empty, true); assert.equal(p.branch, "main"); assert.equal(p.pr, false); assert.match(J.github.describe(p), /repository is empty/);
+      const r = await J.github.apply("T", p); assert.equal(r.files, 1); assert.equal(puts[0].branch, "main"); assert.equal(puts[0].sha, undefined);
+    } finally { globalThis.fetch = real; }
+  });
   await testAsync("Gemini: tool calls made by another model get the placeholder signature, real ones are kept", async () => {
     let sent;
     globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return goodReply("ok"); };
@@ -893,6 +930,12 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(J.build.looksLikeBuild("how do I build a website?"), false);
     assert.equal(J.build.looksLikeBuild("what is a website"), false);
     assert.equal(J.build.looksLikeBuild("set a timer for 10 minutes"), false);
+    assert.equal(J.build.looksLikeBuild("build a site for my cafe"), true);
+    assert.equal(J.build.looksLikeBuild("tell ultron to make a new github repo called my-cafe and push the cafe site into it"), false);
+    assert.equal(J.build.looksLikeBuild("make a new repo for my website"), false);
+    assert.equal(J.build.looksLikeBuild("tell ultron to build a website for the cafe"), false);
+    assert.equal(J.build.looksLikeBuild("push the website code to the repo"), false);
+    assert.equal(J.build.looksLikeBuild("a construction site was built"), false);
   });
   test("build: finds the subject and links in a request", () => {
     assert.equal(J.build.subjectOf("i want to build a website for Blue Door Cafe in Pune"), "Blue Door Cafe in Pune");
