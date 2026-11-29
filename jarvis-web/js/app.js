@@ -18,12 +18,30 @@
   // The connection one agent uses: the shared settings, unless that agent has its own model/endpoint/key.
   // An agent with its own endpoint never receives the shared key (it could be a different service).
   const groqKey = () => String(store.get("jarvis.groqKey", "") || "");
+  // Groq renames and retires models, so the model is chosen from the list of models YOUR account really has
+  // (saved when the key is tested or saved). The names below are only a preference order.
+  const GROQ_PREFER = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+  const GROQ_NOT_CHAT = /whisper|tts|guard|distil|orpheus|playai|safeguard|embed|transcri|speech/i;
+  const groqModels = () => (store.get("jarvis.groqModels", []) || []).filter(x => typeof x === "string" && !GROQ_NOT_CHAT.test(x));
+  function groqChoices() {
+    const have = groqModels();
+    if (!have.length) return GROQ_PREFER.slice();
+    const first = GROQ_PREFER.filter(x => have.includes(x));
+    return first.concat(have.filter(x => !first.includes(x)));
+  }
   const groqCfg = model => {
-    const m = model || "llama-3.3-70b-versatile";
-    // Groq limits each model separately, so when one is busy the next is tried automatically.
-    const fb = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant"].filter(x => x !== m).join(",");
-    return { ...cfg(), model: m, base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: fb };
+    const have = groqModels(), list = groqChoices();
+    const m = model && (!have.length || have.includes(model)) ? model : list[0];
+    // Groq limits each model separately, so when one is busy or missing the next is tried automatically.
+    return { ...cfg(), model: m, base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: list.filter(x => x !== m).slice(0, 3).join(",") };
   };
+  async function refreshGroqModels(key) {
+    key = String(key || groqKey()).trim();
+    if (!key) return null;
+    const r = await J.model.testKey("https://api.groq.com/openai/v1", key, "");
+    if (r.ok && r.models && r.models.length) store.set("jarvis.groqModels", r.models);
+    return r;
+  }
   // Groq is the main brain whenever a Groq key is saved (unless the agent has its own endpoint). Gemini is the backup.
   const GROQ_AGENTS = ["jarvis", "ultron"];   // the others stay on Gemini
   const usesGroq = id => { if (!GROQ_AGENTS.includes(id)) return false; const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && !p.model); };
@@ -1300,13 +1318,15 @@
   $("sGroqTest").onclick = async () => {
     const msg = $("sGroqMsg"); msg.textContent = "Testing...";
     const key = $("sGroq").value.trim();
-    const want = "llama-3.3-70b-versatile";
-    const r = await J.model.testKey("https://api.groq.com/openai/v1", key, want);
-    msg.textContent = (r.ok ? "OK: " : "Problem: ") + r.message + (r.ok && key && !/^gsk_/.test(key) ? " (Groq keys normally start with gsk_, so double-check this is the right one.)" : "");
+    const r = await refreshGroqModels(key) || { ok: false, message: "No key is saved. Paste it in the field above first." };
+    const use = r.ok ? (r.models || []).filter(x => !GROQ_NOT_CHAT.test(x)) : [];
+    const pick = use.length ? (GROQ_PREFER.find(x => use.includes(x)) || use[0]) : "";
+    msg.textContent = r.ok ? ("OK: the key works. Jarvis will use the model " + (pick || "(none found)") + (use.length ? ", picked from the " + use.length + " chat models on your account." : ". Your account shows no chat models, which is unusual.") + (key && !/^gsk_/.test(key) ? " (Groq keys normally start with gsk_, so double-check this is the right one.)" : "")) : ("Problem: " + r.message);
     msg.style.color = r.ok ? "#5dffb0" : "#ff8a8a";
   };
   $("sSave").onclick = () => {
     store.set("jarvis.groqKey", $("sGroq").value.trim());
+    if ($("sGroq").value.trim()) refreshGroqModels($("sGroq").value.trim()).then(() => renderVitals()).catch(() => {});
     store.set("jarvis.chime", $("sChime").checked);
     store.set("jarvis.uplika", $("sUplika").value.trim());
     store.set("jarvis.github", $("sGithub").value.trim());
@@ -1516,6 +1536,7 @@
   setState("idle");
   paintSpeakBtn();
   renderAll();
+  if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has
   tickClock();
   resizeCanvas();
   requestAnimationFrame(frame);
