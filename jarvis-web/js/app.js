@@ -29,11 +29,11 @@
     const first = GROQ_PREFER.filter(x => have.includes(x));
     return first.concat(have.filter(x => !first.includes(x)));
   }
-  const groqCfg = model => {
+  const groqCfg = (model, effort) => {
     const have = groqModels(), list = groqChoices();
     const m = model && (!have.length || have.includes(model)) ? model : list[0];
     // Groq limits each model separately, so when one is busy or missing the next is tried automatically.
-    return { ...cfg(), model: m, base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: list.filter(x => x !== m).slice(0, 3).join(",") };
+    return { ...cfg(), model: m, base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: list.filter(x => x !== m).slice(0, 3).join(","), reasoning: effort };
   };
   async function refreshGroqModels(key) {
     key = String(key || groqKey()).trim();
@@ -47,7 +47,7 @@
   const usesGroq = id => { if (!GROQ_AGENTS.includes(id)) return false; const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && !p.model); };
   function cfgFor(id) {
     const c = cfg(), p = J.prefs.get(id);
-    if (usesGroq(id)) return groqCfg(p.model && !/^gemini/i.test(p.model) ? p.model : "");
+    if (usesGroq(id)) return groqCfg(p.model && !/^gemini/i.test(p.model) ? p.model : "", id === "ultron" ? "high" : "");
     if (!p.model && !p.base && !p.key) return c;
     const base = p.base || c.base, local = /localhost|127\.0\.0\.1/.test(base);
     return { ...c, model: p.model || c.model, base,
@@ -172,11 +172,12 @@
     const title = el("b", "", "One step to get talking");
     const p = el("p", "", "JARVIS needs a free AI key to reply. It takes a minute:");
     const ol = el("ol", "");
-    const li1 = el("li", ""), a = el("a", "", "Get a free Gemini key"); a.href = "https://aistudio.google.com/apikey"; a.target = "_blank"; a.rel = "noopener noreferrer";
-    li1.append(a, " (sign in with Google, press Create API key).");
-    ol.append(li1, el("li", "", "Open Settings and paste it into the first field."), el("li", "", "Press Save. Your key stays in this browser."));
+    const li1 = el("li", ""), a = el("a", "", "Get a free Groq key"); a.href = "https://console.groq.com/keys"; a.target = "_blank"; a.rel = "noopener noreferrer";
+    li1.append(a, " (it runs JARVIS and ULTRON).");
+    ol.append(li1, el("li", "", "Open Settings, paste it in the top field, press Test, then Save."));
     const b = el("button", "", "Open Settings"); b.type = "button"; b.onclick = () => $("setBtn").click();
-    card.append(title, p, ol, b, el("small", "", 'You can already say "get ULTRON" to see the agents arrive.'));
+    const g = el("a", "", "free Gemini key"); g.href = "https://aistudio.google.com/apikey"; g.target = "_blank"; g.rel = "noopener noreferrer";
+    card.append(title, p, ol, b, el("small", "", "FRIDAY, KHONSHU and VISION use a "), g, el("small", "", ". Keys stay in this browser."));
     log.appendChild(card);
   }
   function renderHistory() {
@@ -380,7 +381,7 @@
   // A chip ending in "..." only fills the box so you can finish the sentence; the others send straight away.
   const CHIPS = {
     jarvis: ["What can you do?", "Set a timer for 10 minutes", "Remember that ...", "Get ULTRON", "Get FRIDAY"],
-    ultron: ["Roast my idea ...", "Write a script for a Roblox video about ...", "Look in my workspace folder", "Stand down"],
+    ultron: ["Review my repo for bugs ...", "Build ...", "Fix this error: ...", "Explain how this works: ...", "Look in my workspace folder", "Stand down"],
     friday: ["What is on my plate today?", "Show my clips and caption them", "Draft a post about ...", "Stand down"],
     khonshu: ["Poke holes in this plan: ...", "Is this worth my time? ...", "Stand down"],
     vision: ["Find a long video about ... and make clips", "Look up ...", "Stand down"]
@@ -389,7 +390,9 @@
     const box = $("chips"); box.innerHTML = "";
     if (S.privateChat) return;
     for (const text of CHIPS[S.agent] || []) {
-      const b = el("button", "", text.replace(/\s*\.\.\.$/, "…")); b.type = "button";
+      const fill = /\.\.\.$/.test(text);
+      const b = el("button", fill ? "fill" : "", text.replace(/\s*\.\.\.$/, "").replace(/:\s*$/, "")); b.type = "button";
+      b.title = fill ? "Fills the box so you can finish the sentence" : "Sends right away";
       b.onclick = () => {
         const input = $("box");
         if (/\.\.\.$|: \.\.\.$/.test(text) || text.endsWith("...")) { input.value = text.replace(/\.\.\.$/, "").replace(/\s*$/, " "); input.focus(); }
@@ -544,6 +547,10 @@
   const ghToken = () => String(store.get("jarvis.github", "") || "");
   const GH_TOOLS = [
     { type: "function", function: { name: "github_repos", description: "List the user's GitHub repositories (name, default branch, private or public)." } },
+    { type: "function", function: { name: "github_tree", description: "List every file in a repository (path and size) in one call. Do this FIRST on an unfamiliar repository to learn its layout.",
+        parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." } }, required: ["repo"] } } },
+    { type: "function", function: { name: "github_search", description: "Search the code of a repository for a word, function or phrase and get the file paths that contain it. Use it to find where something is defined or used before changing it.",
+        parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, query: { type: "string" } }, required: ["repo", "query"] } } },
     { type: "function", function: { name: "github_read", description: "Read one file, or list a folder, in a GitHub repository. Read before you change anything.",
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, path: { type: "string", description: "File or folder path. Empty for the repository root." }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." }, start: { type: "number", description: "Character to start reading from, for long files. The result tells you the next value." } }, required: ["repo"] } } },
     { type: "function", function: { name: "github_propose_change", description: "Propose changes to files in a repository. The user sees exactly what will change and must approve; it is then committed to a NEW branch with a pull request. It never changes the default branch and never merges. For each file give EITHER the complete new content, OR find + replace to change one exact piece of text that appears once in the file (best for small edits in big files). Only call when the user asked for a change.",
@@ -656,6 +663,16 @@
     github_repos: async () => {
       const list = await J.github.repos(ghToken());
       return list.length ? list.map(r => r.name + " (" + (r.private ? "private" : "public") + ", default " + r.branch + ")").join("\n") : "The token can see no repositories. Give it access to some on GitHub.";
+    },
+    github_tree: async ({ repo, ref }) => {
+      const r = await J.github.tree(ghToken(), repo, ref);
+      logActivity("Mapped " + repo, S.agent);
+      return r.files.join("\n") + (r.truncated ? "\n[Showing " + r.files.length + " of " + r.total + " files. Use github_read on a folder to go deeper.]" : "");
+    },
+    github_search: async ({ repo, query }) => {
+      const hits = await J.github.search(ghToken(), repo, query);
+      logActivity("Searched " + repo + " for " + query, S.agent);
+      return hits.length ? "Files containing it:\n" + hits.join("\n") : "No files matched. Try a shorter or different word (search only covers the default branch).";
     },
     github_read: async ({ repo, path, ref, start }) => {
       const r = await J.github.read(ghToken(), repo, path || "", ref, start);
@@ -850,29 +867,24 @@
   }
 
   // ---------- missions ----------
-  let missionRunning = false, missionStop = false, missionResult = null;
+  let missionRunning = false, missionStop = false, missionResult = null, missionBrief = "";
   const pastMissions = () => store.get("jarvis.missions", []);
-  function renderMissionSteps() {
-    const box = $("mSteps"); box.innerHTML = "";
-    for (const st of J.mission.STEPS) {
-      const ready = !!cfgFor(st.agent).key, lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.id = "ms_" + st.id; cb.checked = st.on && ready; cb.disabled = !ready;
-      lab.append(cb, el("span", "", st.title + " \u00b7 " + agent(st.agent).name), el("small", "", ready ? "" : "(no key set)")); box.append(lab);
-      cb.onchange = updateMissionCost;
-    }
-    updateMissionCost();
+  function renderMissionSteps() { updateMissionCost(); }
+  function updateMissionCost() {
+    const ready = J.AGENT_ORDER.filter(id => id !== "jarvis" && agent(id).status === "online" && cfgFor(id).key).length;
+    $("mCost").textContent = ready ? "JARVIS splits the work between up to 4 agents, about 6 AI calls" : "No agent has an API key yet. Add one in Settings.";
+    $("mRun").disabled = !ready || missionRunning;
   }
-  const missionIds = () => J.mission.STEPS.filter(s => $("ms_" + s.id) && $("ms_" + s.id).checked).map(s => s.id);
-  function updateMissionCost() { const n = missionIds().length; $("mCost").textContent = n ? "About " + (n + 1) + " AI calls" : "Pick at least one agent"; $("mRun").disabled = !n || missionRunning; }
   function renderPast() {
     const list = pastMissions(), box = $("mPast"); box.innerHTML = ""; $("mPastBox").hidden = !list.length;
     list.forEach((m, i) => {
       const row = el("div", "pastrow"), open = el("button", "", "Open"), del = el("button", "", "Delete"); open.type = del.type = "button";
-      open.onclick = () => showMission(m.md);
+      open.onclick = () => showMission(m.md, m.brief);
       del.onclick = () => { const l = pastMissions(); l.splice(i, 1); store.set("jarvis.missions", l); renderPast(); };
       row.append(el("span", "", m.date + " \u00b7 " + m.goal), open, del); box.append(row);
     });
   }
-  function showMission(md) { missionResult = md; $("mResult").textContent = md; $("mResult").hidden = false; $("mActions").hidden = false; }
+  function showMission(md, brief) { missionResult = md; missionBrief = brief || md; $("mResult").textContent = md; $("mResult").hidden = false; $("mActions").hidden = false; }
   async function agentAsk(agentId, rules, userContent) {
     const c = cfgFor(agentId); if (!c.key) throw new Error(agent(agentId).name + " has no API key set up.");
     const sys = J.prefs.get(agentId).persona + "\n" + rules + (cfg().name ? "\nThe user's name is " + cfg().name + "." : "") + memoryBlock(agentId);
@@ -881,38 +893,39 @@
   }
   async function runMission() {
     const goal = $("mGoal").value.trim();
-    if (!goal) { $("mProgress").textContent = "Write the goal first."; return; }
+    if (!goal) { $("mProgress").textContent = "Write the task first."; return; }
     if (missionRunning) return;
     missionRunning = true; missionStop = false; S.query = goal; $("mRun").disabled = true; $("mStop").hidden = false; $("mResult").hidden = true; $("mActions").hidden = true;
     const prog = $("mProgress"); prog.innerHTML = ""; const rows = {};
     const row = (key, label) => rows[key] || (rows[key] = (() => { const r = el("div", "mrow"); r.append(el("b", "", label), el("span", "", "")); prog.append(r); return r; })());
-    logActivity("Mission started", S.agent);
+    logActivity("Task started", S.agent);
     try {
       const r = await J.mission.run({
-        goal, stepIds: missionIds(), nameOf: id => agent(id).name, cancelled: () => missionStop,
+        goal, assign: (sys, task) => J.model.call({ cfg: cfgFor("jarvis"), alt: altFor("jarvis"), system: sys, tools: [], status: () => {}, history: [{ role: "user", content: "TASK: " + task + "\n\nAgents available: " + J.AGENT_ORDER.filter(id => id !== "jarvis" && agent(id).status === "online" && cfgFor(id).key).join(", ") }] }).then(m => m.content),
+        nameOf: id => agent(id).name, cancelled: () => missionStop,
         research: async g => { const list = await J.research.search(g.slice(0, 200)); if (!list.length) return null; const page = await J.research.read(list[0].title); if (page) addSource(page.title, page.url); return page; },
         ask: (st, msg, rules) => agentAsk(st.agent, rules, msg),
         synth: (sys, msg) => J.model.call({ cfg: cfgFor("jarvis"), alt: altFor("jarvis"), system: J.prefs.get("jarvis").persona + "\n" + sys + memoryBlock("jarvis"), tools: [], status: () => {}, history: [{ role: "user", content: msg }] }).then(m => m.content),
         onProgress: (i, state, st, entry) => { const r2 = row(i, st.title); r2.className = "mrow " + state; r2.lastChild.textContent = state === "working" ? "working..." : state === "done" ? "done" : "failed" + (entry && entry.error ? ": " + entry.error : ""); }
       });
       if (r.cancelled) prog.append(el("div", "mrow failed", "Stopped."));
-      else if (r.failed) prog.append(el("div", "mrow failed", "Every step failed, so there is no brief. Check your API key and connection in Settings."));
+      else if (r.failed) prog.append(el("div", "mrow failed", "Every part failed, so there is no summary. Check your API key and connection in Settings."));
       else {
-        const md = J.mission.toMarkdown(r); showMission(md);
-        const l = pastMissions(); l.unshift({ date: new Date().toISOString().slice(0, 10), goal: goal.slice(0, 80), md }); store.set("jarvis.missions", l.slice(0, 10)); renderPast();
-        logActivity("Mission finished", S.agent);
+        const md = J.mission.toMarkdown(r); showMission(md, r.brief);
+        const l = pastMissions(); l.unshift({ date: new Date().toISOString().slice(0, 10), goal: goal.slice(0, 80), md, brief: r.brief || "" }); store.set("jarvis.missions", l.slice(0, 10)); renderPast();
+        logActivity("Task finished", S.agent);
       }
-    } catch (e) { prog.append(el("div", "mrow failed", "Mission failed: " + (e && e.message ? e.message : e))); }
+    } catch (e) { prog.append(el("div", "mrow failed", "Task failed: " + (e && e.message ? e.message : e))); }
     finally { missionRunning = false; $("mStop").hidden = true; updateMissionCost(); }
   }
   $("missionBtn").onclick = () => {
-    if (S.privateChat) { add("sys", "Missions are not available during a private chat."); return; }
+    if (S.privateChat) { add("sys", "Tasks are not available during a private chat."); return; }
     renderMissionSteps(); renderPast(); $("missionDlg").showModal();
   };
   $("mRun").onclick = runMission; $("mStop").onclick = () => { missionStop = true; $("mStop").hidden = true; };
   $("mClose").onclick = () => { missionStop = true; $("missionDlg").close(); };
-  $("mCopy").onclick = async () => { try { await navigator.clipboard.writeText(missionResult || ""); $("mCopy").textContent = "Copied"; } catch (e) { $("mCopy").textContent = "Copy failed"; } setTimeout(() => { $("mCopy").textContent = "Copy"; }, 1500); };
-  $("mDownload").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([missionResult || ""], { type: "text/markdown" })); a.download = "mission-brief.md"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  $("mCopy").onclick = async () => { try { await navigator.clipboard.writeText(missionBrief || missionResult || ""); $("mCopy").textContent = "Copied"; } catch (e) { $("mCopy").textContent = "Copy failed"; } setTimeout(() => { $("mCopy").textContent = "Copy final summary"; }, 1500); };
+  $("mDownload").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([missionResult || ""], { type: "text/markdown" })); a.download = "task-summary.md"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 
   // ---------- what each agent is told ----------
   // The prompt for an agent that is being consulted by another agent: its own personality, but no tools.
@@ -924,6 +937,16 @@
     s += memoryBlock(id);
     return s;
   }
+  // How ULTRON works on code. This is what turns a model that just writes snippets into one that ships working changes.
+  const ULTRON_CRAFT = "ENGINEERING ROUTINE (follow it on every coding job):\n" +
+    "1. UNDERSTAND: restate the goal in one line. If something big is genuinely unclear, ask ONE short question; otherwise make a sensible assumption, say it, and go.\n" +
+    "2. LOOK BEFORE YOU WRITE: map the project (github_tree or fs_list), search for where the thing lives (github_search), then read the files you will touch. Match the project's existing style, names and structure. Never invent a file, function or API you have not seen.\n" +
+    "3. PLAN: for anything over about 20 lines, give a 3 to 6 step plan first, smallest working version first.\n" +
+    "4. BUILD SMALL: change one thing at a time. Prefer find/replace edits over rewriting whole files. Handle errors and empty or bad input; no silent failures; no hard-coded secrets.\n" +
+    "5. PROVE IT: run the code or the tests (when you can) and read the real output. If it fails, read the error, find the cause, fix it, run again. Do not say it works unless output showed it.\n" +
+    "6. REVIEW YOURSELF: before you finish, re-read your change like a strict reviewer: bugs, edge cases, off-by-one, null/undefined, security, anything that breaks something else. Fix what you find.\n" +
+    "7. REPORT: say what you changed, what you checked and what you did not, in a few short lines. Be honest about limits.\n" +
+    "If you repeat the same action and get the same result, stop and change your approach instead of trying it a third time.";
   function systemPrompt(id) {
     const c = cfg();
     let s = J.prefs.get(id).persona;
@@ -932,6 +955,7 @@
     if (id === "jarvis" && uplikaKey()) s += "\nYou are connected to the user's social channels through Uplika (tools uplika_accounts and uplika_publish). Posting always needs the user's approval in a dialog, so never say something is posted until the tool result says it was submitted.";
     if (c.name) s += "\nThe user's name is " + c.name + ".";
     if (consultTargets(id).length) s += "\nYou can consult other available agents (" + consultTargets(id).map(x => agent(x).name).join(", ") + ") with the consult_agent tool when their specialty would really improve your answer or when the user asks you to get their view. They do not see this conversation, so put the facts and any other agent's points into the question. If you want two agents to react to each other, consult the first, then pass their answer to the second. Never claim an agent said something unless the tool result says so, and give the user your own conclusion at the end.";
+    if (id === "ultron") s += "\n" + ULTRON_CRAFT;
     if (id === "ultron" && ghToken()) s += "\nYou are connected to the user's GitHub. Your earlier limits on touching files are lifted for GitHub: use github_repos and github_read to look at their code, then github_propose_change to suggest edits. Read the relevant files first, make small focused changes with complete file contents, and never invent file contents you have not read. Every change needs the user's approval and arrives as a pull request on a new branch; you cannot merge or change the default branch. Never say a change was made until the tool result says it was.";
     if (id === "ultron" && handsToken()) s += "\nYou have hands: a desktop agent on the user's computer. Your earlier limits on running code and touching files are lifted for it. Tools: fs_list and fs_read (free, inside their workspace folder), fs_write (complete file content, needs their approval) and run_command (needs their approval). Work like a senior engineer: look before you change anything, read the files you will touch, make small focused changes, then RUN the code or the tests and read the real output. If something fails, read the error, fix the cause, and run it again; keep going until it works or you are genuinely stuck, then say exactly what is blocking you. Never claim something works unless a command output showed it. Never say a file was written until the tool result says so. Commands cannot take keyboard input and are stopped after their timeout, so use non-interactive flags. If the user declines an action, do not retry the same action; ask what they want instead. Windows is the likely system, so check before assuming Unix commands. Keep your final message short: what you did, what you ran, what the result was.\n" + J.VIDEO_STUDIO + "\n" + J.YOUTUBE_STUDIO;
     if ((id === "vision" || id === "ultron") && handsToken()) s += "\nCLIP DESK: you can run the user's clip pipeline with clip_search, clip_fetch and clip_cut. When asked for clips: search (prefer long videos, and Creative Commons or sources the user named), pick one, clip_fetch it, read the transcript, choose 3 to 6 self-contained moments of 20 to 60 seconds with a strong first line, clip_cut them (vertical for Reels/Shorts), then tell the user FRIDAY can caption and post them. Only use sources the user says are allowed to be clipped; if unsure, ask. Never claim you watched a video: you only have its captions.";
@@ -1089,7 +1113,15 @@
       }
     } finally { S.busy = false; renderAgents(); if (!S.speaking) setState("idle"); }
   }
+  const TASK_RE = /^\s*\/task\b[\s:,-]*(.*)$/is;
   async function handleCommand(text) {
+    const tm = TASK_RE.exec(text);
+    if (tm) {
+      if (S.privateChat) { add("sys", "Tasks are not available during a private chat."); return true; }
+      $("missionBtn").click();
+      if (tm[1].trim()) { $("mGoal").value = tm[1].trim(); runMission(); } else $("mGoal").focus();
+      return true;
+    }
     const cm = COUNCIL_RE.exec(text);
     if (cm) { await runCouncil(cm[1], /\b(debate|rounds?|long)\b/i.test(text) ? 3 : 2); return true; }
     const it = J.parseIntent(text, { pending: S.pending ? S.pending.agent : null, active: S.agent, last: S.last });
@@ -1151,6 +1183,7 @@
     S.busy = true; setState("thinking");
     S.autoTask = false;   // "Allow for this task" only ever covers the one request it was given for
     S.consults = 0;       // agent-to-agent questions used up by this request
+    const recentCalls = [];   // guards against a model repeating the exact same tool call forever
     add("me", text); h.push({ role: "user", content: text });
     renderVitals();
     const thinking = add("sys", "...");
@@ -1167,6 +1200,8 @@
             else { setBubble(bubble, txt); log.scrollTop = log.scrollHeight; }
           }
         });
+        // A blank reply would be sent back to the model as an empty assistant turn, which providers reject on the next call.
+        if (!(msg.tool_calls && msg.tool_calls.length) && !String(msg.content || "").trim()) msg.content = "I didn't get an answer back from the model that time. Please send that again.";
         h.push(msg);
         if (msg.tool_calls && msg.tool_calls.length) {
           for (const call of msg.tool_calls) {
@@ -1174,7 +1209,9 @@
             try {
               const args = JSON.parse(call.function.arguments || "{}");
               logActivity("Tool: " + call.function.name + " " + (Object.values(args)[0] ?? ""), id);
-              out = String(toolImpl[call.function.name] ? await toolImpl[call.function.name](args) : "Unknown tool.");
+              const sig = call.function.name + ":" + (call.function.arguments || "");
+              const repeats = recentCalls.filter(x => x === sig).length; recentCalls.push(sig);
+              out = repeats >= 2 ? "You have already made this exact call " + repeats + " times with the same result. Do not repeat it. Use what you have, try a different approach, or tell the user what is blocking you." : String(toolImpl[call.function.name] ? await toolImpl[call.function.name](args) : "Unknown tool.");
             } catch (e) { out = "Tool failed: " + e.message; }
             h.push({ role: "tool", tool_call_id: call.id, content: out });
           }

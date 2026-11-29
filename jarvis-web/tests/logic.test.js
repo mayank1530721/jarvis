@@ -444,6 +444,25 @@ test("long memory: summary helpers cut on a user message and ignore tool traffic
     const md = J.mission.toMarkdown(r, new Date("2026-11-25T00:00:00Z"));
     assert.match(md, /^# Mission brief\n\n\*2026-11-25\*\n\nFINAL BRIEF/); assert.match(md, /### Plan \(FRIDAY\)/); assert.match(md, /\[Paris\]\(https:\/\/en\.wikipedia\.org/);
   });
+  test("task mode: parseJobs keeps valid agents, orders them, drops junk and duplicates", () => {
+    const jobs = J.mission.parseJobs('Sure! {"jobs":[{"agent":"khonshu","job":"Review it"},{"agent":"VISION","title":"Facts","job":"Find facts"},{"agent":"vision","job":"dup"},{"agent":"nobody","job":"x"},{"agent":"ultron","job":""}]} done');
+    assert.deepEqual(jobs.map(j => j.id), ["vision", "khonshu"]); assert.equal(jobs[0].title, "Facts"); assert.equal(jobs[1].title, "Review");
+    assert.deepEqual(J.mission.parseJobs("no json here"), []); assert.deepEqual(J.mission.parseJobs("{broken"), []); assert.deepEqual(J.mission.parseJobs('{"jobs":"x"}'), []);
+  });
+  await testAsync("task mode: JARVIS splits the task, each agent does its own job, the summary comes last", async () => {
+    const seen = [], rules = [];
+    const r = await J.mission.run({ ...base, goal: "Make a Roblox obby", assign: async () => '{"jobs":[{"agent":"friday","job":"Write the build plan"},{"agent":"ultron","job":"Design the checkpoint script"}]}',
+      ask: async (st, msg, rl) => { seen.push([st.id, msg]); rules.push(rl); return "done by " + st.id; }, synth: async (sys, msg) => { seen.push(["synth", sys, msg]); return "FINAL SUMMARY"; } });
+    assert.deepEqual(seen.map(x => x[0]), ["ultron", "friday", "synth"]);            // ordered, no vision/khonshu because JARVIS did not assign them
+    assert.match(seen[0][1], /Design the checkpoint script/); assert.match(seen[1][1], /done by ultron/);
+    assert.ok(rules.every(x => x === J.mission.TASK_RULES)); assert.equal(seen[2][1], J.mission.SYNTH_TASK);
+    assert.equal(r.task, true); assert.equal(r.brief, "FINAL SUMMARY"); assert.match(J.mission.toMarkdown(r), /^# Task summary/);
+  });
+  await testAsync("task mode: a bad or failing split falls back to a default team instead of failing", async () => {
+    const ran = [];
+    const r = await J.mission.run({ ...base, goal: "x", assign: async () => { throw new Error("down"); }, ask: async st => { ran.push(st.id); return "t"; }, synth: async () => "S" });
+    assert.deepEqual(ran, ["vision", "friday", "khonshu"]); assert.equal(r.brief, "S");
+  });
   await testAsync("mission: a failing agent does not stop the others; no wiki page is said plainly; cancel and empty goal handled", async () => {
     let n = 0;
     const r = await J.mission.run({ ...base, research: async () => null, goal: "Learn guitar", stepIds: ["vision", "khonshu", "ultron"], ask: async (st, msg) => { if (st.id === "khonshu") throw new Error("busy"); if (st.id === "vision") assert.match(msg, /No Wikipedia page was found/); return "ok " + st.id; },
@@ -641,6 +660,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const p = await J.github.plan("T", { repo: "me/proj", message: "Edit", files: [{ path: "src/a.js", find: orig, replace: orig + "!" }] });
     assert.equal(p.files[0].content, orig + "!");
     await assert.rejects(() => J.github.plan("T", { repo: "me/proj", message: "Edit", files: [{ path: "src/a.js", find: "zzz-not-there", replace: "x" }] }), /exactly once/);
+  });
+  await testAsync("github tree skips junk and binaries; search returns paths", async () => {
+    const real = globalThis.fetch;
+    globalThis.fetch = async url => { const u = new URL(url), ok = b => ({ ok: true, status: 200, json: async () => b });
+      if (u.pathname === "/repos/me/proj/git/trees/HEAD") return ok({ tree: [{ type: "blob", path: "src/a.js", size: 10 }, { type: "blob", path: "node_modules/x/i.js", size: 5 }, { type: "blob", path: "logo.png", size: 9 }, { type: "tree", path: "src" }] });
+      if (u.pathname === "/search/code") { assert.match(decodeURIComponent(u.search), /repo:me\/proj/); return ok({ items: [{ path: "src/a.js" }] }); }
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) }; };
+    try {
+      const t = await J.github.tree("T", "me/proj"); assert.deepEqual(t.files, ["src/a.js (10)"]);
+      assert.deepEqual(await J.github.search("T", "me/proj", "foo"), ["src/a.js"]);
+      await assert.rejects(() => J.github.search("T", "me/proj", "  "), /search for/);
+    } finally { globalThis.fetch = real; }
   });
   await testAsync("github read pages through long files with start", async () => {
     const big = "x".repeat(45000); const st = fakeGitHub(); st.files.main["big.txt"] = big;

@@ -63,6 +63,7 @@
     try {
       var body = { model: model, messages: messages, stream: stream };
       if (tools && tools.length) { body.tools = tools; body.tool_choice = "auto"; }
+      if (c.reasoning && /gpt-oss/i.test(model)) body.reasoning_effort = c.reasoning;   // think harder on code (Groq gpt-oss)
       res = await fetch(c.base.replace(/\/+$/, "") + "/chat/completions", {
         method: "POST", signal: ctl.signal,
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + c.key },
@@ -84,6 +85,7 @@
         }
       } catch (e3) {}
       detail = String(detail || "The provider returned no error details").replace(/\s+/g, " ").slice(0, 700);
+      if (res.status === 400 && body.reasoning_effort && /reasoning/i.test(detail)) return callOnce(Object.assign({}, c, { reasoning: "" }), model, messages, tools, onToken, stream);   // this provider does not accept it
       var he = new Error("API error " + res.status + ": " + detail);
       he.status = res.status;
       if (res.status === 429 || res.status >= 500) he.retry = he.next = true;   // busy or rate limited

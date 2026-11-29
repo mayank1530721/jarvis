@@ -377,9 +377,13 @@ body[data-agent="vision"] .stage {
 #vaultChats[hidden],.vault-chatview[hidden]{display:none!important}
 
 /* quick actions, copy buttons, jump-to-newest */
-#chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px; }
-#chips button { background: rgba(var(--c-rgb), .07); color: var(--text); border: 1px solid rgba(var(--c-rgb), .35); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; cursor: pointer; transition: background .15s, border-color .15s; }
-#chips button:hover, #chips button:focus-visible { background: rgba(var(--c-rgb), .18); border-color: var(--c); outline: none; }
+#chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 2px 2px 4px; align-items: stretch; }
+#chips button { position: relative; display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(180deg, rgba(var(--c-rgb), .10), rgba(var(--c-rgb), .03)); color: var(--text); border: 1px solid rgba(var(--c-rgb), .30); border-radius: 7px; padding: 7px 13px 7px 11px; font: 11px/1.2 var(--mono); letter-spacing: 1.1px; text-transform: uppercase; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); transition: background .15s, border-color .15s, box-shadow .15s, transform .1s; }
+#chips button::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 1px; background: var(--c); opacity: .55; transform: rotate(45deg); transition: opacity .15s, box-shadow .15s; }
+#chips button:hover, #chips button:focus-visible { background: linear-gradient(180deg, rgba(var(--c-rgb), .20), rgba(var(--c-rgb), .07)); border-color: var(--c); box-shadow: 0 0 16px rgba(var(--c-rgb), .22), inset 0 1px 0 rgba(255, 255, 255, .08); outline: none; }
+#chips button:hover::before, #chips button:focus-visible::before { opacity: 1; box-shadow: 0 0 8px var(--c); }
+#chips button:active { transform: translateY(1px); }
+#chips button.fill::after { content: "\270E"; margin-left: 2px; font-size: 11px; color: var(--c); opacity: .75; }
 #toBottom { align-self: center; margin-top: -4px; background: var(--c); color: var(--ink); border: 0; border-radius: 999px; padding: 4px 14px; font: inherit; font-size: 12px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 #toBottom[hidden] { display: none; }
 .msg { position: relative; }
@@ -387,4 +391,9 @@ body[data-agent="vision"] .stage {
 .msg:hover .copy, .msg .copy:focus-visible { opacity: 1; }
 @media (hover: none) { .msg .copy { opacity: .7; } }
 .msg .copy:hover { color: var(--c); border-color: var(--c); }
-@media (max-width: 760px) { #chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #chips button { white-space: nowrap; flex: 0 0 auto; } }
+@media (max-width: 760px) {
+  #chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 28px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+  #chips::-webkit-scrollbar { display: none; }
+  #chips button { white-space: nowrap; flex: 0 0 auto; padding: 8px 12px 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { #chips button, #chips button::before { transition: none; } }

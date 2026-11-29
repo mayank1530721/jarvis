@@ -21,7 +21,7 @@
       <button id="agentsBtn">Agents</button>
       <button id="speakBtn" title="Speak replies aloud">Voice: off</button>
       <button id="memBtn">Memory</button>
-      <button id="missionBtn" title="Give the whole team one goal and get one brief back">Mission</button>
+      <button id="missionBtn" title="Give the team one task: each agent does their part and you get one final plan">Task</button>
       <button id="vaultBtn">Black Vault</button>
       <button id="privSwitch" hidden title="Switch between JARVIS and FRIDAY inside this private chat">Switch to FRIDAY</button>
       <button id="privEnd" hidden title="End this private chat and save a summary of it to your Black Vault">End private chat</button>
@@ -231,17 +231,15 @@
 </dialog>
 
 <dialog id="missionDlg">
-  <h3>Mission</h3>
-  <small>Give the team one goal. Each agent adds their part in turn, reading what the others wrote, and JARVIS ends with one brief you can copy or download. Every step is one AI call.</small>
-  <label>Goal</label>
-  <textarea id="mGoal" style="min-height:70px" placeholder="e.g. Should I start a gaming clips channel, and how would I start this month?"></textarea>
-  <label>Who works on it</label>
-  <div id="mSteps"></div>
-  <div class="drow" style="justify-content:flex-start"><button class="primary" id="mRun" type="button">Start mission</button><button id="mStop" type="button" hidden>Stop</button><small id="mCost"></small></div>
+  <h3>Task</h3>
+  <small>Tell the team what to get done. JARVIS splits it up, each agent does their own part and reads what the others wrote, and you get one final summary of the plan to copy. You can also type /task and the task in the chat.</small>
+  <label>Task</label>
+  <textarea id="mGoal" style="min-height:70px" placeholder="e.g. Plan the first Roblox game we should make and how to build it"></textarea>
+  <div class="drow" style="justify-content:flex-start"><button class="primary" id="mRun" type="button">Start task</button><button id="mStop" type="button" hidden>Stop</button><small id="mCost"></small></div>
   <div id="mProgress"></div>
   <pre id="mResult" hidden></pre>
-  <div class="drow" id="mActions" hidden style="justify-content:flex-start"><button id="mCopy" type="button">Copy</button><button id="mDownload" type="button">Download .md</button></div>
-  <details id="mPastBox" hidden><summary>Past missions</summary><div id="mPast"></div></details>
+  <div class="drow" id="mActions" hidden style="justify-content:flex-start"><button class="primary" id="mCopy" type="button">Copy final summary</button><button id="mDownload" type="button">Download everything (.md)</button></div>
+  <details id="mPastBox" hidden><summary>Past tasks</summary><div id="mPast"></div></details>
   <div class="drow"><button class="primary" id="mClose" type="button">Close</button></div>
 </dialog>
 

@@ -71,6 +71,21 @@
     return { type: "file", text: text.slice(from, from + MAX_READ), truncated: text.length > from + MAX_READ, next: from + MAX_READ, from: from, size: d.size, chars: text.length, sha: d.sha };
   }
 
+  // The whole repository's file list in one call, so ULTRON can see the layout before reading anything.
+  var SKIP = /(^|\/)(node_modules|\.git|dist|build|\.next|__pycache__|venv|\.venv|coverage)(\/|$)|\.(png|jpe?g|gif|webp|ico|svg|mp3|mp4|mov|zip|pdf|woff2?|ttf|lock|min\.js|map)$/i;
+  async function tree(token, repo, ref) {
+    var r = need(repo), d = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/git/trees/" + encodeURIComponent(ref || "HEAD") + "?recursive=1");
+    var all = (d.tree || []).filter(function (e) { return e.type === "blob" && !SKIP.test(e.path); });
+    return { files: all.slice(0, 400).map(function (e) { return e.path + " (" + e.size + ")"; }), total: all.length, truncated: !!d.truncated || all.length > 400 };
+  }
+  // Find where something is used. GitHub code search works on the default branch.
+  async function search(token, repo, query) {
+    var r = need(repo), q = String(query || "").trim();
+    if (!q) throw new Error("Give something to search for.");
+    var d = await call(token, "GET", "/search/code?per_page=10&q=" + encodeURIComponent(q + " repo:" + r.owner + "/" + r.repo));
+    return (d.items || []).map(function (i) { return i.path; });
+  }
+
   // Work out exactly what a change would do, without changing anything.
   async function plan(token, spec) {
     var r = need(spec.repo), files = spec.files || [];
@@ -150,6 +165,6 @@
     return { ok: ok, text: lines.join("\n") };
   }
 
-  J.github = { check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
+  J.github = { tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
