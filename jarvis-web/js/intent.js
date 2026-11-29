@@ -24,8 +24,10 @@
   // Handing work to an agent: "tell ultron to build it", "tell him he has access, make X", "have him fix it", "make ultron build it".
   // "him / her / them / it" means whichever agent was talked about last. "ask khonshu what he thinks" is a question, not a job, so it is not here.
   var WHO = "(?:the\\s+)?(" + NAMES + "|him|her|them)";
+  // "tell ultron code a todo app" has no "to"; a job verb straight after the name is enough.
+  var JOB_VERBS = "build|code|write|make|create|fix|debug|design|develop|implement|add|refactor|review|check|research|find|generate|deploy|run|test|update|upgrade|clean|set up|setup";
   var DELEGATE = [
-    new RegExp("^" + LEAD + "(?:tell|order|instruct|command)\\s+" + WHO + "\\s+(?:to|that|he|she|they|you|and)\\s+\\S.*$"),
+    new RegExp("^" + LEAD + "(?:tell|order|instruct|command)\\s+" + WHO + "\\s+(?:(?:to|that|he|she|they|you|and)\\s+|(?=(?:" + JOB_VERBS + ")\\b))\\S.*$"),
     new RegExp("^" + LEAD + "(?:ask|get|make|let)\\s+" + WHO + "\\s+to\\s+\\S.*$"),
     new RegExp("^" + LEAD + "(?:have|make)\\s+" + WHO + "\\s+(?!been\\b|seen\\b|a\\b|an\\b|the\\b)\\S.*$")
   ];
@@ -58,6 +60,14 @@
     }
     return null;
   }
+
+  // "tell ultron to code a roblox game" -> "Code a roblox game": the job as the agent should hear it, without the hand-off words.
+  J.jobFrom = function (text) {
+    var s = String(text || "").trim();
+    var job = s.replace(new RegExp("^(?:(?:hey|ok|okay|alright|please|jarvis|yo|now|boss|can you|could you|would you|will you)[ ,]+)*(?:tell|order|instruct|command|ask|get|make|let|have)\\s+(?:the\\s+)?(?:" + NAMES + "|him|her|them)\\s+(?:to\\s+)?", "i"), "").trim();
+    if (!job || job.length < 3 || job === s) return s;   // nothing recognised to strip: leave the user's words alone
+    return job.charAt(0).toUpperCase() + job.slice(1);
+  };
 
   // ctx = { pending: agent id waiting for confirmation or null, active: agent id on screen, last: agent talked about last or null }
   J.parseIntent = function (text, ctx) {

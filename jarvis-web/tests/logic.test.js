@@ -853,6 +853,17 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.match(seen[0], /^\/clip\/search .*"cc":true/); assert.match(seen[1], /^\/clip\/fetch/); assert.match(seen[2], /^\/clip\/cut .*"vertical":true/);
   });
 
+  test("delegation: 'tell ultron code X' works without 'to', and the agent hears a clean job", () => {
+    const ctx = { pending: null, active: "jarvis", last: null };
+    for (const ph of ["tell ultron to code a roblox obby game", "tell ultron code a todo app", "jarvis tell ultron to build a login page", "have ultron fix the bug", "get ultron to write tests"]) {
+      const it = J.parseIntent(ph, ctx); assert.ok(it && it.type === "summon" && it.agent === "ultron" && it.task, ph);
+    }
+    assert.equal(J.jobFrom("tell ultron to code a roblox obby game"), "Code a roblox obby game");
+    assert.equal(J.jobFrom("Jarvis, tell ultron code a todo app"), "Code a todo app");
+    assert.equal(J.jobFrom("get ultron to fix the login bug"), "Fix the login bug");
+    assert.equal(J.jobFrom("bring in ultron for this"), "bring in ultron for this");   // unknown shape: left as the user wrote it
+    assert.equal(J.parseIntent("tell ultron hello", ctx), null);                         // a greeting is not a job
+  });
   // ---------- build pipeline ----------
   test("build: recognises build requests but not questions", () => {
     assert.equal(J.build.looksLikeBuild("i want to build a website for this cafe"), true);

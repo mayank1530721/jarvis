@@ -1012,6 +1012,8 @@
     clearPending();
     S.last = id;
     S.pending = { agent: id, task: task || "" };
+    // The user already gave the order ("tell ultron to code it"), so asking "are you sure?" first only gets in the way.
+    if (task && !fromTool) { await confirmSummon(); return; }
     const line = J.pick(a.confirmLines && Math.random() < .6 ? a.confirmLines : J.lines.confirm).replace("{name}", a.name);
     // From the model's switch tool the line is shown but not written into the chat history, which must stay
     // "assistant tool call, then its tool result" with nothing in between.
@@ -1025,7 +1027,7 @@
     const a = agent(p.agent);
     logActivity("Releasing " + a.name, "jarvis");
     await agentSay("jarvis", J.pick(a.ackLines || ["Understood."]), 6000).spoken;
-    if (p.task) S.carry = p.task;   // the job the user already gave goes to the agent as soon as it is released
+    if (p.task) S.carry = J.jobFrom(p.task);   // the job the user already gave goes to the agent as soon as it is released, without the hand-off words
     await switchAgent(p.agent);
   }
   async function returnToJarvis() {
