@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("mission.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("mission.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -851,6 +851,50 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     globalThis.fetch = async (u, o) => { seen.push(u.replace(/^.*:\d+/, "") + " " + o.body); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
     await J.hands.clipSearch("http://x:1", "t", "q", true, 5); await J.hands.clipFetch("http://x:1", "t", "https://y"); await J.hands.clipCut("http://x:1", "t", "clips/source/a.mp4", [{ start: 1, end: 9 }], true);
     assert.match(seen[0], /^\/clip\/search .*"cc":true/); assert.match(seen[1], /^\/clip\/fetch/); assert.match(seen[2], /^\/clip\/cut .*"vertical":true/);
+  });
+
+  // ---------- build pipeline ----------
+  test("build: recognises build requests but not questions", () => {
+    assert.equal(J.build.looksLikeBuild("i want to build a website for this cafe"), true);
+    assert.equal(J.build.looksLikeBuild("make me a landing page for my gym"), true);
+    assert.equal(J.build.looksLikeBuild("how do I build a website?"), false);
+    assert.equal(J.build.looksLikeBuild("what is a website"), false);
+    assert.equal(J.build.looksLikeBuild("set a timer for 10 minutes"), false);
+  });
+  test("build: finds the subject and links in a request", () => {
+    assert.equal(J.build.subjectOf("i want to build a website for Blue Door Cafe in Pune"), "Blue Door Cafe in Pune");
+    assert.deepEqual(J.build.extractUrls("build a site for https://bluedoor.example/menu, thanks"), ["https://bluedoor.example/menu"]);
+    assert.equal(J.build.slug("Blue Door Café!"), "blue-door-caf");
+  });
+  test("build: search links skip search engines and login-walled sites", () => {
+    const t = "[a](//duckduckgo.com/l/?uddg=https%3A%2F%2Fbluedoor.example%2F&rut=x) [b](//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.instagram.com%2Fbluedoor) [c](//duckduckgo.com/l/?uddg=https%3A%2F%2Fzomato.example%2Fbluedoor)";
+    assert.deepEqual(J.build.parseSearchLinks(t), ["https://bluedoor.example/", "https://zomato.example/bluedoor"]);
+  });
+  test("build: html is extracted from fenced, unfenced and cut-off replies and checked", () => {
+    const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"width=device-width\"><style>body{}</style></head><body>" + "x".repeat(1600) + "</body></html>";
+    assert.equal(J.build.extractHtml("Here:\n```html\n" + good + "\n```\nDone"), good);
+    assert.equal(J.build.extractHtml(good), good);
+    assert.deepEqual(J.build.check(good), []);
+    const bad = J.build.check("<!doctype html><html><body>hi</body>"); assert.ok(bad.length >= 3);
+    assert.ok(J.build.check(good.replace("</body></html>", "<script src=\"https://evil.example/x.js\"></script></body></html>")).some(x => /another website/.test(x)));
+  });
+  await testAsync("build: VISION reads real pages and hands facts on; no web means NOT FOUND is requested, never invented facts", async () => {
+    const seenAsk = [];
+    const web = await J.build.gatherFacts({ goal: "build a website for Blue Door Cafe in Pune", search: async q => { seenAsk.push("search:" + q); return ["https://bluedoor.example/"]; }, read: async u => "Menu: Masala Chai 80, Cold Coffee 150", ask: async (rules, msg) => { seenAsk.push(msg); return "NAME: Blue Door Cafe"; } });
+    assert.equal(web.foundWeb, true); assert.deepEqual(web.sources, ["https://bluedoor.example/"]); assert.match(seenAsk[0], /Blue Door Cafe in Pune/); assert.match(seenAsk[1], /Masala Chai 80/);
+    const none = await J.build.gatherFacts({ goal: "build a website for Zed Cafe", search: async () => [], read: async () => "", ask: async (rules, msg) => { seenAsk.push(msg); return "NOT FOUND"; } });
+    assert.equal(none.foundWeb, false); assert.match(seenAsk[seenAsk.length - 1], /No web pages could be read.*NOT FOUND/s);
+  });
+  await testAsync("build: ULTRON builds from the facts, and one repair pass fixes a cut-off file", async () => {
+    const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"w\"></head><body>" + "x".repeat(1700) + "</body></html>", calls = [];
+    const r = await J.build.buildSite({ goal: "site", facts: "NAME: Blue Door Cafe", ask: async (sys, msg) => { calls.push(msg); return calls.length === 1 ? "```html\n<!doctype html><html><head><title>T</title></head><body>cut" : "```html\n" + good + "\n```\nBuilt it."; } });
+    assert.equal(calls.length, 2); assert.match(calls[0], /Blue Door Cafe/); assert.match(calls[1], /cut off/); assert.equal(r.repaired, true); assert.deepEqual(r.issues, []); assert.equal(r.html, good);
+  });
+  await testAsync("build: web readers fall back from one to the other and strip HTML", async () => {
+    const urls = [];
+    const f = async u => { urls.push(u.split("/")[2]); if (u.includes("jina")) return { ok: false, status: 503, text: async () => "" }; return { ok: true, status: 200, text: async () => "<html><script>x()</script><body><h1>Menu</h1><p>Masala Chai &amp; Toast 80 rupees for a very tasty cup of chai in our cafe in Pune near the river</p></body></html>" }; };
+    const t = await J.build.readUrl("https://bluedoor.example/", f);
+    assert.deepEqual(urls, ["r.jina.ai", "api.allorigins.win"]); assert.match(t, /Masala Chai & Toast 80/); assert.ok(!/script|x\(\)/.test(t));
   });
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");

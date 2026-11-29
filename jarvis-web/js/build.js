@@ -1,0 +1,139 @@
+// BUILD pipeline: the user asks for a real thing ("build a website for this cafe") and the team makes it, hand to hand.
+//   JARVIS takes the request -> VISION finds the real facts (menu, hours, address) on the web -> ULTRON writes the
+//   finished website -> JARVIS hands it back with a live preview. This file is only logic and the web reading; the app
+//   supplies the functions that call the models, so everything here can be tested without a browser.
+(function (root) {
+  "use strict";
+  var J = root.J = root.J || {};
+
+  // ---------- recognising a build request ----------
+  var BUILD_RE = /\b(build|make|create|design|develop|code|set up)\b[^.?!]{0,60}\b(web ?site|web ?page|landing page|homepage|home page|site)\b/i;
+  var QUESTION_RE = /^\s*(how|what|why|which|when|where|who|is|are|does|do|should|could|would|explain|tell me about)\b/i;
+  function looksLikeBuild(text) {
+    text = String(text || "");
+    return text.length < 600 && BUILD_RE.test(text) && !QUESTION_RE.test(text);
+  }
+  function extractUrls(text) {
+    var m = String(text || "").match(/https?:\/\/[^\s<>"')\]]+/gi) || [];
+    return m.map(function (u) { return u.replace(/[.,;:!?]+$/, ""); }).filter(function (u, i, a) { return a.indexOf(u) === i; });
+  }
+  // "i want to build a website for Blue Door Cafe in Pune" -> "Blue Door Cafe in Pune"
+  function subjectOf(goal) {
+    var s = String(goal || "").replace(/https?:\/\/\S+/g, " ");
+    s = s.replace(/\b(i|we)\s+(want|need|would like|wanna)\s+(you\s+)?to\b/gi, " ").replace(/\b(can|could|will)\s+you\b/gi, " ").replace(/\b(please|pls|lets|let's|jarvis|hey)\b/gi, " ");
+    s = s.replace(/\b(build|make|create|design|develop|code|set up)\b/gi, " ").replace(/\b(a|an|the|me|us|my|our|this|that|new|simple|nice|good|beautiful|modern)\b/gi, " ");
+    s = s.replace(/\b(web ?site|web ?page|landing page|homepage|home page|site)\b/gi, " ").replace(/\b(for|of|about)\b/i, " ");
+    return s.replace(/\s+/g, " ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "");
+  }
+  function slug(s) { return String(s || "site").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "site"; }
+
+  // ---------- reading the web (free public readers that allow calls from a web page) ----------
+  var MAX_PAGE = 7000;
+  var LOGIN_WALL = /(^|\.)(instagram|facebook|fb|twitter|x|pinterest|tiktok|youtube|linkedin)\.com$/i;
+  function htmlToText(html) {
+    return String(html || "").replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d|section)>/gi, "\n")
+      .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+  }
+  async function getText(url, f) {
+    var go = f || root.fetch, res = await go(url);
+    if (!res.ok) throw new Error("answered " + res.status);
+    return res.text();
+  }
+  // Page text for one address. Tries the Jina reader first, then a plain-HTML proxy; returns "" when neither works.
+  async function readUrl(url, f) {
+    var tries = [
+      function () { return getText("https://r.jina.ai/" + url, f); },
+      function () { return getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f).then(htmlToText); }
+    ];
+    for (var i = 0; i < tries.length; i++) {
+      try { var t = String(await tries[i]() || "").trim(); if (t.length > 80) return t.slice(0, MAX_PAGE); } catch (e) { /* try the next reader */ }
+    }
+    return "";
+  }
+  // Result links from a DuckDuckGo results page (as text or HTML). Skips search-engine links and sites that hide pages behind a login.
+  function parseSearchLinks(text) {
+    var out = [], t = String(text || ""), m, re = /uddg=([^&\s)"'<>]+)/g;
+    function add(u) {
+      try { var h = new URL(u).hostname; if (/duckduckgo\.com$/i.test(h) || LOGIN_WALL.test(h)) return; } catch (e) { return; }
+      if (out.indexOf(u) < 0) out.push(u);
+    }
+    while ((m = re.exec(t))) { try { add(decodeURIComponent(m[1])); } catch (e) { /* bad escape */ } }
+    if (!out.length) { var plain = t.match(/https?:\/\/[^\s<>"')\]]+/g) || []; plain.forEach(add); }
+    return out.slice(0, 5);
+  }
+  async function webSearch(query, f) {
+    var url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), text = "";
+    try { text = await getText("https://r.jina.ai/" + url, f); } catch (e) { text = ""; }
+    var links = parseSearchLinks(text);
+    if (!links.length) { try { links = parseSearchLinks(await getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f)); } catch (e) { links = []; } }
+    return links;
+  }
+
+  // ---------- prompts ----------
+  var FACTS_RULES = "You are VISION, the research agent. Extract the REAL facts for the website that the next agent will build. Use ONLY the source text supplied and the request; never invent a menu item, price, address, phone number, hour or review. Write plain text with these headings, copying names and prices exactly as the sources show them:\n" +
+    "NAME:\nTYPE:\nLOCATION / ADDRESS:\nHOURS:\nCONTACT (phone, email, social):\nMENU (every category, every item with its price if shown):\nABOUT / STORY / VIBE (2 to 4 short lines in the sources' own facts):\nMISSING (what the sources did not contain):\n" +
+    "If the sources contain nothing useful, write NOT FOUND under the headings and say so. No greeting, no advice to the user.";
+  var SITE_SYS = "You are ULTRON, a senior front-end engineer. Build the finished website described below as ONE complete, self-contained index.html file (all CSS in a <style> tag, any JavaScript in a <script> tag, no external files except optionally a Google Fonts <link>). " +
+    "Requirements: valid HTML5 with <!doctype html>, <title> and the viewport meta tag; mobile-first and responsive; accessible (semantic tags, alt text, good contrast, visible focus); a distinctive look that fits the business (choose a palette and type pairing that suits it; avoid generic template looks); sections for hero, about, menu or offerings, hours and location, and contact; sticky or clear navigation with smooth in-page links; no images from other websites (use CSS shapes, gradients, inline SVG or emoji for visuals). " +
+    "Use ONLY the facts given. Never invent items, prices, addresses, phone numbers or reviews. If the menu or any detail is missing, leave that detail out or show a short clearly labelled sample (for example a visible small note 'Sample menu - replace with real items') so nothing false is presented as real. " +
+    "Reply with the complete file in ONE ```html code block and nothing after it except one short line saying what you built.";
+
+  // ---------- turning replies into something usable ----------
+  function extractHtml(text) {
+    var t = String(text || ""), m = /```(?:html)?\s*\n([\s\S]*?)```/i.exec(t);
+    var code = m ? m[1] : null;
+    if (!code) { var i = t.search(/<!doctype html|<html[\s>]/i); if (i >= 0) code = t.slice(i); }   // an unfenced or cut-off reply
+    else if (!/<\/html>/i.test(code)) { var open = /```(?:html)?\s*\n([\s\S]*)$/i.exec(t); if (open && open[1].length > code.length) code = open[1]; }
+    return code ? code.trim() : "";
+  }
+  // Structural checks. Returns a list of plain-English problems (empty = fine).
+  function check(html) {
+    var h = String(html || ""), bad = [];
+    if (h.length < 1500) bad.push("the file is too short to be a full website");
+    if (!/<!doctype html/i.test(h)) bad.push("it does not start with <!doctype html>");
+    if (!/<\/html>\s*$/i.test(h)) bad.push("it is cut off: it does not end with </html>");
+    if (!/<title>[^<]+<\/title>/i.test(h)) bad.push("there is no <title>");
+    if (!/name=["']viewport["']/i.test(h)) bad.push("the viewport meta tag is missing, so it will not work on phones");
+    if (/lorem ipsum/i.test(h)) bad.push("it contains lorem ipsum filler text");
+    if (/<script[^>]+src=["']https?:/i.test(h)) bad.push("it loads a script from another website");
+    if ((h.match(/<style/gi) || []).length !== (h.match(/<\/style>/gi) || []).length) bad.push("a <style> tag is not closed");
+    if ((h.match(/<script/gi) || []).length !== (h.match(/<\/script>/gi) || []).length) bad.push("a <script> tag is not closed");
+    return bad;
+  }
+
+  // ---------- the hand-offs ----------
+  // JARVIS -> VISION. o: { goal, search(query)->[urls], read(url)->text, ask(rules, message)->text, onStep(text) }
+  async function gatherFacts(o) {
+    var goal = String(o.goal || "").trim(), urls = extractUrls(goal), pasted = goal.length > 400 ? goal : "";   // a long message may already contain the menu
+    var subject = subjectOf(goal), sources = [], pages = [];
+    if (!urls.length && subject && o.search) {
+      if (o.onStep) o.onStep("searching the web for \"" + subject + "\"");
+      try { urls = await o.search(subject + " menu hours address"); } catch (e) { urls = []; }
+    }
+    for (var i = 0; i < urls.length && pages.length < 3; i++) {
+      if (o.onStep) o.onStep("reading " + urls[i]);
+      var text = ""; try { text = await o.read(urls[i]); } catch (e) { text = ""; }
+      if (text) { pages.push("SOURCE " + urls[i] + ":\n" + text); sources.push(urls[i]); }
+    }
+    var msg = "REQUEST: " + goal + "\n\n" + (pages.length ? pages.join("\n\n---\n\n") : "No web pages could be read." + (pasted ? "" : " Say NOT FOUND under the headings."));
+    var facts = String(await o.ask(FACTS_RULES, msg) || "").trim();
+    return { facts: facts, sources: sources, foundWeb: pages.length > 0, subject: subject };
+  }
+  // VISION -> ULTRON. o: { goal, facts, ask(system, message)->text, onStep(text) }. Builds, checks, and repairs once.
+  async function buildSite(o) {
+    var base = "REQUEST: " + o.goal + "\n\nFACTS FROM VISION (the only facts you may use):\n" + o.facts;
+    var reply = String(await o.ask(SITE_SYS, base) || ""), html = extractHtml(reply), issues = check(html), repaired = false;
+    if (issues.length) {
+      if (o.onStep) o.onStep("self-check found problems (" + issues.join("; ") + "), fixing");
+      var fixed = String(await o.ask(SITE_SYS, base + "\n\nYour previous file had these problems: " + issues.join("; ") + ".\nPrevious file:\n```html\n" + html.slice(0, 60000) + "\n```\nReturn the complete corrected file.") || "");
+      var html2 = extractHtml(fixed), issues2 = check(html2);
+      if (html2 && issues2.length <= issues.length) { html = html2; issues = issues2; repaired = true; }
+    }
+    return { html: html, issues: issues, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
+  }
+
+  J.build = { looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+    extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
+  if (typeof module !== "undefined" && module.exports) module.exports = J;
+})(typeof window !== "undefined" ? window : globalThis);

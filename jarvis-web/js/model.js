@@ -56,13 +56,14 @@
   // e.next = worth trying the next backup model, e.parse = streaming itself broke (try without it).
   async function callOnce(c, model, messages, tools, onToken, stream) {
     var ctl = new AbortController();
-    var timer = setTimeout(function () { ctl.abort(); }, 25000);   // never hang forever on "..."
-    var bump = function () { clearTimeout(timer); timer = setTimeout(function () { ctl.abort(); }, 25000); };
+    var T = c.timeout || 25000, timer = setTimeout(function () { ctl.abort(); }, T);   // never hang forever on "..."
+    var bump = function () { clearTimeout(timer); timer = setTimeout(function () { ctl.abort(); }, T); };
     var timeoutErr = function () { var e = new Error("Timed out waiting for the model"); e.retry = e.next = true; return e; };
     var res;
     try {
       var body = { model: model, messages: messages, stream: stream };
       if (tools && tools.length) { body.tools = tools; body.tool_choice = "auto"; }
+      if (c.maxTokens) body.max_tokens = c.maxTokens;   // long outputs such as a whole website
       if (c.reasoning && /gpt-oss/i.test(model)) body.reasoning_effort = c.reasoning;   // think harder on code (Groq gpt-oss)
       res = await fetch(c.base.replace(/\/+$/, "") + "/chat/completions", {
         method: "POST", signal: ctl.signal,

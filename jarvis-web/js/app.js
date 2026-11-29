@@ -380,7 +380,7 @@
   // ---------- quick actions, copy, shortcuts ----------
   // A chip ending in "..." only fills the box so you can finish the sentence; the others send straight away.
   const CHIPS = {
-    jarvis: ["What can you do?", "Set a timer for 10 minutes", "Remember that ...", "Get ULTRON", "Get FRIDAY"],
+    jarvis: ["What can you do?", "Build a website for ...", "Set a timer for 10 minutes", "Remember that ...", "Get ULTRON", "Get FRIDAY"],
     ultron: ["Review my repo for bugs ...", "Build ...", "Fix this error: ...", "Explain how this works: ...", "Look in my workspace folder", "Stand down"],
     friday: ["What is on my plate today?", "Show my clips and caption them", "Draft a post about ...", "Stand down"],
     khonshu: ["Poke holes in this plan: ...", "Is this worth my time? ...", "Stand down"],
@@ -885,8 +885,8 @@
     });
   }
   function showMission(md, brief) { missionResult = md; missionBrief = brief || md; $("mResult").textContent = md; $("mResult").hidden = false; $("mActions").hidden = false; }
-  async function agentAsk(agentId, rules, userContent) {
-    const c = cfgFor(agentId); if (!c.key) throw new Error(agent(agentId).name + " has no API key set up.");
+  async function agentAsk(agentId, rules, userContent, over) {
+    const c = { ...cfgFor(agentId), ...(over || {}) }; if (!c.key) throw new Error(agent(agentId).name + " has no API key set up.");
     const sys = J.prefs.get(agentId).persona + "\n" + rules + (cfg().name ? "\nThe user's name is " + cfg().name + "." : "") + memoryBlock(agentId);
     const msg = await J.model.call({ cfg: c, alt: altFor(agentId), system: sys, tools: [], status: () => {}, history: [{ role: "user", content: userContent }] });
     return msg.content;
@@ -950,7 +950,7 @@
   function systemPrompt(id) {
     const c = cfg();
     let s = J.prefs.get(id).persona;
-    if (id === "jarvis") s += J.ecosystemPrompt();
+    if (id === "jarvis") s += J.ecosystemPrompt() + "\nThe team can build real websites. When the user asks for one, the app runs it by itself (VISION finds the real details on the web, ULTRON writes the finished site, and you hand it back with a preview). If they ask how, tell them to say: build a website for <name or link>. Never claim a site is built unless the app says so.";
     if (id === "friday" && uplikaKey()) s += "\nYou run the user's social desk through Uplika (tools uplika_accounts and uplika_publish). For a post: ask which channel if it is not clear, write the draft in the chat first, let them tweak it, and only call uplika_publish once they are happy with the text. Keep each platform's style and length in mind. Posting always needs the user's approval in a dialog, so never say something is posted until the tool result says it was submitted. You can publish text; you cannot schedule, read comments or see analytics." + (handsToken() ? " You can also post video clips: clips_list shows what is in the user's clips folder, you write the caption (and a YouTube title) for each clip to the campaign rules the user gave you, and uplika_publish_video posts it after their approval. You cannot open or edit videos, and only post clips the user says they have the right to post." : "");
     if (id === "jarvis" && uplikaKey()) s += "\nYou are connected to the user's social channels through Uplika (tools uplika_accounts and uplika_publish). Posting always needs the user's approval in a dialog, so never say something is posted until the tool result says it was submitted.";
     if (c.name) s += "\nThe user's name is " + c.name + ".";
@@ -1071,6 +1071,62 @@
     }
     if (S.carry) { const job = S.carry; S.carry = null; await send(job); }
   }
+  // ---------- build: the team makes the real thing (VISION finds the facts, ULTRON builds, JARVIS hands it back) ----------
+  let lastBuild = store.get("jarvis.lastBuild", null);
+  function showBuild(b) {
+    lastBuild = b || lastBuild; if (!lastBuild) { add("sys", "Nothing has been built yet. Say: build a website for <name or link>."); return; }
+    $("bTitle").textContent = "Website ready" + (lastBuild.name ? ": " + lastBuild.name : "");
+    $("bNote").textContent = lastBuild.issues && lastBuild.issues.length ? "Heads up: ULTRON's self-check still sees " + lastBuild.issues.join("; ") + "." : "ULTRON's self-check passed.";
+    $("bPreview").srcdoc = lastBuild.html;
+    $("bSources").textContent = lastBuild.sources && lastBuild.sources.length ? "Facts came from: " + lastBuild.sources.join(", ") : "No web page could be read, so anything missing is shown as a clearly marked sample.";
+    $("bMsg").textContent = ""; if (!$("buildDlg").open) $("buildDlg").showModal();
+  }
+  $("bClose").onclick = () => $("buildDlg").close();
+  $("bOpen").onclick = () => { if (!lastBuild) return; const u = URL.createObjectURL(new Blob([lastBuild.html], { type: "text/html" })); window.open(u, "_blank"); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+  $("bDownload").onclick = () => { if (!lastBuild) return; const a = el("a"); a.href = URL.createObjectURL(new Blob([lastBuild.html], { type: "text/html" })); a.download = "index.html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  $("bCopy").onclick = async () => { try { await navigator.clipboard.writeText(lastBuild ? lastBuild.html : ""); $("bMsg").textContent = "Code copied."; } catch (e) { $("bMsg").textContent = "Could not copy. Use Download instead."; } };
+  $("bGit").onclick = async () => {
+    if (!lastBuild) return;
+    if (!ghToken()) { $("bMsg").textContent = "Add a GitHub token in Settings first."; return; }
+    const repo = prompt("Which repository should the site be saved to? (owner/name)", String(store.get("jarvis.siteRepo", "") || ""));
+    if (!repo) return;
+    store.set("jarvis.siteRepo", repo.trim());
+    try {
+      const p = await J.github.plan(ghToken(), { repo: repo.trim(), message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: J.build.slug(lastBuild.name) + "/index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
+      if (!(await askChange(J.github.describe(p)))) { $("bMsg").textContent = "Cancelled. Nothing was saved."; return; }
+      const res = await J.github.apply(ghToken(), p);
+      $("bMsg").textContent = "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free.";
+    } catch (e) { $("bMsg").textContent = "Could not save: " + e.message; }
+  };
+  async function runBuild(goal) {
+    if (S.privateChat) { add("sys", "Building is not available during a private chat."); return; }
+    const missing = ["vision", "ultron"].filter(id => agent(id).status !== "online" || !cfgFor(id).key);
+    if (missing.length) { add("sys", "I need " + missing.map(id => agent(id).name).join(" and ") + " ready with an API key first. Open Settings."); return; }
+    S.busy = true; S.query = goal; setState("thinking"); add("me", goal);
+    const step = (who, text) => { add("sys", who + ": " + text); logActivity(who + " " + text, S.agent); };
+    try {
+      step("JARVIS \u2192 VISION", "find the real details for \"" + (J.build.subjectOf(goal) || goal).slice(0, 80) + "\".");
+      const f = await J.build.gatherFacts({ goal, search: q => J.build.webSearch(q), read: u => J.build.readUrl(u),
+        ask: (rules, msg) => agentAsk("vision", rules, msg), onStep: t => step("VISION", t) });
+      step("VISION \u2192 ULTRON", f.foundWeb ? "found details on " + f.sources.length + " page(s); here they are." : "could not read the web for this one. Anything missing will be a clearly marked sample.");
+      step("ULTRON", "building the website now. This can take a minute.");
+      const r = await J.build.buildSite({ goal, facts: f.facts, ask: (sys, msg) => agentAsk("ultron", sys, msg, { reasoning: "medium", maxTokens: 8000, timeout: 90000 }), onStep: t => step("ULTRON", t) });
+      if (!r.html) { add("ai", "ULTRON could not produce a usable website this time. Say \"build it again\" or give me the cafe's link or menu text and I will try again."); }
+      else {
+        const nameLine = (/^\s*NAME:\s*(.+)$/im.exec(f.facts) || [])[1] || f.subject || "your site";
+        const name = nameLine.replace(/\*+/g, "").slice(0, 60).trim();
+        const b = { name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, sources: f.sources, date: new Date().toISOString().slice(0, 10) };
+        store.set("jarvis.lastBuild", b);
+        step("ULTRON \u2192 JARVIS", "the website is built (" + Math.round(r.html.length / 1024) + " KB" + (r.repaired ? ", fixed after his own check" : "") + ").");
+        const out = "Done, " + (cfg().name || "Boss") + ". The website for " + name + " is built" + (f.foundWeb ? " from the real details VISION found." : ", but VISION could not read the web for it, so anything missing is a marked sample.") + " Opening the preview now. Say /preview to open it again.";
+        add("ai", out); say(out, "jarvis");
+        const h = hist("jarvis"); h.push({ role: "user", content: goal }, { role: "assistant", content: out }); saveHist("jarvis");
+        showBuild(b);
+      }
+    } catch (e) { add("sys", "The build stopped: " + e.message); }
+    finally { S.busy = false; renderAgents(); if (!S.speaking) setState("idle"); }
+  }
+
   // ---------- council: agents really talk to each other ----------
   // JARVIS runs the turns himself, in a fixed order, so it does not depend on a model choosing to call a tool.
   // Each agent reads everything said so far and replies in their own voice; then JARVIS sums up.
@@ -1115,6 +1171,10 @@
   }
   const TASK_RE = /^\s*\/task\b[\s:,-]*(.*)$/is;
   async function handleCommand(text) {
+    if (/^\s*\/preview\b/i.test(text)) { showBuild(); return true; }
+    const bm = /^\s*\/build\b[\s:,-]*(.*)$/is.exec(text);
+    if (bm) { if (bm[1].trim()) await runBuild("build a website for " + bm[1].trim()); else add("sys", "Say /build and then the name or link, for example: /build Blue Door Cafe in Pune"); return true; }
+    if (S.agent === "jarvis" && !S.privateChat && J.build.looksLikeBuild(text)) { await runBuild(text); return true; }
     const tm = TASK_RE.exec(text);
     if (tm) {
       if (S.privateChat) { add("sys", "Tasks are not available during a private chat."); return true; }

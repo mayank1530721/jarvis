@@ -243,6 +243,16 @@
   <div class="drow"><button class="primary" id="mClose" type="button">Close</button></div>
 </dialog>
 
+<dialog id="buildDlg" style="width:min(940px,96vw)">
+  <h3 id="bTitle">Website ready</h3>
+  <small id="bNote"></small>
+  <iframe id="bPreview" title="Website preview" sandbox="allow-scripts" style="width:100%;height:min(60vh,520px);border:1px solid var(--line);border-radius:8px;background:#fff;margin:8px 0"></iframe>
+  <small id="bSources"></small>
+  <div class="drow" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" id="bOpen" type="button">Open full screen</button><button id="bDownload" type="button">Download index.html</button><button id="bCopy" type="button">Copy code</button><button id="bGit" type="button">Save to GitHub</button></div>
+  <small id="bMsg"></small>
+  <div class="drow"><button class="primary" id="bClose" type="button">Close</button></div>
+</dialog>
+
 <dialog id="agentsDlg">
   <h3>Agents</h3>
   <small>Say "Unleash ULTRON" or press Summon. Say "stand down" to return to JARVIS.</small>
@@ -263,7 +273,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "hands.js", "research.js", "memory.js", "mission.js", "voice.js", "model.js", "cores.js", "app.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "hands.js", "research.js", "memory.js", "mission.js", "build.js", "voice.js", "model.js", "cores.js", "app.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>
