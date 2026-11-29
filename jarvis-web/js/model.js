@@ -52,6 +52,22 @@
     return msg;
   }
 
+  // Gemini 2.5 and 3 refuse a conversation that contains a function call without the "thought signature" it attached to it.
+  // Calls made by another model (Groq) or saved from before never have one, so after a fallback to Gemini the whole chat is
+  // rejected. Google documents this placeholder for exactly that case; real signatures are always kept.
+  var SKIP_SIG = "skip_thought_signature_validator";
+  function withSignatures(messages) {
+    return messages.map(function (m) {
+      if (!m || m.role !== "assistant" || !m.tool_calls || !m.tool_calls.length) return m;
+      return Object.assign({}, m, { tool_calls: m.tool_calls.map(function (tc) {
+        var g = tc.extra_content && tc.extra_content.google;
+        if (g && g.thought_signature) return tc;
+        return Object.assign({}, tc, { extra_content: Object.assign({}, tc.extra_content || {}, { google: Object.assign({}, g || {}, { thought_signature: SKIP_SIG }) }) });
+      }) });
+    });
+  }
+  var noTools = {};   // models that said they cannot call tools; skipped for tool requests for the rest of the session
+
   // One attempt with one model. Errors are tagged: e.retry = worth trying the same model again,
   // e.next = worth trying the next backup model, e.parse = streaming itself broke (try without it).
   async function callOnce(c, model, messages, tools, onToken, stream) {
@@ -61,7 +77,7 @@
     var timeoutErr = function () { var e = new Error("Timed out waiting for the model"); e.retry = e.next = true; return e; };
     var res;
     try {
-      var body = { model: model, messages: messages, stream: stream };
+      var body = { model: model, messages: /generativelanguage\.googleapis\.com/i.test(c.base) ? withSignatures(messages) : messages, stream: stream };
       if (tools && tools.length) { body.tools = tools; body.tool_choice = "auto"; }
       if (c.maxTokens) body.max_tokens = c.maxTokens;   // long outputs such as a whole website
       if (c.reasoning && /gpt-oss/i.test(model)) body.reasoning_effort = c.reasoning;   // think harder on code (Groq gpt-oss)
@@ -91,6 +107,7 @@
       he.status = res.status;
       if (res.status === 429 || res.status >= 500) he.retry = he.next = true;   // busy or rate limited
       else if (res.status === 404 || res.status === 413) he.next = true;        // model name not available, or request too big for this model's limit
+      else if (res.status === 400 && /tool[ _`]*calling[`]*\s+is\s+not\s+supported|does not support tool|tools? (?:are|is) not supported/i.test(detail)) { noTools[model] = true; he.next = true; }   // this model cannot use tools at all: try the next one
       else if (res.status === 400 && /tool_use_failed|failed to call a function|failed_generation/i.test(detail)) he.next = true;   // the model fumbled a tool call; another model usually does not
       throw he;
     }
@@ -142,6 +159,7 @@
     var messages = [{ role: "system", content: opts.system }].concat(compactToolResults(recentHistory(opts.history, 30)));
     var lastErr, stream = true;
     for (var i = 0; i < models.length; i++) {
+      if (opts.tools && opts.tools.length && noTools[models[i]] && i < models.length - 1) continue;   // already known not to support tools
       for (var attempt = 0; attempt < 2; attempt++) {
         try { return await callOnce(c, models[i], messages, opts.tools, opts.onToken, stream); }
         catch (e) {
@@ -191,6 +209,6 @@
     return { ok: true, models: models, message: "The key works." + (has ? "" : " But the model \"" + wantModel + "\" is not on your account's list, so pick another one (for example " + models.slice(0, 3).join(", ") + ").") };
   }
 
-  J.model = { testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
+  J.model = { withSignatures: withSignatures, noTools: noTools, testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

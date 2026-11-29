@@ -803,6 +803,28 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   const base = { system: "s", history: [{ role: "user", content: "hi" }], tools: [] };
   const realSleep = globalThis.setTimeout;
 
+  await testAsync("Gemini: tool calls made by another model get the placeholder signature, real ones are kept", async () => {
+    let sent;
+    globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return goodReply("ok"); };
+    const hist = [{ role: "user", content: "map it" },
+      { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "github_tree", arguments: "{}" } }, { id: "b", type: "function", extra_content: { google: { thought_signature: "REAL" } }, function: { name: "x", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "a", content: "files" }];
+    await J.model.call({ ...base, history: hist, cfg: BACKUP.cfg });
+    const calls = sent.messages.find(m => m.tool_calls).tool_calls;
+    assert.equal(calls[0].extra_content.google.thought_signature, "skip_thought_signature_validator");
+    assert.equal(calls[1].extra_content.google.thought_signature, "REAL");
+    assert.equal(hist[1].tool_calls[0].extra_content, undefined, "the saved chat itself is not changed");
+    await J.model.call({ ...base, history: hist, cfg: PRIMARY });   // other providers get the messages untouched
+    assert.equal(sent.messages.find(m => m.tool_calls).tool_calls[0].extra_content, undefined);
+  });
+  await testAsync("a Groq model that cannot use tools is skipped for tool requests and the next model answers", async () => {
+    const tried = [];
+    globalThis.fetch = async (u, o) => { const m = JSON.parse(o.body).model; tried.push(m); return m === "no-tools-model" ? badReply(400, "`tool calling` is not supported with this model") : goodReply("answered by " + m); };
+    const cfg = { ...PRIMARY, model: "no-tools-model", fallbacks: "good-model" }, tools = [{ type: "function", function: { name: "t", parameters: { type: "object", properties: {} } } }];
+    assert.equal((await J.model.call({ ...base, cfg, tools })).content, "answered by good-model");
+    assert.equal((await J.model.call({ ...base, cfg, tools })).content, "answered by good-model");
+    assert.equal(tried.filter(m => m === "no-tools-model").length, 1, "the second request skips the model that cannot use tools");
+  });
   await testAsync("when Groq is rate-limited the same request goes to the other provider", async () => {
     const hits = []; const notes = [];
     globalThis.fetch = async (u, o) => { hits.push(u); return u.includes("groq") ? badReply(429, "rate limit reached") : goodReply("from backup"); };

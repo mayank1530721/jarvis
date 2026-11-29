@@ -21,13 +21,15 @@
   // Groq renames and retires models, so the model is chosen from the list of models YOUR account really has
   // (saved when the key is tested or saved). The names below are only a preference order.
   const GROQ_PREFER = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+  const GROQ_WEAK = /compound|allam|saba|gemma/i;
   const GROQ_NOT_CHAT = /whisper|tts|guard|distil|orpheus|playai|safeguard|embed|transcri|speech/i;
   const groqModels = () => (store.get("jarvis.groqModels", []) || []).filter(x => typeof x === "string" && !GROQ_NOT_CHAT.test(x));
   function groqChoices() {
     const have = groqModels();
     if (!have.length) return GROQ_PREFER.slice();
-    const first = GROQ_PREFER.filter(x => have.includes(x));
-    return first.concat(have.filter(x => !first.includes(x)));
+    const first = GROQ_PREFER.filter(x => have.includes(x)), rest = have.filter(x => !first.includes(x));
+    // Some Groq models cannot call tools at all (the agents need tools), so they go to the back of the queue.
+    return first.concat(rest.filter(x => !GROQ_WEAK.test(x)), rest.filter(x => GROQ_WEAK.test(x)));
   }
   const groqCfg = (model, effort) => {
     const have = groqModels(), list = groqChoices();
