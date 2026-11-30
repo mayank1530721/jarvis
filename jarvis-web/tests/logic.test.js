@@ -484,7 +484,7 @@ test("VISION is a full agent: online, own core, summoned by name, honest about w
   assert.equal(v.status, "online"); assert.equal(v.core, "eye"); assert.equal(typeof J.cores.eye.draw, "function");
   assert.ok(v.ackLines.length >= 3 && v.greetings.length >= 3 && v.exitLines.length >= 2);
   assert.equal(J.parseIntent("get vision", { pending: null, active: "jarvis" }).agent, "vision");
-  assert.match(v.persona, /never invent a source/i); assert.match(v.persona, /cannot browse other sites/i);
+  assert.match(v.persona, /never invent a source/i); assert.match(v.persona, /web_search/); assert.match(v.persona, /never claim you read a page/i);
   for (const st of ["idle", "listening", "thinking", "speaking"]) assert.ok(v.states[st].c.length === 3);
   assert.match(J.ecosystemPrompt(), /VISION \(Research & intelligence\): available now/);
 });

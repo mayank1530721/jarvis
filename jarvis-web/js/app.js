@@ -580,7 +580,11 @@
     { type: "function", function: { name: "wiki_search", description: "Search Wikipedia. Returns up to six matching page titles with a snippet and link. Use it to find the right page before reading.",
         parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
     { type: "function", function: { name: "wiki_read", description: "Read the text of one Wikipedia page by its exact title (as returned by wiki_search). Cite the page and its link in your answer.",
-        parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } } }
+        parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } } },
+    { type: "function", function: { name: "web_search", description: "Search the whole web. Returns up to five result links. Then use web_read on the best one or two. Use it for anything Wikipedia will not have: a local business, a menu, prices, news, a product, a person.",
+        parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
+    { type: "function", function: { name: "web_read", description: "Read the text of one web page by its full https link (as returned by web_search, or one the user gave). Cite the link in your answer.",
+        parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } } }
   ];
   // Desktop agent (hands). Only ULTRON has it, once its token is saved. Looking is free; writing a file or running a command needs approval.
   const handsToken = () => String(store.get("jarvis.agentToken", "") || "");
@@ -665,6 +669,20 @@
       logActivity("Read: " + r.title, S.agent);
       addSource(r.title, r.url);
       return "Source: " + r.url + "\n\n" + r.text;
+    },
+    web_search: async ({ query }) => {
+      const links = await J.build.webSearch(String(query || ""));
+      logActivity("Web search: " + query, S.agent);
+      return links.length ? links.map((u, i) => (i + 1) + ". " + u).join("\n") + "\nNow read the best one with web_read." : "The web search returned nothing (the free search readers may be busy). Try different words, or say plainly that you could not find it.";
+    },
+    web_read: async ({ url }) => {
+      const u = String(url || "").trim();
+      if (!/^https?:\/\//i.test(u)) return "web_read needs a full link starting with https://.";
+      const t = await J.build.readUrl(u);
+      if (!t) return "That page could not be read (it may block readers or need a login). Try another result.";
+      logActivity("Read: " + u, S.agent);
+      addSource(u.replace(/^https?:\/\//i, "").slice(0, 60), u);
+      return "Source: " + u + "\n\n" + t.slice(0, 6000);
     },
     github_repos: async () => {
       const list = await J.github.repos(ghToken());
@@ -972,7 +990,7 @@
     if (id === "ultron" && ghToken()) s += "\nYou are connected to the user's GitHub. Your earlier limits on touching files are lifted for GitHub: use github_repos and github_read to look at their code, then github_propose_change to suggest edits. Read the relevant files first, make small focused changes with complete file contents, and never invent file contents you have not read. Every change needs the user's approval and arrives as a pull request on a new branch; you cannot merge or change the default branch. Never say a change was made until the tool result says it was.";
     if (id === "ultron" && handsToken()) s += "\nYou have hands: a desktop agent on the user's computer. Your earlier limits on running code and touching files are lifted for it. Tools: fs_list and fs_read (free, inside their workspace folder), fs_write (complete file content, needs their approval) and run_command (needs their approval). Work like a senior engineer: look before you change anything, read the files you will touch, make small focused changes, then RUN the code or the tests and read the real output. If something fails, read the error, fix the cause, and run it again; keep going until it works or you are genuinely stuck, then say exactly what is blocking you. Never claim something works unless a command output showed it. Never say a file was written until the tool result says so. Commands cannot take keyboard input and are stopped after their timeout, so use non-interactive flags. If the user declines an action, do not retry the same action; ask what they want instead. Windows is the likely system, so check before assuming Unix commands. Keep your final message short: what you did, what you ran, what the result was.\n" + J.VIDEO_STUDIO + "\n" + J.YOUTUBE_STUDIO;
     if ((id === "vision" || id === "ultron") && handsToken()) s += "\nCLIP DESK: you can run the user's clip pipeline with clip_search, clip_fetch and clip_cut. When asked for clips: search (prefer long videos, and Creative Commons or sources the user named), pick one, clip_fetch it, read the transcript, choose 3 to 6 self-contained moments of 20 to 60 seconds with a strong first line, clip_cut them (vertical for Reels/Shorts), then tell the user FRIDAY can caption and post them. Only use sources the user says are allowed to be clipped; if unsure, ask. Never claim you watched a video: you only have its captions.";
-    if (id === "vision") s += "\nYou have wiki_search and wiki_read for Wikipedia. Pages you read are listed for the user in their Sources panel. Never say you checked something unless a tool result in this conversation shows it.";
+    if (id === "vision") s += "\nYou have wiki_search and wiki_read for Wikipedia, and web_search and web_read for the open web. Pages you read are listed for the user in their Sources panel. Never say you checked something unless a tool result in this conversation shows it.";
     if (id === "ultron") {
       const p = activeProject();
       if (p) s += "\nActive project: " + p.name + (p.notes ? "\nProject notes from the user:\n" + p.notes : "");
@@ -1654,7 +1672,7 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
-  const VERSION = "2026-11-30 build E";
+  const VERSION = "2026-11-30 build F";
   $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has
