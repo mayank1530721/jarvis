@@ -827,6 +827,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
       assert.equal(body.auto_init, true); assert.equal(body.private, true);
     } finally { globalThis.fetch = real; }
   });
+  await testAsync("github check tells whether the token can create repositories (classic scope header, fine-grained explained)", async () => {
+    const real = globalThis.fetch;
+    const mk = scopes => async (url) => { const u = new URL(url), hdr = { get: k => (k.toLowerCase() === "x-oauth-scopes" ? scopes : null) };
+      if (u.pathname === "/user") return { ok: true, status: 200, headers: hdr, json: async () => ({ login: "me" }) };
+      if (u.pathname === "/user/repos") return { ok: true, status: 200, headers: hdr, json: async () => [{ full_name: "me/proj", default_branch: "main" }] };
+      return { ok: true, status: 200, headers: hdr, json: async () => ({ permissions: { push: true } }) }; };
+    try {
+      globalThis.fetch = mk("repo, workflow"); assert.match((await J.github.check("T", "")).text, /Creating new repositories: YES/);
+      globalThis.fetch = mk("read:user"); assert.match((await J.github.check("T", "")).text, /Creating new repositories: NO.*read:user/);
+      globalThis.fetch = mk(null); assert.match((await J.github.check("T", "")).text, /UNKNOWN for a fine-grained token.*Administration/);
+    } finally { globalThis.fetch = real; }
+  });
   await testAsync("github: an empty repository gets its files as the first commit on the default branch", async () => {
     const real = globalThis.fetch, puts = [];
     globalThis.fetch = async (url, o) => { const u = new URL(url), ok = b => ({ ok: true, status: 200, json: async () => b });

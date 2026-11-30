@@ -94,7 +94,7 @@
       var d = await call(token, "POST", "/user/repos", { name: name, description: String(spec.description || "").slice(0, 300), private: spec.isPrivate !== false, auto_init: true });
       return { name: d.full_name, url: d.html_url, branch: d.default_branch };
     } catch (e) {
-      if (e.status === 403 || e.status === 404) throw new Error("Your GitHub token is not allowed to create repositories. (Fine-grained tokens cannot.) Either create the repository yourself at github.com/new and give the token access to it, or make a classic token with the 'repo' scope. GitHub said: " + e.message);
+      if (e.status === 403 || e.status === 404) throw new Error("Your GitHub token is not allowed to create repositories. A fine-grained token needs the 'Administration' (or 'Repository creation') permission set to Read and write; a classic token needs the 'repo' scope. The simplest fix is a classic token with 'repo'. Or create the repository yourself at github.com/new and give the token access to it. GitHub said: " + e.message);
       if (e.status === 422) throw new Error("A repository with that name already exists on your account, or the name is not allowed. Pick another name.");
       throw e;
     }
@@ -165,11 +165,23 @@
     return { branch: branch, url: url, files: p.files.length, pr: !!p.pr };
   }
 
+  // Classic tokens list their scopes in a response header; fine-grained tokens do not, so for those it can only be explained.
+  async function creationNote(token) {
+    var scopes = null;
+    try { var res = await root.fetch(API + "/user", { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" } }); scopes = res.headers && res.headers.get ? res.headers.get("x-oauth-scopes") : null; } catch (e) { scopes = null; }
+    if (scopes !== null && scopes !== undefined) {
+      var list = scopes.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+      return list.indexOf("repo") >= 0 ? "Creating new repositories: YES (classic token with the repo scope)." : "Creating new repositories: NO. This classic token lacks the 'repo' scope" + (list.length ? " (it has: " + list.join(", ") + ")" : "") + ".";
+    }
+    return "Creating new repositories: UNKNOWN for a fine-grained token. It works only if the token has the 'Administration' (or 'Repository creation') permission set to Read and write. The surest way is a classic token with the 'repo' scope.";
+  }
+
   // Settings "Test GitHub": say exactly what works and what does not, instead of a vague failure later.
   async function check(token, repo) {
     var lines = [], me;
     try { me = await call(token, "GET", "/user"); } catch (e) { return { ok: false, text: e.message }; }
     lines.push("Token works. Signed in as " + me.login + ".");
+    lines.push(await creationNote(token));
     var list;
     try { list = await repos(token); } catch (e) { return { ok: false, text: lines.concat(e.message).join("\n") }; }
     if (!list.length) return { ok: false, text: lines.concat("But the token can see NO repositories. On GitHub, edit the token and choose the repositories it may use.").join("\n") };
