@@ -106,9 +106,16 @@
   }
 
   // ---------- the hand-offs ----------
+  // Things like "a portfolio" or "a game" have no real-world business behind them, so there is nothing for VISION to look up.
+  var GENERIC = /^(my |our |personal |simple |basic |small |new )*(portfolio|blog|resume|cv|personal|business|company|startup|shop|store|app|game|page|site|website|landing page|homepage)$/i;
+  function needsResearch(goal) {
+    var subject = subjectOf(goal);
+    return extractUrls(goal).length > 0 || (!!subject && !GENERIC.test(subject));
+  }
   // JARVIS -> VISION. o: { goal, search(query)->[urls], read(url)->text, ask(rules, message)->text, onStep(text) }
   async function gatherFacts(o) {
     var goal = String(o.goal || "").trim(), urls = extractUrls(goal), pasted = goal.length > 400 ? goal : "";   // a long message may already contain the menu
+    if (!needsResearch(goal)) return { facts: "NONE: nothing real to look up for this request. Use short, clearly marked sample content for any real-world detail.", sources: [], foundWeb: false, skipped: true, subject: subjectOf(goal) };   // saves one AI call
     var subject = subjectOf(goal), sources = [], pages = [];
     if (!urls.length && subject && o.search) {
       if (o.onStep) o.onStep("searching the web for \"" + subject + "\"");
@@ -136,7 +143,7 @@
     return { html: html, issues: issues, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

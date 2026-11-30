@@ -936,6 +936,8 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(J.build.looksLikeBuild("tell ultron to build a website for the cafe"), false);
     assert.equal(J.build.looksLikeBuild("push the website code to the repo"), false);
     assert.equal(J.build.looksLikeBuild("a construction site was built"), false);
+    assert.equal(J.build.looksLikeBuild("tell ultron to make a repo on github name test site"), false);
+    assert.equal(J.build.looksLikeBuild("tell ultron to repo on github name test"), false);
   });
   test("build: finds the subject and links in a request", () => {
     assert.equal(J.build.subjectOf("i want to build a website for Blue Door Cafe in Pune"), "Blue Door Cafe in Pune");
@@ -960,6 +962,17 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(web.foundWeb, true); assert.deepEqual(web.sources, ["https://bluedoor.example/"]); assert.match(seenAsk[0], /Blue Door Cafe in Pune/); assert.match(seenAsk[1], /Masala Chai 80/);
     const none = await J.build.gatherFacts({ goal: "build a website for Zed Cafe", search: async () => [], read: async () => "", ask: async (rules, msg) => { seenAsk.push(msg); return "NOT FOUND"; } });
     assert.equal(none.foundWeb, false); assert.match(seenAsk[seenAsk.length - 1], /No web pages could be read.*NOT FOUND/s);
+  });
+  await testAsync("build: nothing to look up means VISION is skipped and no AI call is spent on research", async () => {
+    let asked = 0, searched = 0;
+    for (const g of ["build me a portfolio website", "make a simple landing page", "create a personal website"]) {
+      assert.equal(J.build.needsResearch(g), false, g);
+      const r = await J.build.gatherFacts({ goal: g, search: async () => { searched++; return []; }, read: async () => "", ask: async () => { asked++; return "x"; } });
+      assert.equal(r.skipped, true); assert.match(r.facts, /^NONE/);
+    }
+    assert.equal(asked + searched, 0);
+    assert.equal(J.build.needsResearch("build a website for Blue Door Cafe in Pune"), true);
+    assert.equal(J.build.needsResearch("build a website from https://bluedoor.example"), true);
   });
   await testAsync("build: ULTRON builds from the facts, and one repair pass fixes a cut-off file", async () => {
     const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"w\"></head><body>" + "x".repeat(1700) + "</body></html>", calls = [];

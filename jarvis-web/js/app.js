@@ -1091,7 +1091,7 @@
     $("bTitle").textContent = "Website ready" + (lastBuild.name ? ": " + lastBuild.name : "");
     $("bNote").textContent = lastBuild.issues && lastBuild.issues.length ? "Heads up: ULTRON's self-check still sees " + lastBuild.issues.join("; ") + "." : "ULTRON's self-check passed.";
     $("bPreview").srcdoc = lastBuild.html;
-    $("bSources").textContent = lastBuild.sources && lastBuild.sources.length ? "Facts came from: " + lastBuild.sources.join(", ") : "No web page could be read, so anything missing is shown as a clearly marked sample.";
+    $("bSources").textContent = lastBuild.sources && lastBuild.sources.length ? "Facts came from: " + lastBuild.sources.join(", ") : lastBuild.skipped ? "Nothing real needed looking up, so real-world details are shown as clearly marked samples. Edit them before publishing." : "No web page could be read, so anything missing is shown as a clearly marked sample.";
     $("bMsg").textContent = ""; if (!$("buildDlg").open) $("buildDlg").showModal();
   }
   $("bClose").onclick = () => $("buildDlg").close();
@@ -1101,11 +1101,17 @@
   $("bGit").onclick = async () => {
     if (!lastBuild) return;
     if (!ghToken()) { $("bMsg").textContent = "Add a GitHub token in Settings first."; return; }
-    const repo = prompt("Which repository should the site be saved to? (owner/name)", String(store.get("jarvis.siteRepo", "") || ""));
-    if (!repo) return;
-    store.set("jarvis.siteRepo", repo.trim());
+    let repo = prompt("Where should the site be saved?\n\nType a NEW name (for example my-cafe-site) to create a new private repository for it,\nor owner/name to add it to a repository you already have.", String(store.get("jarvis.siteRepo", "") || J.build.slug(lastBuild.name)));
+    if (!repo || !repo.trim()) return;
+    repo = repo.trim();
     try {
-      const p = await J.github.plan(ghToken(), { repo: repo.trim(), message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: J.build.slug(lastBuild.name) + "/index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
+      if (!repo.includes("/")) {   // just a name: make a new repository for it
+        if (!(await askChange("Create a NEW private repository:\n" + repo + "\n\nIt starts with a README. The website is then added as a pull request."))) { $("bMsg").textContent = "Cancelled. Nothing was created."; return; }
+        const made = await J.github.createRepo(ghToken(), { name: repo, description: "Website for " + (lastBuild.name || "my project"), isPrivate: true });
+        repo = made.name;
+      }
+      store.set("jarvis.siteRepo", repo);
+      const p = await J.github.plan(ghToken(), { repo, message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: J.build.slug(lastBuild.name) + "/index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
       if (!(await askChange(J.github.describe(p)))) { $("bMsg").textContent = "Cancelled. Nothing was saved."; return; }
       const res = await J.github.apply(ghToken(), p);
       $("bMsg").textContent = "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free.";
@@ -1118,20 +1124,21 @@
     S.busy = true; S.query = goal; setState("thinking"); add("me", goal);
     const step = (who, text) => { add("sys", who + ": " + text); logActivity(who + " " + text, S.agent); };
     try {
-      step("JARVIS \u2192 VISION", "find the real details for \"" + (J.build.subjectOf(goal) || goal).slice(0, 80) + "\".");
+      if (J.build.needsResearch(goal)) step("JARVIS \u2192 VISION", "find the real details for \"" + (J.build.subjectOf(goal) || goal).slice(0, 80) + "\".");
+      else step("JARVIS \u2192 ULTRON", "there is nothing to look up for this one, so I am giving you the job directly.");
       const f = await J.build.gatherFacts({ goal, search: q => J.build.webSearch(q), read: u => J.build.readUrl(u),
         ask: (rules, msg) => agentAsk("vision", rules, msg), onStep: t => step("VISION", t) });
-      step("VISION \u2192 ULTRON", f.foundWeb ? "found details on " + f.sources.length + " page(s); here they are." : "could not read the web for this one. Anything missing will be a clearly marked sample.");
+      if (!f.skipped) step("VISION \u2192 ULTRON", f.foundWeb ? "found details on " + f.sources.length + " page(s); here they are." : "could not read the web for this one. Anything missing will be a clearly marked sample.");
       step("ULTRON", "building the website now. This can take a minute.");
       const r = await J.build.buildSite({ goal, facts: f.facts, ask: (sys, msg) => agentAsk("ultron", sys, msg, { reasoning: "medium", maxTokens: 8000, timeout: 90000 }), onStep: t => step("ULTRON", t) });
       if (!r.html) { add("ai", "ULTRON could not produce a usable website this time. Say \"build it again\" or give me the cafe's link or menu text and I will try again."); }
       else {
-        const nameLine = (/^\s*NAME:\s*(.+)$/im.exec(f.facts) || [])[1] || f.subject || "your site";
-        const name = nameLine.replace(/\*+/g, "").slice(0, 60).trim();
-        const b = { name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, sources: f.sources, date: new Date().toISOString().slice(0, 10) };
+        let name = ((/^\s*NAME:\s*(.+)$/im.exec(f.facts) || [])[1] || "").replace(/\*+/g, "").slice(0, 60).trim();
+        if (!name || /^(not found|none|unknown|n\/a|-)/i.test(name)) name = f.subject || "your site";
+        const b = { name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, sources: f.sources, skipped: !!f.skipped, date: new Date().toISOString().slice(0, 10) };
         store.set("jarvis.lastBuild", b);
         step("ULTRON \u2192 JARVIS", "the website is built (" + Math.round(r.html.length / 1024) + " KB" + (r.repaired ? ", fixed after his own check" : "") + ").");
-        const out = "Done, " + (cfg().name || "Boss") + ". The website for " + name + " is built" + (f.foundWeb ? " from the real details VISION found." : ", but VISION could not read the web for it, so anything missing is a marked sample.") + " Opening the preview now. Say /preview to open it again.";
+        const out = "Done, " + (cfg().name || "Boss") + ". The website for " + name + " is built" + (f.foundWeb ? " from the real details VISION found." : f.skipped ? ", with marked sample content where real details would go." : ", but VISION could not read the web for it, so anything missing is a marked sample.") + " Opening the preview now. Say /preview to open it again.";
         add("ai", out); say(out, "jarvis");
         const h = hist("jarvis"); h.push({ role: "user", content: goal }, { role: "assistant", content: out }); saveHist("jarvis");
         showBuild(b);
