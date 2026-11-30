@@ -127,11 +127,11 @@
 
 <dialog id="settings">
   <h3>Settings</h3>
-  <label>Groq API key (main brain; free from console.groq.com/keys; stored only in this browser)</label>
+  <label>Groq API key (ULTRON only, the coder; free from console.groq.com/keys; stored only in this browser)</label>
   <input type="password" id="sGroq" placeholder="gsk_...">
   <div style="margin-top:6px"><button id="sGroqTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Groq key</button></div>
-  <small id="sGroqMsg">Paste the key, press Test, then Save. JARVIS and ULTRON use Groq automatically; the other agents use Gemini. Your key is sent only to api.groq.com.</small>
-  <label>Gemini API key (FRIDAY, KHONSHU and VISION use it, and it is the backup for JARVIS and ULTRON; free from aistudio.google.com/apikey)</label>
+  <small id="sGroqMsg">Paste the key, press Test, then Save. Only ULTRON uses Groq (it has tight free limits); JARVIS and everyone else use the Gemini key. Your key is sent only to api.groq.com.</small>
+  <label>Gemini API key (JARVIS, FRIDAY, KHONSHU and VISION use it, and it is ULTRON's backup; free from aistudio.google.com/apikey)</label>
   <input type="password" id="sKey" placeholder="AIza...">
   <label>Your name</label>
   <input type="text" id="sName">
@@ -166,7 +166,7 @@
   <label id="sPersonaLabel">Personality</label>
   <textarea id="sPersona"></textarea>
   <label>AI provider for this agent</label>
-  <select id="aProvider"><option value="shared">Automatic (Groq, Gemini as backup)</option><option value="groq">Always Groq</option></select>
+  <select id="aProvider"><option value="shared">Automatic (Groq for ULTRON, Gemini as backup)</option><option value="groq">Always Groq</option></select>
   <small>Leave this on Automatic unless you know you want something else.</small>
   <label>Model for this agent only (optional; for ULTRON coding try openai/gpt-oss-120b)</label>
   <input type="text" id="aModel" placeholder="e.g. llama-3.3-70b-versatile">

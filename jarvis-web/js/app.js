@@ -45,11 +45,13 @@
     return r;
   }
   // Groq is the main brain whenever a Groq key is saved (unless the agent has its own endpoint). Gemini is the backup.
-  const GROQ_AGENTS = ["jarvis", "ultron"];   // the others stay on Gemini
+  const GROQ_AGENTS = ["ultron"];   // Groq has tight free limits, so only ULTRON (the heavy coder) uses it; everyone else runs on Gemini
   const usesGroq = id => { if (!GROQ_AGENTS.includes(id)) return false; const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && !p.model); };
   function cfgFor(id) {
-    const c = cfg(), p = J.prefs.get(id);
-    if (usesGroq(id)) return groqCfg(p.model && !/^gemini/i.test(p.model) ? p.model : "", id === "ultron" ? "high" : "");
+    const c = cfg(), p0 = J.prefs.get(id);
+    if (usesGroq(id)) return groqCfg(p0.model && !/^gemini/i.test(p0.model) ? p0.model : "", id === "ultron" ? "high" : "");
+    // An agent that used to be set to Groq (a Groq model name saved in its settings) but no longer may use it goes back to the shared Gemini setup.
+    const p = p0.provider === "groq" ? { ...p0, model: /^gemini/i.test(p0.model || "") ? p0.model : "" } : p0;
     if (!p.model && !p.base && !p.key) return c;
     const base = p.base || c.base, local = /localhost|127\.0\.0\.1/.test(base);
     return { ...c, model: p.model || c.model, base,
@@ -174,12 +176,12 @@
     const title = el("b", "", "One step to get talking");
     const p = el("p", "", "JARVIS needs a free AI key to reply. It takes a minute:");
     const ol = el("ol", "");
-    const li1 = el("li", ""), a = el("a", "", "Get a free Groq key"); a.href = "https://console.groq.com/keys"; a.target = "_blank"; a.rel = "noopener noreferrer";
-    li1.append(a, " (it runs JARVIS and ULTRON).");
-    ol.append(li1, el("li", "", "Open Settings, paste it in the top field, press Test, then Save."));
+    const li1 = el("li", ""), a = el("a", "", "Get a free Gemini key"); a.href = "https://aistudio.google.com/apikey"; a.target = "_blank"; a.rel = "noopener noreferrer";
+    li1.append(a, " (it runs JARVIS, FRIDAY, KHONSHU and VISION).");
+    ol.append(li1, el("li", "", "Open Settings, paste it in the Gemini key field, then Save."));
     const b = el("button", "", "Open Settings"); b.type = "button"; b.onclick = () => $("setBtn").click();
-    const g = el("a", "", "free Gemini key"); g.href = "https://aistudio.google.com/apikey"; g.target = "_blank"; g.rel = "noopener noreferrer";
-    card.append(title, p, ol, b, el("small", "", "FRIDAY, KHONSHU and VISION use a "), g, el("small", "", ". Keys stay in this browser."));
+    const g = el("a", "", "free Groq key"); g.href = "https://console.groq.com/keys"; g.target = "_blank"; g.rel = "noopener noreferrer";
+    card.append(title, p, ol, b, el("small", "", "Optional: a "), g, el("small", "", " makes ULTRON (the coder) stronger. Keys stay in this browser."));
     log.appendChild(card);
   }
   function renderHistory() {
@@ -563,7 +565,7 @@
           files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string", description: "Full new file content (omit when using find/replace)." }, find: { type: "string", description: "Exact text to replace; must appear exactly once in the existing file." }, replace: { type: "string", description: "Text that replaces it." } }, required: ["path"] } },
           pr_title: { type: "string" }, pr_body: { type: "string", description: "What changed and why." } }, required: ["repo", "message", "files"] } } }
   ];
-  // The other provider to try if the first fails. Only JARVIS and ULTRON can use Groq. If one of them uses Groq, the shared provider
+  // The other provider to try if the first fails. Only ULTRON can use Groq. If one of them uses Groq, the shared provider
   // is the backup; if one uses the shared provider and a Groq key is saved, Groq is the backup.
   function altFor(id) {
     if (!GROQ_AGENTS.includes(id)) return null;
@@ -1652,7 +1654,7 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
-  const VERSION = "2026-11-29 build D";
+  const VERSION = "2026-11-30 build E";
   $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has
