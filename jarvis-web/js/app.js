@@ -1704,7 +1704,7 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
-  const VERSION = "2026-12-01 build H";
+  const VERSION = "2026-12-01 build I";
   $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has
