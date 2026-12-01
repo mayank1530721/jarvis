@@ -94,6 +94,23 @@ body[data-agent="vision"] [data-only="vision"] { display: flex; }
 .link { margin-top: 8px; align-self: flex-start; background: none; border: 0; color: var(--c); font: 11px var(--mono); letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; padding: 0; margin-right: 14px; }
 .link:hover { text-decoration: underline; }
 .link-row { display: flex; flex-wrap: wrap; }
+/* Tasks panel */
+.tcount { margin-left: 10px; color: var(--c); letter-spacing: 1px; text-transform: none; }
+#taskList { flex: 1; }
+.task { display: flex; align-items: flex-start; gap: 9px; font: 12px var(--mono); padding: 7px 0; border-bottom: 1px solid rgba(var(--base-rgb), .08); }
+.task .tick { flex: none; width: 16px; height: 16px; margin-top: 1px; padding: 0; border: 1px solid var(--c); border-radius: 4px; background: rgba(0, 0, 0, .25); color: var(--ink); font: 700 11px/14px var(--mono); cursor: pointer; }
+.task.done .tick { background: var(--c); }
+.task .tt { flex: 1; min-width: 0; line-height: 1.4; word-break: break-word; }
+.task.done .tt { color: var(--dim); text-decoration: line-through; }
+.task .tx { flex: none; padding: 0 2px; border: 0; background: none; color: var(--dim); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; }
+.task:hover .tx, .task .tx:focus-visible { opacity: 1; }
+.task .tx:hover { color: var(--warn); }
+.task .tick:focus-visible, .task .tx:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+@media (hover: none) { .task .tx { opacity: .7; } }
+.task-add { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.task-add input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: rgba(0, 0, 0, .35); color: var(--text); font: 12px var(--mono); }
+.task-add input:focus { outline: none; border-color: var(--c); }
+.task-add .link { align-self: center; margin-top: 0; white-space: nowrap; }
 
 /* agent roster (JARVIS dashboard and Agents dialog) */
 .agent-row { --ar: 56, 217, 255; display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(var(--base-rgb), .08); }

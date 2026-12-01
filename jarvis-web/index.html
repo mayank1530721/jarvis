@@ -32,13 +32,12 @@
 
   <!-- JARVIS workspace: command centre -->
   <aside class="col left" data-only="jarvis">
-    <section class="panel"><div class="ph">System vitals</div><div id="vitals"></div></section>
     <section class="panel"><div class="ph">Agents</div><div class="rows" data-render="agents"></div></section>
     <section class="panel grow"><div class="ph">Timers</div><div class="rows" id="timers"></div></section>
   </aside>
   <aside class="col right" data-only="jarvis">
-    <section class="panel grow"><div class="ph">Memory</div><div class="rows" id="memList"></div>
-      <button class="link" id="memEdit" type="button">Edit memory</button></section>
+    <section class="panel grow"><div class="ph">Tasks<span class="tcount" id="taskCount"></span></div><div class="rows" id="taskList"></div>
+      <form class="task-add" id="taskForm" autocomplete="off"><input type="text" id="taskInput" maxlength="200" placeholder="Add a task, press Enter" aria-label="New task"><button class="link" id="taskClear" type="button" hidden>Clear done</button></form></section>
     <section class="panel grow"><div class="ph">Activity</div><div class="rows" data-render="activity"></div></section>
   </aside>
 
@@ -277,7 +276,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "hands.js", "research.js", "memory.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

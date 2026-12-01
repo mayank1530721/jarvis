@@ -15,7 +15,8 @@ It is a small ecosystem: **JARVIS** is the command centre, and specialist agents
 ## What it does today
 - **Switch agents.** Say or type "Unleash ULTRON". JARVIS asks "Boss, are you certain you wish to release ULTRON?", you confirm (type yes, or press the button), the screen changes to ULTRON's crimson workspace and ULTRON takes over. Say "stand down" to return to JARVIS. Switching is scripted, so it is instant, free and works without an API key.
 - **Each agent is separate.** Own personality, own voice, own chat history, own colours and workspace layout. They share one memory ("Second Brain" v0).
-- **JARVIS** shows the whole ecosystem: which agents exist, which is active, how much each has been used, plus timers, memory and activity.
+- **Tasks.** The JARVIS screen has a to-do list: type one in and press Enter, tick it off, delete it, or press Clear done. Tell JARVIS or FRIDAY "add a task to edit the GTA reel" or "mark the reel task done" and they change the same list (JARVIS and FRIDAY also see your open tasks; nobody sees them in a private chat). It lives in this browser and is included in Back up / Restore.
+- **JARVIS** shows the whole ecosystem: which agents exist, which is active, how much each has been used, plus timers, your to-do list and activity.
 - **KHONSHU** presides over a three-lens council: Steven (CFO: money, hidden costs), Marc (mercenary: feasibility, what breaks first) and Jake (realist: will anyone actually want it). Say "Unleash Khonshu" ("Convene the council" and "Unleash Daredevil" still work). He talks like a person: he answers what you said, asks the one question that matters, concedes a point when you answer it well, and brings Steven, Marc or Jake in only when their angle matters. He gives the formal ruling (VERDICT approved, conditional or rejected, conditions, risk register, cheapest next test, shown in side panels) only when you ask for a decision or the discussion has converged, and it needs all three to agree. The verdict block is shown on screen, not read aloud. Your old DAREDEVIL chat and model settings were carried over; his saved personality was not, so he picks up the new default.
 - **Per-agent models.** In Settings, each agent can use the shared provider or select Groq independently. Add a Groq API key once; JARVIS and ULTRON can then use Groq with a model such as `llama-3.3-70b-versatile`. Each agent can also have its own model, base URL and key (for example KHONSHU on a local Ollama model). A custom endpoint never receives the shared key.
 - **Groq and Gemini side by side.** JARVIS and ULTRON can each use Groq or the shared provider (Settings, pick the agent, "AI provider"). When a Groq key is saved, the two also back each other up: if one is rate-limited, down, or rejects its key, the same request is sent to the other automatically, so ULTRON keeps working. For coding on Groq try `openai/gpt-oss-120b` in the model box (the default is `llama-3.3-70b-versatile`; the box suggests the current ones). Free Groq plans have small per-minute token limits (about 8,000 tokens a minute on gpt-oss-120b at the time of writing, see console.groq.com/settings/limits), and a long coding session sends a lot of text, so expect to hit them and lean on the backup.
@@ -85,7 +86,13 @@ js/intent.js      understands "Unleash ULTRON", yes/no, "stand down"
 js/voice.js       picks a voice for each agent, speaks
 js/model.js       talks to the AI (streaming, retries, backups, tool calls)
 js/cores.js       the animated core drawn for each agent
-js/app.js         the screen, chat loop and agent switching
+js/tasks.js       the to-do list logic (add, tick off, find by a few words); tested
+js/app-*.js       the screen, chat loop and agent switching, in 13 parts that share one scope and load in this order
+                  (index.html and sw.js list them): app-config (providers), app-state, app-chat-ui (bubbles),
+                  app-panels, app-tasks (the Tasks panel), app-core (core + speech), app-tools, app-memory-missions, app-prompts,
+                  app-switching (agents, build, council, commands), app-send (the chat loop),
+                  app-settings (settings, storage, vault), app-dialogs
+js/app.js         start-up only; must load last
 sw.js             keeps the page available offline
 tests/            checks for the plain-logic parts
 ```
