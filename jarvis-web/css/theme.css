@@ -40,12 +40,12 @@ body[data-agent="ultron"][data-state="thinking"]  { --c-rgb: 255, 196, 72; }
 /* Reserved for the agents that are planned but not built yet (FRIDAY, VISION). */
 body[data-agent="friday"]    { --base-rgb: 176, 110, 255; --hi-rgb: 214, 180, 255; --panel-rgb: 28, 14, 48; --deep-rgb: 8, 4, 18; --glow-rgb: 54, 22, 98; --glow2-rgb: 60, 26, 108; --bg-0: #05020b; --bg-1: #0d0719; --text: #ebe2f7; --dim: #8b7aa3; --ink: #12061f; --logo-shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 body[data-agent="khonshu"] {
-  --base-rgb: 236, 240, 248; --hi-rgb: 255, 255, 255;
-  --panel-rgb: 24, 26, 32; --deep-rgb: 7, 8, 10;
-  --glow-rgb: 40, 44, 56; --glow2-rgb: 52, 58, 74;
-  --bg-0: #050608; --bg-1: #0d0f13;
-  --text: #eef1f7; --dim: #8a90a0; --ink: #0a0b0e;
-  --logo-shape: polygon(50% 0, 100% 100%, 0 100%);
+  --base-rgb: 205, 218, 255; --hi-rgb: 240, 246, 255;
+  --panel-rgb: 18, 22, 44; --deep-rgb: 5, 6, 16;
+  --glow-rgb: 34, 44, 104; --glow2-rgb: 78, 54, 122;
+  --bg-0: #04050d; --bg-1: #0a0e22;
+  --text: #eef2ff; --dim: #8e98bd; --ink: #070916;
+  --logo-shape: path("M19 2 A13 13 0 1 0 28 22 A10.5 10.5 0 0 1 19 2 Z");
 }
 body[data-agent="khonshu"][data-state="listening"] { --c-rgb: 170, 210, 255; }
 body[data-agent="khonshu"][data-state="thinking"]  { --c-rgb: 255, 255, 255; }

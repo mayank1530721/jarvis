@@ -181,7 +181,7 @@
     ol.append(li1, el("li", "", "Open Settings, paste it in the Gemini key field, then Save."));
     const b = el("button", "", "Open Settings"); b.type = "button"; b.onclick = () => $("setBtn").click();
     const g = el("a", "", "free Groq key"); g.href = "https://console.groq.com/keys"; g.target = "_blank"; g.rel = "noopener noreferrer";
-    card.append(title, p, ol, b, el("small", "", "Optional: a "), g, el("small", "", " makes ULTRON (the coder) stronger. Keys stay in this browser."));
+    const note = el("small", ""); note.append("Optional: a ", g, " makes ULTRON (the coder) stronger. Keys stay in this browser."); card.append(title, p, ol, b, note);
     log.appendChild(card);
   }
   function renderHistory() {
@@ -489,25 +489,56 @@
     if (!S.speakOn) { J.stopSpeaking(); S.speaking = false; setState(S.busy ? "thinking" : "idle"); }
   };
 
-  let rec = null;
-  $("micBtn").onclick = () => {
-    if (!SR) { add("sys", "Voice input needs Chrome or Edge."); return; }
-    if (rec) { rec.stop(); return; }
-    if (S.switching) return;
+  // Mic: one question at a time. Talk: hands-free voice chat, which listens, sends, speaks the reply, then listens again.
+  let rec = null, talk = false, talkFails = 0;
+  const STOP_TALK = /^\s*(stop|stop listening|stop talking|end (the )?(voice )?chat|that'?s all|goodbye|bye)\W*$/i;
+  function paintTalk() {
+    const b = $("talkBtn"); b.classList.toggle("on", talk); b.textContent = talk ? "Talking" : "Talk";
+    b.setAttribute("aria-pressed", talk ? "true" : "false"); document.body.classList.toggle("talking", talk);
+  }
+  function setTalk(on, why) {
+    talk = !!on; talkFails = 0; paintTalk();
+    if (talk) { if (!S.speakOn) { S.speakOn = true; store.set("jarvis.speak", true); paintSpeakBtn(); } add("sys", "Voice chat is on. Just talk; say \"stop\" or press Talk to end it."); }
+    else { if (rec) { try { rec.abort(); } catch (e) { /* already stopped */ } } if (why) add("sys", why); }
+  }
+  function startListening() {
+    if (!SR || rec || S.switching) return;
     J.stopSpeaking();
-    rec = new SR();
-    rec.lang = navigator.language || "en-IN";
-    rec.interimResults = false;
-    rec.onstart = () => { $("micBtn").classList.add("rec"); setState("listening"); };
-    rec.onend = () => { $("micBtn").classList.remove("rec"); rec = null; if (!S.busy && !S.speaking) setState("idle"); };
-    rec.onerror = e => add("sys", "Mic error: " + e.error);
-    rec.onresult = e => {
-      const t = e.results[0][0].transcript;
+    let heard = false;
+    const r = rec = new SR();
+    r.lang = navigator.language || "en-IN";
+    r.interimResults = false;
+    r.onstart = () => { $("micBtn").classList.add("rec"); setState("listening"); };
+    r.onend = () => { $("micBtn").classList.remove("rec"); if (rec === r) rec = null; if (talk && !heard) talkFails++; if (!S.busy && !S.speaking) setState("idle"); };
+    r.onerror = e => {
+      if (e.error === "no-speech" || e.error === "aborted") return;   // quiet room: just listen again
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { add("sys", "The browser blocked the microphone. Allow it in the address bar, then try again."); if (talk) setTalk(false); return; }
+      add("sys", "Mic error: " + e.error);
+    };
+    r.onresult = e => {
+      const t = e.results[0][0].transcript; heard = true; talkFails = 0;
+      if (talk && STOP_TALK.test(t)) { setTalk(false, "Voice chat ended."); return; }
       S.speakOn = true; store.set("jarvis.speak", true); paintSpeakBtn();   // talk to it, it talks back
       send(t);
     };
-    rec.start();
+    try { r.start(); } catch (e) { rec = null; }
+  }
+  $("micBtn").onclick = () => {
+    if (!SR) { add("sys", "Voice input needs Chrome or Edge."); return; }
+    if (rec) { rec.stop(); return; }
+    startListening();
   };
+  $("talkBtn").onclick = () => {
+    if (!SR) { add("sys", "Voice chat needs Chrome or Edge."); return; }
+    setTalk(!talk);
+  };
+  // The loop: only listen when nothing else is going on, so it never hears its own voice.
+  setInterval(() => {
+    if (!talk) return;
+    if (talkFails >= 6) { setTalk(false, "Voice chat stopped because nothing was heard for a while. Press Talk to start again."); return; }
+    if (rec || S.busy || S.speaking || S.switching || document.querySelector("dialog[open]")) return;
+    startListening();
+  }, 600);
 
   // ---------- tools the agents can use ----------
   const TOOLS = [
@@ -1672,7 +1703,7 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
-  const VERSION = "2026-11-30 build F";
+  const VERSION = "2026-12-01 build G";
   $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has

@@ -991,6 +991,13 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const r = await J.build.buildSite({ goal: "site", facts: "NAME: Blue Door Cafe", ask: async (sys, msg) => { calls.push(msg); return calls.length === 1 ? "```html\n<!doctype html><html><head><title>T</title></head><body>cut" : "```html\n" + good + "\n```\nBuilt it."; } });
     assert.equal(calls.length, 2); assert.match(calls[0], /Blue Door Cafe/); assert.match(calls[1], /cut off/); assert.equal(r.repaired, true); assert.deepEqual(r.issues, []); assert.equal(r.html, good);
   });
+  test("build: design checks flag machine-made patterns and pass a considered page", () => {
+    const slopPage = "<style>body{font-family:Inter,sans-serif}.h{background:linear-gradient(135deg,#7c3aed,#2563eb)}.a{animation:x 1s}</style><img src='a.png'><h1>Your Company</h1>";
+    const n = J.build.slop(slopPage).join(" | ");
+    assert.match(n, /default font/); assert.match(n, /purple-to-blue/); assert.match(n, /focus/); assert.match(n, /alt text/); assert.match(n, /small screens/); assert.match(n, /reduced-motion/); assert.match(n, /placeholder/);
+    const fine = "<link href='https://fonts.googleapis.com/css2?family=Fraunces' rel=stylesheet><style>body{font-family:'Fraunces',serif}.h{background:linear-gradient(#f4e3c1,#d9a86c)}a:focus-visible{outline:2px solid}@media(max-width:600px){.h{padding:8px}}</style><img src='a.png' alt='Latte'><h1>Blue Door Cafe</h1>";
+    assert.deepEqual(J.build.slop(fine), []);
+  });
   await testAsync("build: web readers fall back from one to the other and strip HTML", async () => {
     const urls = [];
     const f = async u => { urls.push(u.split("/")[2]); if (u.includes("jina")) return { ok: false, status: 503, text: async () => "" }; return { ok: true, status: 200, text: async () => "<html><script>x()</script><body><h1>Menu</h1><p>Masala Chai &amp; Toast 80 rupees for a very tasty cup of chai in our cafe in Pune near the river</p></body></html>" }; };

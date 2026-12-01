@@ -105,6 +105,35 @@
     return bad;
   }
 
+  // Design checks that need no AI call: patterns that make a page look machine-made or that hurt people using it.
+  // Returns plain-English notes (empty = fine). These are written from common design practice, not copied from any tool.
+  function hueOf(hex) {
+    var h = String(hex).replace("#", ""); if (h.length === 3) h = h.replace(/(.)/g, "$1$1");
+    var r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min; if (d < 0.12) return -1;   // greys have no hue
+    var hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return Math.round((hue * 60 + 360) % 360);
+  }
+  function slop(html) {
+    var h = String(html || ""), notes = [], css = (h.match(/<style[^>]*>[\s\S]*?<\/style>/gi) || []).join("\n");
+    var fams = (css.match(/font-family\s*:\s*[^;}]+/gi) || []).map(function (x) { return x.toLowerCase(); });
+    var linksFont = /fonts\.googleapis\.com/i.test(h);
+    if (fams.length && !linksFont && fams.every(function (f) { return !/['"]/.test(f.replace(/font-family\s*:/, "")) || /inter|arial|roboto|helvetica|segoe|system-ui|-apple-system/.test(f); }) && !/serif|georgia|palatino|garamond|didot|mono|courier|impact|trebuchet|verdana/.test(fams.join(" ").replace(/sans-serif/g, "")))
+      notes.push("it only uses a default font; pick a distinctive heading font (a Google Fonts <link> is allowed) and pair it with a plain body font");
+    (css.match(/(?:linear|radial)-gradient\([^;]*/gi) || []).some(function (g) {
+      var hues = (g.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).map(hueOf).filter(function (x) { return x >= 0; });
+      var cool = hues.filter(function (x) { return x >= 215 && x <= 295; });
+      if (cool.length >= 2 && Math.max.apply(null, cool) - Math.min.apply(null, cool) >= 20) { notes.push("it uses a purple-to-blue gradient, which looks generic; use a palette that fits this business"); return true; }
+      return false;
+    });
+    if (!/:focus(-visible)?\b/i.test(css)) notes.push("there is no visible keyboard focus style (add :focus-visible outlines for links and buttons)");
+    if (/<img\b(?![^>]*\balt=)/i.test(h)) notes.push("an <img> has no alt text");
+    if (!/@media/i.test(css) && !/auto-fit|auto-fill|clamp\(|flex-wrap/i.test(css)) notes.push("nothing in the CSS adapts to small screens (use @media, flex-wrap, or grid auto-fit)");
+    if (/animation\s*:|@keyframes/i.test(css) && !/prefers-reduced-motion/i.test(css)) notes.push("it animates but has no prefers-reduced-motion rule");
+    if (/(your (company|business|brand)( name)?( here)?|company name|brand name|\[business name\])/i.test(h)) notes.push("it contains placeholder names like 'Your Company'");
+    return notes;
+  }
+
   // ---------- the hand-offs ----------
   // Things like "a portfolio" or "a game" have no real-world business behind them, so there is nothing for VISION to look up.
   var GENERIC = /^(my |our |personal |simple |basic |small |new )*(portfolio|blog|resume|cv|personal|business|company|startup|shop|store|app|game|page|site|website|landing page|homepage)$/i;
@@ -133,17 +162,18 @@
   // VISION -> ULTRON. o: { goal, facts, ask(system, message)->text, onStep(text) }. Builds, checks, and repairs once.
   async function buildSite(o) {
     var base = "REQUEST: " + o.goal + "\n\nFACTS FROM VISION (the only facts you may use):\n" + o.facts;
-    var reply = String(await o.ask(SITE_SYS, base) || ""), html = extractHtml(reply), issues = check(html), repaired = false;
-    if (issues.length) {
-      if (o.onStep) o.onStep("self-check found problems (" + issues.join("; ") + "), fixing");
-      var fixed = String(await o.ask(SITE_SYS, base + "\n\nYour previous file had these problems: " + issues.join("; ") + ".\nPrevious file:\n```html\n" + html.slice(0, 60000) + "\n```\nReturn the complete corrected file.") || "");
-      var html2 = extractHtml(fixed), issues2 = check(html2);
-      if (html2 && issues2.length <= issues.length) { html = html2; issues = issues2; repaired = true; }
+    var reply = String(await o.ask(SITE_SYS, base) || ""), html = extractHtml(reply), issues = check(html), style = html ? slop(html) : [], repaired = false;
+    if (issues.length || style.length) {
+      var all = issues.concat(style);
+      if (o.onStep) o.onStep("self-check found problems (" + all.join("; ") + "), fixing");
+      var fixed = String(await o.ask(SITE_SYS, base + "\n\nYour previous file had these problems: " + all.join("; ") + ".\nPrevious file:\n```html\n" + html.slice(0, 60000) + "\n```\nReturn the complete corrected file.") || "");
+      var html2 = extractHtml(fixed), issues2 = check(html2), style2 = html2 ? slop(html2) : [];
+      if (html2 && issues2.length <= issues.length && (issues2.length < issues.length || style2.length <= style.length)) { html = html2; issues = issues2; style = style2; repaired = true; }
     }
-    return { html: html, issues: issues, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
+    return { html: html, issues: issues, style: style, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
