@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   if (typeof document === "undefined") return;
-  // A small computer (4 GB or less, or two cores) gets the still version of the glow so nothing stutters.
+  // A small computer (4 GB or less, or two cores) gets the glow without the heavy blur so nothing stutters.
   if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) document.body.classList.add("lite");
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (calm) return;

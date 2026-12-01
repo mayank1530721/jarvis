@@ -487,6 +487,6 @@ body[data-state="thinking"] #orbLabel::after { content: "..."; display: inline-b
 }
 @media (prefers-reduced-motion: reduce) { #ambient i { animation: none; } .ripple { display: none; } }
 @media (max-width: 760px) { #ambient i { filter: blur(50px); } #eq { bottom: 34px; } }
-body.lite #ambient i { animation: none !important; filter: blur(40px); }
+body.lite #ambient i { filter: none; }   /* the gradient is already soft; skipping the blur keeps it light and it still drifts */
 body.lite #ambient i:nth-child(3) { display: none; }
 body.lite .stage { transition: none; }
