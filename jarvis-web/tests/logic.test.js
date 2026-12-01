@@ -852,6 +852,31 @@ test("the vault text shown to the private chat agent is capped: newest entries k
       const r = await J.github.apply("T", p); assert.equal(r.files, 1); assert.equal(puts[0].branch, "main"); assert.equal(puts[0].sha, undefined);
     } finally { globalThis.fetch = real; }
   });
+  await testAsync("github: a just-created repository (only a README, one commit) gets the site straight on main; an older one still gets a pull request", async () => {
+    const real = globalThis.fetch, puts = [];
+    const mk = (readme, commits) => async (url, o) => { const u = new URL(url), ok = b => ({ ok: true, status: 200, json: async () => b });
+      if (u.pathname === "/repos/me/new") return ok({ default_branch: "main" });
+      if (u.pathname === "/repos/me/new/contents/") return ok(readme ? [{ name: "README.md", type: "file" }] : [{ name: "README.md" }, { name: "app.js" }]);
+      if (u.pathname === "/repos/me/new/commits") return ok(commits);
+      if (o && o.method === "PUT") { puts.push(JSON.parse(o.body)); return ok({}); }
+      if (u.pathname === "/repos/me/new/contents/README.md") return ok({ type: "file", sha: "s1", content: Buffer.from("# new").toString("base64") });
+      if (u.pathname === "/repos/me/new/git/ref/heads/main") return ok({ object: { sha: "abc" } });
+      if (u.pathname === "/repos/me/new/git/refs") return ok({});
+      if (u.pathname === "/repos/me/new/pulls") return ok({ html_url: "https://github.com/me/new/pull/1" });
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) }; };
+    try {
+      globalThis.fetch = mk(true, [{ sha: "1" }]);
+      const p = await J.github.plan("T", { repo: "me/new", message: "Add site", files: [{ path: "index.html", content: "<h1>hi</h1>" }, { path: "README.md", content: "# Cafe site" }] });
+      assert.equal(p.fresh, true); assert.equal(p.branch, "main"); assert.equal(p.pr, false); assert.match(J.github.describe(p), /just created/);
+      const r = await J.github.apply("T", p); assert.equal(r.pr, false); assert.ok(puts.every(x => x.branch === "main")); assert.equal(puts.length, 2); assert.equal(puts[1].sha, "s1"); assert.equal(puts[0].sha, undefined);
+      puts.length = 0; globalThis.fetch = mk(true, [{ sha: "1" }, { sha: "2" }]);   // two commits: real history, so a pull request
+      const p2 = await J.github.plan("T", { repo: "me/new", message: "Add site", files: [{ path: "index.html", content: "<h1>hi</h1>" }] });
+      assert.equal(p2.fresh, false); assert.notEqual(p2.branch, "main"); assert.equal(p2.pr, true);
+      globalThis.fetch = mk(false, [{ sha: "1" }]);   // more than a README: also a pull request
+      const p3 = await J.github.plan("T", { repo: "me/new", message: "Add site", files: [{ path: "index.html", content: "<h1>hi</h1>" }] });
+      assert.equal(p3.fresh, false); assert.equal(p3.pr, true);
+    } finally { globalThis.fetch = real; }
+  });
   await testAsync("Gemini: tool calls made by another model get the placeholder signature, real ones are kept", async () => {
     let sent;
     globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return goodReply("ok"); };

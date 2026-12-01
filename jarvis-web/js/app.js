@@ -723,7 +723,7 @@
       const me = await J.github.check(ghToken(), "").catch(() => null);
       const owner = me && /Signed in as ([^.\s]+)/.exec(me.text);
       if (!(await askChange("Create a NEW " + (a.private === false ? "PUBLIC" : "private") + " repository" + (owner ? " on " + owner[1] : "") + ":\n" + a.name + (a.description ? "\n" + a.description : "") + "\n\nIt starts with a README. Nothing else is touched."))) { logActivity("Repo creation declined", S.agent); return "The user declined, so no repository was created."; }
-      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); logActivity("Created repo " + r.name, S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add files; the user approves that too."; }
+      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); logActivity("Created repo " + r.name, S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add the files (put the website at index.html in the root). Because the repository is brand new they go straight onto its main branch; the user approves that first."; }
       catch (e) { return "The repository was not created: " + e.message; }
     },
     github_tree: async ({ repo, ref }) => {
@@ -747,7 +747,7 @@
       if (!(await askChange(J.github.describe(p)))) { logActivity("Change declined", S.agent); return "The user declined, so nothing was changed."; }
       const r = await J.github.apply(ghToken(), p);
       logActivity("Opened " + (r.pr ? "pull request" : "branch") + " on " + p.owner + "/" + p.repo, S.agent);
-      return "Done. " + (r.pr ? "Pull request opened: " : "Branch created: ") + r.url + " (" + r.files + " file(s) on branch " + r.branch + "). The default branch was not changed; the user must review and merge it.";
+      return r.branch === p.base ? "Done. " + r.files + " file(s) were committed straight to " + p.base + " of the new repository: " + r.url + ". Tell the user, and that GitHub Pages (Settings, Pages, main branch) can publish it free." : "Done. " + (r.pr ? "Pull request opened: " : "Branch created: ") + r.url + " (" + r.files + " file(s) on branch " + r.branch + "). The default branch was not changed; the user must review and merge it.";
     },
     fs_list: async ({ path }) => {
       const r = await J.hands.list(handsBase(), handsToken(), path || "");
@@ -1156,17 +1156,18 @@
     let repo = prompt("Where should the site be saved?\n\nType a NEW name (for example my-cafe-site) to create a new private repository for it,\nor owner/name to add it to a repository you already have.", String(store.get("jarvis.siteRepo", "") || J.build.slug(lastBuild.name)));
     if (!repo || !repo.trim()) return;
     repo = repo.trim();
+    let brandNew = false;
     try {
       if (!repo.includes("/")) {   // just a name: make a new repository for it
-        if (!(await askChange("Create a NEW private repository:\n" + repo + "\n\nIt starts with a README. The website is then added as a pull request."))) { $("bMsg").textContent = "Cancelled. Nothing was created."; return; }
+        if (!(await askChange("Create a NEW private repository:\n" + repo + "\n\nIt starts with a README. The website is then added straight onto its main branch."))) { $("bMsg").textContent = "Cancelled. Nothing was created."; return; }
         const made = await J.github.createRepo(ghToken(), { name: repo, description: "Website for " + (lastBuild.name || "my project"), isPrivate: true });
-        repo = made.name;
+        repo = made.name; brandNew = true;
       }
       store.set("jarvis.siteRepo", repo);
-      const p = await J.github.plan(ghToken(), { repo, message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: J.build.slug(lastBuild.name) + "/index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
+      const p = await J.github.plan(ghToken(), { repo, message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: (brandNew ? "" : J.build.slug(lastBuild.name) + "/") + "index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
       if (!(await askChange(J.github.describe(p)))) { $("bMsg").textContent = "Cancelled. Nothing was saved."; return; }
       const res = await J.github.apply(ghToken(), p);
-      $("bMsg").textContent = "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free.";
+      $("bMsg").textContent = res.pr ? "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free." : "Saved on the main branch: " + res.url + ". To publish it free, open the repository on GitHub, go to Settings, then Pages, and choose the main branch.";
     } catch (e) { $("bMsg").textContent = "Could not save: " + e.message; }
   };
   async function runBuild(goal) {
@@ -1704,7 +1705,7 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
-  const VERSION = "2026-12-01 build I";
+  const VERSION = "2026-12-01 build J";
   $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has
