@@ -95,6 +95,8 @@
   const S = {
     agent: "jarvis", state: "idle", busy: false, speaking: false, switching: false,
     speakOn: store.get("jarvis.speak", false),
+    acting: null,   // set while one agent works inside another agent's screen
+    work: store.get("jarvis.lastWork", null),   // the newest repository or site, so "the link" always means something
     memories: store.get("jarvis.memories", []),
     histories: {},          // agent id -> API-format messages, each agent keeps its own
     privateChat: false, privHist: {},   // private chat: each of JARVIS and FRIDAY keeps its own conversation (S.privateHistory is the active one)
@@ -580,10 +582,20 @@
   ];
   // GitHub (code). Only ULTRON has it, once a token is saved. Reading is free; every change needs approval and lands on a new branch as a pull request.
   const ghToken = () => String(store.get("jarvis.github", "") || "");
+  // Remember the newest repo/site. "Give me the link" then has an answer without asking which one.
+  function rememberWork(repo, what, extra) {
+    const m = /^([^/]+)\/(.+)$/.exec(String(repo || "")); if (!m) return;
+    const o = m[1].toLowerCase();
+    S.work = { repo, url: "https://github.com/" + repo, pages: m[2].toLowerCase() === o + ".github.io" ? "https://" + o + ".github.io/" : "https://" + o + ".github.io/" + m[2] + "/", what: what || "", ...(extra || {}), at: Date.now() };
+    store.set("jarvis.lastWork", S.work);
+  }
+  const workNote = () => S.work ? "\nMOST RECENT WORK: " + (S.work.what || "a project") + " in the GitHub repository " + S.work.repo + " (" + S.work.url + "). If it is a website and GitHub Pages is on, it is live at " + S.work.pages + ". When the user says \"the link\", \"it\", \"this\" or \"the site\", they mean THIS. Give the link(s) straight away; never ask which one." : "";
   const GH_TOOLS = [
     { type: "function", function: { name: "github_repos", description: "List the user's GitHub repositories (name, default branch, private or public)." } },
     { type: "function", function: { name: "github_create_repo", description: "Create a NEW repository on the user's GitHub account (it starts with a README). The user is asked to approve first. After it exists, use github_propose_change to add files.",
         parameters: { type: "object", properties: { name: { type: "string", description: "Repository name, e.g. my-cafe-site" }, description: { type: "string" }, private: { type: "boolean", description: "Default true." } }, required: ["name"] } } },
+    { type: "function", function: { name: "github_enable_pages", description: "Turn on GitHub Pages for a PUBLIC repository whose files are already on its main branch, so the website gets a free live address. The user approves first. It can take a minute or two for the site to appear.",
+        parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" } }, required: ["repo"] } } },
     { type: "function", function: { name: "github_tree", description: "List every file in a repository (path and size) in one call. Do this FIRST on an unfamiliar repository to learn its layout.",
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." } }, required: ["repo"] } } },
     { type: "function", function: { name: "github_search", description: "Search the code of a repository for a word, function or phrase and get the file paths that contain it. Use it to find where something is defined or used before changing it.",
@@ -691,19 +703,19 @@
   const toolImpl = {
     wiki_search: async ({ query }) => {
       const list = await J.research.search(query);
-      logActivity("Searched: " + query, S.agent);
+      logActivity("Searched: " + query, S.acting || S.agent);
       return J.research.formatSearch(list);
     },
     wiki_read: async ({ title }) => {
       const r = await J.research.read(title);
       if (!r) return "There is no Wikipedia page with that exact title. Use wiki_search to find the right title.";
-      logActivity("Read: " + r.title, S.agent);
+      logActivity("Read: " + r.title, S.acting || S.agent);
       addSource(r.title, r.url);
       return "Source: " + r.url + "\n\n" + r.text;
     },
     web_search: async ({ query }) => {
       const links = await J.build.webSearch(String(query || ""));
-      logActivity("Web search: " + query, S.agent);
+      logActivity("Web search: " + query, S.acting || S.agent);
       return links.length ? links.map((u, i) => (i + 1) + ". " + u).join("\n") + "\nNow read the best one with web_read." : "The web search returned nothing (the free search readers may be busy). Try different words, or say plainly that you could not find it.";
     },
     web_read: async ({ url }) => {
@@ -711,7 +723,7 @@
       if (!/^https?:\/\//i.test(u)) return "web_read needs a full link starting with https://.";
       const t = await J.build.readUrl(u);
       if (!t) return "That page could not be read (it may block readers or need a login). Try another result.";
-      logActivity("Read: " + u, S.agent);
+      logActivity("Read: " + u, S.acting || S.agent);
       addSource(u.replace(/^https?:\/\//i, "").slice(0, 60), u);
       return "Source: " + u + "\n\n" + t.slice(0, 6000);
     },
@@ -719,60 +731,66 @@
       const list = await J.github.repos(ghToken());
       return list.length ? list.map(r => r.name + " (" + (r.private ? "private" : "public") + ", default " + r.branch + ")").join("\n") : "The token can see no repositories. Give it access to some on GitHub.";
     },
+    github_enable_pages: async ({ repo }) => {
+      if (!(await askChange("Publish " + repo + " with GitHub Pages (free)?\n\nIts main branch becomes a public website."))) return "The user declined, so Pages was not turned on.";
+      try { const r = await J.github.enablePages(ghToken(), repo); rememberWork(repo, S.work && S.work.repo === repo ? S.work.what : "a website"); logActivity("Pages on for " + repo, S.acting || S.agent); return (r.already ? "GitHub Pages was already on. " : "GitHub Pages is on. ") + "The site is live at " + r.url + " (it can take one to two minutes to appear the first time). Give the user this link."; }
+      catch (e) { return "Pages was not turned on: " + e.message; }
+    },
     github_create_repo: async a => {
       const me = await J.github.check(ghToken(), "").catch(() => null);
       const owner = me && /Signed in as ([^.\s]+)/.exec(me.text);
-      if (!(await askChange("Create a NEW " + (a.private === false ? "PUBLIC" : "private") + " repository" + (owner ? " on " + owner[1] : "") + ":\n" + a.name + (a.description ? "\n" + a.description : "") + "\n\nIt starts with a README. Nothing else is touched."))) { logActivity("Repo creation declined", S.agent); return "The user declined, so no repository was created."; }
-      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); logActivity("Created repo " + r.name, S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add the files (put the website at index.html in the root). Because the repository is brand new they go straight onto its main branch; the user approves that first."; }
+      if (!(await askChange("Create a NEW " + (a.private === false ? "PUBLIC" : "private") + " repository" + (owner ? " on " + owner[1] : "") + ":\n" + a.name + (a.description ? "\n" + a.description : "") + "\n\nIt starts with a README. Nothing else is touched."))) { logActivity("Repo creation declined", S.acting || S.agent); return "The user declined, so no repository was created."; }
+      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); rememberWork(r.name, a.description || "a new repository"); logActivity("Created repo " + r.name, S.acting || S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add the files (put the website at index.html in the root). Because the repository is brand new they go straight onto its main branch; the user approves that first."; }
       catch (e) { return "The repository was not created: " + e.message; }
     },
     github_tree: async ({ repo, ref }) => {
       const r = await J.github.tree(ghToken(), repo, ref);
-      logActivity("Mapped " + repo, S.agent);
+      logActivity("Mapped " + repo, S.acting || S.agent);
       return r.files.join("\n") + (r.truncated ? "\n[Showing " + r.files.length + " of " + r.total + " files. Use github_read on a folder to go deeper.]" : "");
     },
     github_search: async ({ repo, query }) => {
       const hits = await J.github.search(ghToken(), repo, query);
-      logActivity("Searched " + repo + " for " + query, S.agent);
+      logActivity("Searched " + repo + " for " + query, S.acting || S.agent);
       return hits.length ? "Files containing it:\n" + hits.join("\n") : "No files matched. Try a shorter or different word (search only covers the default branch).";
     },
     github_read: async ({ repo, path, ref, start }) => {
       const r = await J.github.read(ghToken(), repo, path || "", ref, start);
-      logActivity("Read " + repo + "/" + (path || ""), S.agent);
+      logActivity("Read " + repo + "/" + (path || ""), S.acting || S.agent);
       return r.type === "dir" ? "Folder:\n" + r.entries.join("\n") : r.text + (r.truncated ? "\n[Part of the file only: characters " + r.from + " to " + r.next + " of " + r.chars + ". Call github_read again with start=" + r.next + " to continue. Do not rewrite the whole file from a partial read; use find/replace for edits.]" : "");
     },
     github_propose_change: async a => {
       let p;
       try { p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body }); } catch (e) { return "The change was not made: " + e.message; }
-      if (!(await askChange(J.github.describe(p)))) { logActivity("Change declined", S.agent); return "The user declined, so nothing was changed."; }
+      if (!(await askChange(J.github.describe(p)))) { logActivity("Change declined", S.acting || S.agent); return "The user declined, so nothing was changed."; }
       const r = await J.github.apply(ghToken(), p);
-      logActivity("Opened " + (r.pr ? "pull request" : "branch") + " on " + p.owner + "/" + p.repo, S.agent);
+      rememberWork(p.owner + "/" + p.repo, (a.message || "changes") + (r.pr ? " (open pull request)" : ""), { change: r.url });
+      logActivity("Opened " + (r.pr ? "pull request" : "branch") + " on " + p.owner + "/" + p.repo, S.acting || S.agent);
       return r.branch === p.base ? "Done. " + r.files + " file(s) were committed straight to " + p.base + " of the new repository: " + r.url + ". Tell the user, and that GitHub Pages (Settings, Pages, main branch) can publish it free." : "Done. " + (r.pr ? "Pull request opened: " : "Branch created: ") + r.url + " (" + r.files + " file(s) on branch " + r.branch + "). The default branch was not changed; the user must review and merge it.";
     },
     fs_list: async ({ path }) => {
       const r = await J.hands.list(handsBase(), handsToken(), path || "");
-      logActivity("Listed " + (path || "workspace"), S.agent);
+      logActivity("Listed " + (path || "workspace"), S.acting || S.agent);
       return r.entries.length ? r.entries.map(e => (e.type === "dir" ? "[dir]  " : "[file] ") + e.name + (e.size != null ? " (" + e.size + " bytes)" : "")).join("\n") + (r.truncated ? "\n[list cut at " + r.entries.length + " entries]" : "") : "The folder is empty.";
     },
     fs_read: async ({ path }) => {
       const r = await J.hands.read(handsBase(), handsToken(), path);
-      logActivity("Read " + path, S.agent);
+      logActivity("Read " + path, S.acting || S.agent);
       return J.hands.forModel(r.content, "file") + (r.truncated ? "\n[file is " + r.size + " bytes; only the first part was read]" : "");
     },
     fs_write: async ({ path, content }) => {
       if (!path || typeof content !== "string") return "A path and the full file content are both required.";
       const before = await J.hands.readOrNull(handsBase(), handsToken(), path);
       if (before === content) return "No change: that file already has exactly this content.";
-      if (!(await approveHands("Approve this file change?", J.hands.describeWrite(path, before, content), "write " + path))) { logActivity("File change declined", S.agent); return "The user declined, so the file was not changed."; }
+      if (!(await approveHands("Approve this file change?", J.hands.describeWrite(path, before, content), "write " + path))) { logActivity("File change declined", S.acting || S.agent); return "The user declined, so the file was not changed."; }
       const r = await J.hands.write(handsBase(), handsToken(), path, content);
-      logActivity((r.created ? "Created " : "Updated ") + path, S.agent);
+      logActivity((r.created ? "Created " : "Updated ") + path, S.acting || S.agent);
       return (r.created ? "Created " : "Updated ") + path + " (" + r.bytes + " bytes).";
     },
     run_command: async ({ command, cwd, timeout_seconds }) => {
       if (!command || !String(command).trim()) return "No command was given.";
       const secs = Math.max(1, Math.min(Number(timeout_seconds) || 60, 600));
-      if (!(await approveHands("Approve this command?", J.hands.describeRun(command, cwd, secs), "run " + command))) { logActivity("Command declined", S.agent); return "The user declined, so the command was not run."; }
-      logActivity("Running: " + command, S.agent);
+      if (!(await approveHands("Approve this command?", J.hands.describeRun(command, cwd, secs), "run " + command))) { logActivity("Command declined", S.acting || S.agent); return "The user declined, so the command was not run."; }
+      logActivity("Running: " + command, S.acting || S.agent);
       const r = await J.hands.run(handsBase(), handsToken(), command, cwd || "", secs);
       return J.hands.formatRun(r);
     },
@@ -780,12 +798,14 @@
       const tid = String(to || "").toLowerCase().replace(/\s+/g, ""), a = J.AGENTS[tid];
       if (!a || a.status !== "online" || tid === "jarvis") return "That agent is not available. Available: " + (switchTargets().join(", ") || "none") + ".";
       if (S.agent !== "jarvis") return "Only JARVIS can switch agents. Tell the user to say 'stand down' first.";
-      await handleSummon(tid, String(task || "").trim(), true);
+      const job = String(task || "").trim();
+      if (job && !S.privateChat) { await delegateJob(tid, job); S.endTurn = true; return a.name + " did the job in this chat and the answer is already shown. Do not repeat it."; }
+      await handleSummon(tid, job, true);
       S.endTurn = true;   // the confirmation question is the reply; no further model call
       return "The user was asked to confirm bringing in " + a.name + ". Do not say the switch has happened.";
     },
     consult_agent: async ({ agent: to, question }) => {
-      const from = S.agent, tid = String(to || "").toLowerCase().replace(/\s+/g, ""), target = J.AGENTS[tid];
+      const from = S.acting || S.agent, tid = String(to || "").toLowerCase().replace(/\s+/g, ""), target = J.AGENTS[tid];
       const options = consultTargets(from).map(x => x).join(", ");
       if (!target || target.status !== "online" || tid === from) return "That agent is not available to consult. Available: " + (options || "none") + ".";
       if (!String(question || "").trim()) return "No question was given.";
@@ -809,9 +829,9 @@
       const targets = J.uplika.resolve(await J.uplika.accounts(key), channels);
       if (!targets.length) return "No matching active channel. Nothing was posted.";
       const approved = await askApproval(String(content), targets.map(a => a.platform + " " + a.handle).join(", "));
-      if (!approved) { logActivity("Post cancelled", S.agent); return "The user declined, so nothing was posted."; }
+      if (!approved) { logActivity("Post cancelled", S.acting || S.agent); return "The user declined, so nothing was posted."; }
       const res = await J.uplika.publish(key, approved, targets.map(a => a.id));
-      logActivity("Posted to " + targets.length + " channel(s)", S.agent);
+      logActivity("Posted to " + targets.length + " channel(s)", S.acting || S.agent);
       return "Submitted to Uplika for " + targets.map(a => a.platform + " " + a.handle).join(", ") + ". Uplika response: " + JSON.stringify(res).slice(0, 300);
     },
     clips_list: async ({ folder }) => {
@@ -833,28 +853,28 @@
       const targets = J.uplika.resolve(await J.uplika.accounts(key), channels);
       if (!targets.length) return "No matching active channel. Nothing was posted.";
       const approved = await askApproval("[Video: " + path + "]\n\n" + String(content), targets.map(a => a.platform + " " + a.handle).join(", "));
-      if (!approved) { logActivity("Video post cancelled", S.agent); return "The user declined, so nothing was posted."; }
+      if (!approved) { logActivity("Video post cancelled", S.acting || S.agent); return "The user declined, so nothing was posted."; }
       const text = String(approved).replace(/^\[Video: [^\]]*\]\s*/, "");
       const res = await J.uplika.publishVideo(key, { fileName: path, bytes: size, content: text, title: title, accountIds: targets.map(a => a.id), platforms: targets.map(a => a.platform.toLowerCase()),
         putFile: (url, type) => J.hands.put(handsBase(), handsToken(), path, url, type) });
-      logActivity("Posted video to " + targets.length + " channel(s)", S.agent);
+      logActivity("Posted video to " + targets.length + " channel(s)", S.acting || S.agent);
       return "Video submitted to Uplika for " + targets.map(a => a.platform + " " + a.handle).join(", ") + ". Uplika response: " + JSON.stringify(res).slice(0, 300);
     },
     clip_search: async ({ query, creative_commons, count }) => {
-      logActivity("Searching videos: " + query, S.agent);
+      logActivity("Searching videos: " + query, S.acting || S.agent);
       const r = await J.hands.clipSearch(handsBase(), handsToken(), query, creative_commons, Number(count) || 8);
       return r.results.length ? r.results.map(v => v.title + " | " + (v.channel || "?") + " | " + (v.seconds ? Math.round(v.seconds / 60) + " min" : "?") + " | " + (v.views != null ? v.views + " views" : "") + " | " + v.url).join("\n") : "No videos found.";
     },
     clip_fetch: async ({ url }) => {
       if (!(await approveHands("Download this video?", "Download to the clips/source folder (needs yt-dlp):\n" + url, "download " + url))) return "The user declined, so nothing was downloaded.";
-      logActivity("Downloading " + url, S.agent);
+      logActivity("Downloading " + url, S.acting || S.agent);
       const r = await J.hands.clipFetch(handsBase(), handsToken(), url);
       return "Saved as " + r.source + ".\n" + (r.transcript ? J.hands.forModel(r.transcript, "transcript") : "No captions were available, so there is no transcript. Tell the user; you cannot judge the moments without it.");
     },
     clip_cut: async ({ source, segments, vertical }) => {
       const list = (segments || []).map(x => (x.name || "clip") + ": " + x.start + "s to " + x.end + "s").join("\n");
       if (!(await approveHands("Cut these clips?", "From " + source + (vertical ? " (vertical 9:16)" : "") + ":\n" + list, "cut clips"))) return "The user declined, so nothing was cut.";
-      logActivity("Cutting " + (segments || []).length + " clip(s)", S.agent);
+      logActivity("Cutting " + (segments || []).length + " clip(s)", S.acting || S.agent);
       const r = await J.hands.clipCut(handsBase(), handsToken(), source, segments, vertical);
       return "Made: " + r.clips.join(", ") + ". They are ready in the clips folder for FRIDAY to caption and post.";
     },
@@ -882,7 +902,7 @@
       setTimeout(() => {
         const i = timersList.indexOf(entry); if (i >= 0) timersList.splice(i, 1);
         const msg = "Timer finished" + (label ? ": " + label : "") + ".";
-        add("ai", msg); say(msg, S.agent); logActivity(msg); renderTimers();
+        add("ai", msg); say(msg, S.acting || S.agent); logActivity(msg); renderTimers();
       }, secs * 1000);
       return "Timer set for " + secs + " seconds.";
     }
@@ -1016,6 +1036,8 @@
     if (id === "friday" && uplikaKey()) s += "\nYou run the user's social desk through Uplika (tools uplika_accounts and uplika_publish). For a post: ask which channel if it is not clear, write the draft in the chat first, let them tweak it, and only call uplika_publish once they are happy with the text. Keep each platform's style and length in mind. Posting always needs the user's approval in a dialog, so never say something is posted until the tool result says it was submitted. You can publish text; you cannot schedule, read comments or see analytics." + (handsToken() ? " You can also post video clips: clips_list shows what is in the user's clips folder, you write the caption (and a YouTube title) for each clip to the campaign rules the user gave you, and uplika_publish_video posts it after their approval. You cannot open or edit videos, and only post clips the user says they have the right to post." : "");
     if (id === "jarvis" && uplikaKey()) s += "\nYou are connected to the user's social channels through Uplika (tools uplika_accounts and uplika_publish). Posting always needs the user's approval in a dialog, so never say something is posted until the tool result says it was submitted.";
     if (c.name) s += "\nThe user's name is " + c.name + ".";
+    if (id === "jarvis" || id === "ultron") s += workNote();
+    if (id === "ultron") s += "\nNever answer with a list of questions when one sensible reading exists: pick it, do it, and say what you assumed. If the user wants a website published or a live link, create the repository PUBLIC (a private repository cannot use free GitHub Pages) and use github_enable_pages after the files are in.";
     if (consultTargets(id).length) s += "\nYou can consult other available agents (" + consultTargets(id).map(x => agent(x).name).join(", ") + ") with the consult_agent tool when their specialty would really improve your answer or when the user asks you to get their view. They do not see this conversation, so put the facts and any other agent's points into the question. If you want two agents to react to each other, consult the first, then pass their answer to the second. Never claim an agent said something unless the tool result says so, and give the user your own conclusion at the end.";
     if (id === "ultron") s += "\n" + ULTRON_CRAFT;
     if (id === "ultron" && J.rules) { const extra = J.rules.forRequest(S.query); if (extra) s += "\n\n" + extra; }
@@ -1084,10 +1106,17 @@
     S.pending.bubble = r.bubble;
     addConfirmButtons(r.bubble, a);
   }
+  // A job given to a teammate ("tell ULTRON to build it") runs right here in JARVIS's screen: no room change, the answer comes back in this chat.
+  async function delegateJob(id, job) {
+    S.last = id;
+    logActivity("JARVIS handed a job to " + agent(id).name, "jarvis");
+    await send(J.jobFrom(job), id);
+  }
   async function confirmSummon() {
     const p = S.pending; if (!p) return;
     clearPending();
     const a = agent(p.agent);
+    if (p.task && S.agent === "jarvis" && !S.privateChat) { await delegateJob(p.agent, p.task); return; }
     logActivity("Releasing " + a.name, "jarvis");
     await agentSay("jarvis", J.pick(a.ackLines || ["Understood."]), 6000).spoken;
     if (p.task) S.carry = J.jobFrom(p.task);   // the job the user already gave goes to the agent as soon as it is released, without the hand-off words
@@ -1167,6 +1196,7 @@
       const p = await J.github.plan(ghToken(), { repo, message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: (brandNew ? "" : J.build.slug(lastBuild.name) + "/") + "index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
       if (!(await askChange(J.github.describe(p)))) { $("bMsg").textContent = "Cancelled. Nothing was saved."; return; }
       const res = await J.github.apply(ghToken(), p);
+      rememberWork(repo, "the " + (lastBuild.name || "website") + " site");
       $("bMsg").textContent = res.pr ? "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free." : "Saved on the main branch: " + res.url + ". To publish it free, open the repository on GitHub, go to Settings, then Pages, and choose the main branch.";
     } catch (e) { $("bMsg").textContent = "Could not save: " + e.message; }
   };
@@ -1300,24 +1330,26 @@
       say(line, to);
     } catch (e) { /* an interjection is a bonus; if it fails, say nothing */ }
   }
-  async function send(text) {
+  async function send(text, as) {   // "as": one agent doing a job inside another's screen (JARVIS hands a job to ULTRON and stays put)
     text = text.trim();
-    if (!text || S.busy || S.switching) return;
+    if (!text || S.switching || (S.busy && !as)) return;
     if (missionRunning) { add("sys", "A mission is running. Wait for it to finish, or stop it first."); return; }
     S.query = text;
     if (S.privateChat && !["jarvis", "friday"].includes(S.agent)) { add("sys", "Private chat is available only with JARVIS and FRIDAY. Return to one of them first."); return; }
-    if (!S.privateChat && await handleCommand(text)) return;
-    if (!cfgFor(S.agent).key) {
-      const own = J.prefs.get(S.agent);
+    if (!S.privateChat && !as && await handleCommand(text)) return;
+    if (!cfgFor(as || S.agent).key) {
+      const own = J.prefs.get(as || S.agent);
       add("sys", own.provider === "groq" ? "This agent is set to Groq but no Groq key is saved. Add it in Settings." : (own.model || own.base || own.key) ? "This agent has its own endpoint but no API key. Add one for it in Settings, or clear its endpoint." : "Open Settings and paste your API key first.");
       return;
     }
-    const id = S.agent, h = S.privateChat ? S.privateHistory : hist(id);
+    const id = as || S.agent, h = S.privateChat ? S.privateHistory : hist(id), outerActing = S.acting, tag = as ? agent(as).name : "";
+    S.acting = as || null;
     S.busy = true; setState("thinking");
     S.autoTask = false;   // "Allow for this task" only ever covers the one request it was given for
     S.consults = 0;       // agent-to-agent questions used up by this request
     const recentCalls = [];   // guards against a model repeating the exact same tool call forever
-    add("me", text); h.push({ role: "user", content: text });
+    if (as) add("sys", "JARVIS → " + tag + ": " + text); else add("me", text);
+    h.push({ role: "user", content: text });
     renderVitals();
     const thinking = add("sys", "...");
     const maxSteps = id === "ultron" ? 40 : 14;   // a build-test-fix loop needs more rounds than a chat
@@ -1329,7 +1361,7 @@
           cfg: cfgFor(id), alt: S.privateChat ? null : altFor(id), system: systemPrompt(id), history: h, tools: S.privateChat ? [] : toolsFor(id),
           status: t => { thinking.textContent = t; logActivity(t, id); },
           onToken: txt => {
-            if (!bubble) { thinking.remove(); bubble = add("ai", txt); }
+            if (!bubble) { thinking.remove(); bubble = add("ai", txt); if (as) bubble.dataset.from = tag; }
             else { setBubble(bubble, txt); log.scrollTop = log.scrollHeight; }
           }
         });
@@ -1352,7 +1384,7 @@
           continue;
         }
         thinking.remove();
-        if (bubble) setBubble(bubble, msg.content || ""); else add("ai", msg.content || "");
+        if (bubble) setBubble(bubble, msg.content || ""); else { const nb = add("ai", msg.content || ""); if (as) nb.dataset.from = tag; }
         say(msg.content || "", id);
         finished = true; break;
       }
@@ -1370,10 +1402,11 @@
       h.pop();
     }
     if (!S.privateChat) saveHist(id); else autosavePrivate(id);
-    S.busy = false;
+    S.acting = outerActing;
+    if (!as) S.busy = false;
     renderVitals(); renderPanels(); renderAgents();
     if (!S.speaking) setState("idle");
-    if (!S.busy) { const last = h[h.length - 1]; if (last && last.role === "assistant" && last.content) maybeChime(text, last.content); compactHistory(S.agent); }
+    if (!S.busy) { const last = h[h.length - 1]; if (last && last.role === "assistant" && last.content) maybeChime(text, last.content); compactHistory(id); }
   }
   $("form").onsubmit = e => {
     e.preventDefault();
@@ -1705,7 +1738,7 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
-  const VERSION = "2026-12-01 build J";
+  const VERSION = "2026-12-01 build K";
   $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   if (groqKey() && !groqModels().length) refreshGroqModels().then(() => renderVitals()).catch(() => {});   // learn which Groq models this account has

@@ -206,6 +206,14 @@
     return { ok: ok, text: lines.join("\n") };
   }
 
-  J.github = { createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
+  // Turn on GitHub Pages for a repository's main branch so a website in it gets a free live address.
+  async function enablePages(token, repo) {
+    var r = parseRepo(repo); if (!r) throw new Error("Use owner/name for the repository.");
+    var info = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo), url = "https://" + r.owner.toLowerCase() + ".github.io/" + (r.repo.toLowerCase() === r.owner.toLowerCase() + ".github.io" ? "" : r.repo + "/");
+    if (info.private) throw new Error("This repository is private, and free GitHub accounts cannot publish a private repository. Make it public first (repository Settings, then Danger Zone, then Change visibility).");
+    try { await call(token, "POST", "/repos/" + r.owner + "/" + r.repo + "/pages", { source: { branch: info.default_branch, path: "/" } }); return { url: url, already: false }; }
+    catch (e) { if (e.status === 409 || /already/i.test(e.message)) return { url: url, already: true }; throw e; }
+  }
+  J.github = { enablePages: enablePages, createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

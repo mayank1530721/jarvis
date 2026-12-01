@@ -877,6 +877,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
       assert.equal(p3.fresh, false); assert.equal(p3.pr, true);
     } finally { globalThis.fetch = real; }
   });
+  await testAsync("github: Pages turns on for a public repo, is idempotent, and refuses a private one with a clear reason", async () => {
+    const real = globalThis.fetch; let posts = 0, priv = false, conflict = false;
+    globalThis.fetch = async (url, o) => { const u = new URL(url), ok = b => ({ ok: true, status: 200, json: async () => b });
+      if (u.pathname === "/repos/Me/cafe") return ok({ default_branch: "main", private: priv });
+      if (u.pathname === "/repos/Me/cafe/pages" && o.method === "POST") { posts++; return conflict ? { ok: false, status: 409, json: async () => ({ message: "already enabled" }) } : ok({}); }
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) }; };
+    try {
+      let r = await J.github.enablePages("T", "Me/cafe"); assert.equal(r.url, "https://me.github.io/cafe/"); assert.equal(r.already, false); assert.equal(posts, 1);
+      conflict = true; r = await J.github.enablePages("T", "Me/cafe"); assert.equal(r.already, true);
+      priv = true; await assert.rejects(() => J.github.enablePages("T", "Me/cafe"), /private/);
+    } finally { globalThis.fetch = real; }
+  });
   await testAsync("Gemini: tool calls made by another model get the placeholder signature, real ones are kept", async () => {
     let sent;
     globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return goodReply("ok"); };

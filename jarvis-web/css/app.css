@@ -490,3 +490,7 @@ body[data-state="thinking"] #orbLabel::after { content: "..."; display: inline-b
 body.lite #ambient i { filter: none; }   /* the gradient is already soft; skipping the blur keeps it light and it still drifts */
 body.lite #ambient i:nth-child(3) { display: none; }
 body.lite .stage { transition: none; }
+
+/* a teammate's answer shown inside JARVIS's screen carries their name */
+.msg[data-from]::before { content: attr(data-from); display: block; margin-bottom: 3px; font: 700 10px var(--mono); letter-spacing: 2.4px; color: var(--c); opacity: .85; }
+body[data-agent="jarvis"] .msg[data-from] { border-left: 2px solid rgba(var(--c-rgb), .6); }
