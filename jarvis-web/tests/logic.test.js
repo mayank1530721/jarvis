@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("mission.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -997,6 +997,16 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.match(n, /default font/); assert.match(n, /purple-to-blue/); assert.match(n, /focus/); assert.match(n, /alt text/); assert.match(n, /small screens/); assert.match(n, /reduced-motion/); assert.match(n, /placeholder/);
     const fine = "<link href='https://fonts.googleapis.com/css2?family=Fraunces' rel=stylesheet><style>body{font-family:'Fraunces',serif}.h{background:linear-gradient(#f4e3c1,#d9a86c)}a:focus-visible{outline:2px solid}@media(max-width:600px){.h{padding:8px}}</style><img src='a.png' alt='Latte'><h1>Blue Door Cafe</h1>";
     assert.deepEqual(J.build.slop(fine), []);
+  });
+  test("rulebooks: design rules load for website jobs, security rules for audits, nothing otherwise", () => {
+    assert.match(J.rules.forRequest("make me a landing page for my cafe"), /WEB DESIGN RULES/);
+    assert.ok(!/SECURITY AUDIT/.test(J.rules.forRequest("make me a landing page")));
+    const both = J.rules.forRequest("do a security audit of my website");
+    assert.match(both, /SECURITY AUDIT METHOD/); assert.match(both, /WEB DESIGN RULES/);
+    assert.match(J.rules.forRequest("find vulnerabilities in my repo"), /CONFIRMED/);
+    assert.equal(J.rules.forRequest("what is 2+2"), ""); assert.equal(J.rules.forRequest("write a python function to sort a list"), "");
+    assert.match(J.build.SITE_SYS, /WEB DESIGN RULES/); assert.ok(!/or emoji for visuals/.test(J.build.SITE_SYS));
+    assert.ok(J.rules.DESIGN.length < 2600 && J.rules.SECURITY.length < 3600);
   });
   await testAsync("build: web readers fall back from one to the other and strip HTML", async () => {
     const urls = [];

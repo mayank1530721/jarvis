@@ -105,3 +105,9 @@ Controlling your computer (opening apps, files, running code) and a hands-free "
 4. The page itself is saved by your browser after the first visit, so it also opens without internet.
 
 Notes: the Mic button uses Chrome's speech recognition, which needs internet. Speaking replies aloud works offline if your system has an installed voice.
+
+## Credits
+
+ULTRON's short design and security rulebooks (`js/rulebooks.js`) are condensed, in our own words, from two MIT-licensed open skills:
+- [Hallmark](https://github.com/Nutlope/hallmark) by Nutlope / Together AI (web design rules)
+- [security-audit](https://github.com/cloudflare/security-audit-skill) by Cloudflare (audit method and checks)
