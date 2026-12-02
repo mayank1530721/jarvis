@@ -245,6 +245,23 @@
     try { await call(token, "POST", "/repos/" + r.owner + "/" + r.repo + "/pages", { source: { branch: info.default_branch, path: "/" } }); return { url: url, already: false }; }
     catch (e) { if (e.status === 409 || /already/i.test(e.message)) return { url: url, already: true }; throw e; }
   }
-  J.github = { undo: undo, enablePages: enablePages, createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
+  // Asks the real address until it answers 200 (Pages takes a minute or two the first time). Never guesses.
+  async function verifyLive(url, o) {
+    o = o || {}; var f = o.fetch || (typeof fetch === "function" ? fetch : null), tries = o.tries || 12, wait = o.waitMs == null ? 8000 : o.waitMs, last = "no answer";
+    if (!f) return { ok: false, status: 0, why: "this browser cannot check the address" };
+    for (var i = 0; i < tries; i++) {
+      try {
+        var r = await f(url + (url.indexOf("?") < 0 ? "?" : "&") + "check=" + Date.now(), { cache: "no-store" });
+        if (r.status === 200) { var t = typeof r.text === "function" ? await r.text() : ""; if (!t || /<html|<!doctype/i.test(t)) return { ok: true, status: 200 }; last = "answered but not with a web page"; }
+        else last = "status " + r.status;
+      } catch (e) { last = "could not be reached"; }
+      if (o.onTry) o.onTry(i + 1, last);
+      if (i < tries - 1 && wait) await new Promise(function (res) { setTimeout(res, wait); });
+    }
+    return { ok: false, status: 0, why: last };
+  }
+  // Turn Pages on, then confirm the address really loads.
+  async function publish(token, repo, o) { var r = await enablePages(token, repo), v = await verifyLive(r.url, o); return { url: r.url, already: r.already, live: v.ok, why: v.why || "" }; }
+  J.github = { verifyLive: verifyLive, publish: publish, undo: undo, enablePages: enablePages, createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

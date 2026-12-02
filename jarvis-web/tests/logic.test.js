@@ -1203,5 +1203,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     J.store = old;
   })();
 
+  // ---- verifyLive ----
+  await (async function () {
+    let n = 0;
+    const ok = await J.github.verifyLive("https://a.github.io/x/", { waitMs: 0, tries: 4, fetch: async () => (++n < 3 ? { status: 404, text: async () => "" } : { status: 200, text: async () => "<!doctype html><html>" }) });
+    test("verifyLive: waits through 404s then confirms a real page", () => { assert.equal(ok.ok, true); assert.equal(n, 3); });
+    const bad = await J.github.verifyLive("https://a.github.io/x/", { waitMs: 0, tries: 2, fetch: async () => ({ status: 404, text: async () => "" }) });
+    test("verifyLive: a 404 that never clears is NOT live", () => { assert.equal(bad.ok, false); assert.match(bad.why, /404/); });
+    const odd = await J.github.verifyLive("https://a.github.io/x/", { waitMs: 0, tries: 1, fetch: async () => ({ status: 200, text: async () => "{\"json\":1}" }) });
+    test("verifyLive: a 200 that is not a web page is NOT live", () => assert.equal(odd.ok, false));
+    const down = await J.github.verifyLive("https://a.github.io/x/", { waitMs: 0, tries: 1, fetch: async () => { throw new Error("x"); } });
+    test("verifyLive: network failure is NOT live", () => assert.equal(down.ok, false));
+  })();
+
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

@@ -245,8 +245,12 @@
     },
     github_enable_pages: async ({ repo }) => {
       if (!(await askChange("Publish " + repo + " with GitHub Pages (free)?\n\nIts main branch becomes a public website."))) return "The user declined, so Pages was not turned on.";
-      try { const r = await J.github.enablePages(ghToken(), repo); rememberWork(repo, S.work && S.work.repo === repo ? S.work.what : "a website"); logActivity("Pages on for " + repo, S.acting || S.agent); return (r.already ? "GitHub Pages was already on. " : "GitHub Pages is on. ") + "The site is live at " + r.url + " (it can take one to two minutes to appear the first time). Give the user this link."; }
-      catch (e) { return "Pages was not turned on: " + e.message; }
+      try {
+        const r = await J.github.publish(ghToken(), repo, { onTry: n => { if (n === 1) add("sys", "Waiting for GitHub to publish the site. This can take a minute or two..."); } });
+        rememberWork(repo, S.work && S.work.repo === repo ? S.work.what : "a website"); logActivity("Pages on for " + repo, S.acting || S.agent);
+        return r.live ? "CONFIRMED LIVE: I opened " + r.url + " and it loads. Give the user this link." : "Pages is on for " + repo + " but " + r.url + " does not load yet (" + r.why + "). Do NOT say it is live. Tell the user it can take a few minutes, to try the link again shortly, and that if it still fails the repository must be public and the files must be on the main branch.";
+      }
+      catch (e) { return "Pages was not turned on: " + e.message + ". Do NOT say the site is live."; }
     },
     github_create_repo: async a => {
       const me = await J.github.check(ghToken(), "").catch(() => null);

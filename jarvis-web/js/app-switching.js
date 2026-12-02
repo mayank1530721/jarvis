@@ -127,11 +127,12 @@
     let repo = prompt("Where should the site be saved?\n\nType a NEW name (for example my-cafe-site) to create a new private repository for it,\nor owner/name to add it to a repository you already have.", String(store.get("jarvis.siteRepo", "") || J.build.slug(lastBuild.name)));
     if (!repo || !repo.trim()) return;
     repo = repo.trim();
-    let brandNew = false;
+    let brandNew = false, wantPublic = false;
     try {
       if (!repo.includes("/")) {   // just a name: make a new repository for it
-        if (!(await askChange("Create a NEW private repository:\n" + repo + "\n\nIt starts with a README. The website is then added straight onto its main branch."))) { $("bMsg").textContent = "Cancelled. Nothing was created."; return; }
-        const made = await J.github.createRepo(ghToken(), { name: repo, description: "Website for " + (lastBuild.name || "my project"), isPrivate: true });
+        wantPublic = confirm("Make this repository PUBLIC?\n\nOK = public, so GitHub Pages can publish the site free at a real link.\nCancel = private (nobody can see it, and it cannot be published free).");
+        if (!(await askChange("Create a NEW " + (wantPublic ? "PUBLIC" : "private") + " repository:\n" + repo + "\n\nIt starts with a README. The website is then added straight onto its main branch." + (wantPublic ? " Then GitHub Pages is turned on and the link is checked." : "")))) { $("bMsg").textContent = "Cancelled. Nothing was created."; return; }
+        const made = await J.github.createRepo(ghToken(), { name: repo, description: "Website for " + (lastBuild.name || "my project"), isPrivate: !wantPublic });
         repo = made.name; brandNew = true;
       }
       store.set("jarvis.siteRepo", repo);
@@ -139,6 +140,12 @@
       if (!(await askChange(J.github.describe(p)))) { $("bMsg").textContent = "Cancelled. Nothing was saved."; return; }
       const res = await J.github.apply(ghToken(), p);
       if (brandNew) markMade(repo); rememberWork(repo, "the " + (lastBuild.name || "website") + " site"); recordChange(res);
+      if (brandNew && wantPublic && !res.pr) {
+        $("bMsg").textContent = "Saved. Turning on GitHub Pages and checking the link (up to two minutes)...";
+        const pub = await J.github.publish(ghToken(), repo, { onTry: n => { $("bMsg").textContent = "Waiting for GitHub to publish... (" + n + ")"; } });
+        $("bMsg").textContent = pub.live ? "Live and confirmed: " + pub.url : "Saved, and Pages is on, but " + pub.url + " does not load yet (" + pub.why + "). It can take a few more minutes; try the link again shortly.";
+        return;
+      }
       $("bMsg").textContent = res.pr ? "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free." : "Saved on the main branch: " + res.url + ". To publish it free, open the repository on GitHub, go to Settings, then Pages, and choose the main branch.";
     } catch (e) { $("bMsg").textContent = "Could not save: " + e.message; }
   };
