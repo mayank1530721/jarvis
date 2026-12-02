@@ -127,7 +127,7 @@
       he.status = res.status;
       he.tooBig = res.status === 413 || (res.status === 429 && /request too large|tokens per minute|\bTPM\b/i.test(detail));
       if (res.status === 429 || res.status >= 500) he.retry = he.next = true;   // busy or rate limited
-      else if (res.status === 404 || res.status === 413) he.next = true;        // model name not available, or request too big for this model's limit
+      else if (res.status === 404 || res.status === 413) { he.next = true; if (res.status === 404 && /support tool|tool use/i.test(detail)) noTools[model] = true; }        // model name not available, or request too big for this model's limit
       else if (res.status === 400 && /tool[ _`]*calling[`]*\s+is\s+not\s+supported|does not support tool|tools? (?:are|is) not supported/i.test(detail)) { noTools[model] = true; he.next = true; }   // this model cannot use tools at all: try the next one
       else if (res.status === 400 && /tool_use_failed|failed to call a function|failed_generation/i.test(detail)) he.next = true;   // the model fumbled a tool call; another model usually does not
       throw he;
@@ -209,11 +209,16 @@
   async function call(opts) {
     try { return await callProvider(opts); }
     catch (e) {
-      var alt = opts.alt;
-      if (!alt || !alt.cfg || !alt.cfg.key || !(e.next || e.status)) throw e;
-      if (opts.status) opts.status("That provider failed, trying " + (alt.label || "the backup provider") + "...");
-      try { return await callProvider(Object.assign({}, opts, { cfg: alt.cfg, alt: null })); }
-      catch (e2) { e.message = e.message + " | " + (alt.label || "Backup provider") + " also failed: " + e2.message; throw e; }
+      // opts.alt is one backup { cfg, label } or a list of them, tried in order.
+      var alts = (Array.isArray(opts.alt) ? opts.alt : [opts.alt]).filter(function (a) { return a && a.cfg && a.cfg.key; });
+      if (!alts.length || !(e.next || e.status)) throw e;
+      for (var k = 0; k < alts.length; k++) {
+        var alt = alts[k];
+        if (opts.status) opts.status("That provider failed, trying " + (alt.label || "the backup provider") + "...");
+        try { return await callProvider(Object.assign({}, opts, { cfg: alt.cfg, alt: null })); }
+        catch (e2) { e.message = e.message + " | " + (alt.label || "Backup provider") + " also failed: " + e2.message; if (!(e2.next || e2.status)) break; }
+      }
+      throw e;
     }
   }
 

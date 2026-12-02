@@ -26,6 +26,23 @@
       say(line, to);
     } catch (e) { /* an interjection is a bonus; if it fails, say nothing */ }
   }
+  // A job that stopped partway (a step limit, a provider limit, a closed tab) is remembered, with what was done kept in the chat,
+  // so "Resume" carries on instead of starting again.
+  const RESUME_TEXT = "Continue the job you were doing, from where you stopped. Do not redo steps that are already done; use the results already in this chat.";
+  function addResumeButton(bubble, id, viaOther) {
+    const b = el("button", "resume", "Resume");
+    b.type = "button";
+    b.onclick = () => { b.disabled = true; if (S.busy || S.switching) { b.disabled = false; add("sys", "One moment, still working on the last request."); return; } send(RESUME_TEXT, viaOther ? id : undefined); };
+    bubble.appendChild(b);
+  }
+  function showPausedBanner() {
+    const p = store.get("jarvis.paused", null);
+    if (!p || !p.agent || !J.AGENTS[p.agent]) return;
+    const h = hist(p.agent), last = h[h.length - 1];
+    if (!last || last.role !== "assistant") { store.remove("jarvis.paused"); return; }   // the chat moved on; nothing to resume
+    const bubble = add("sys", J.AGENTS[p.agent].name + " stopped partway through: \"" + String(p.job || "").slice(0, 120) + "\". What was done is kept.");
+    addResumeButton(bubble, p.agent, p.agent !== S.agent);
+  }
   async function send(text, as) {   // "as": one agent doing a job inside another's screen (JARVIS hands a job to ULTRON and stays put)
     text = text.trim();
     if (!text || S.switching || (S.busy && !as)) return;
@@ -45,6 +62,8 @@
     S.consults = 0;       // agent-to-agent questions used up by this request
     const recentCalls = [];   // guards against a model repeating the exact same tool call forever
     if (as) add("sys", "JARVIS → " + tag + ": " + text); else add("me", text);
+    const jobStart = h.length;   // everything after this point belongs to this request
+    const resuming = text === RESUME_TEXT, jobText = resuming ? ((store.get("jarvis.paused", null) || {}).job || "the last job") : text;
     h.push({ role: "user", content: text });
     renderVitals();
     const thinking = add("sys", "...");
@@ -87,15 +106,24 @@
       if (!finished) {
         thinking.remove();
         const note = "I've used all " + maxSteps + " steps on this one. Everything so far is kept; say 'continue' and I'll pick up where I stopped.";
-        add("ai", note); h.push({ role: "assistant", content: note });
-      }
+        const nb = add("ai", note); h.push({ role: "assistant", content: note });
+        addResumeButton(nb, id, !!as); store.set("jarvis.paused", { agent: id, job: jobText, reason: "steps", at: Date.now() });
+      } else if (!S.privateChat) store.remove("jarvis.paused");
     } catch (e) {
       thinking.remove();
-      add("sys", "Something went wrong: " + e.message);
       logActivity("Error: " + e.message, id);
-      // drop the unanswered turn so history stays valid
-      while (h.length && h[h.length - 1].role !== "user") h.pop();
-      h.pop();
+      if (!S.privateChat && h.slice(jobStart).some(m => m.role === "tool")) {
+        // Real work was already done (files read, a repository made). Keep it, so the next try continues instead of starting over.
+        const note = "I stopped partway: " + String(e.message).slice(0, 220) + "\nWhat I already did is kept. Press Resume (or say 'continue') and I'll carry on from there.";
+        const nb = add("sys", "Something went wrong: " + e.message); const rb = add("ai", note); h.push({ role: "assistant", content: note });
+        if (as) rb.dataset.from = tag;
+        addResumeButton(rb, id, !!as); store.set("jarvis.paused", { agent: id, job: jobText, reason: "error", at: Date.now() });
+      } else {
+        add("sys", "Something went wrong: " + e.message);
+        // nothing was done yet: drop the unanswered turn so history stays valid
+        while (h.length && h[h.length - 1].role !== "user") h.pop();
+        h.pop();
+      }
     }
     if (!S.privateChat) saveHist(id); else autosavePrivate(id);
     S.acting = outerActing;

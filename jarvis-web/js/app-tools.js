@@ -47,6 +47,10 @@
   // GitHub (code). Only ULTRON has it, once a token is saved. Reading is free; every change needs approval and lands on a new branch as a pull request.
   const ghToken = () => String(store.get("jarvis.github", "") || "");
   // Remember the newest repo/site. "Give me the link" then has an answer without asking which one.
+  // Repositories Jarvis made itself. Only these may have changes committed straight to main; everything else is a pull request.
+  const madeRepos = () => store.get("jarvis.madeRepos", []) || [];
+  const isMade = repo => madeRepos().includes(String(repo || "").toLowerCase());
+  function markMade(repo) { const l = madeRepos(), k = String(repo || "").toLowerCase(); if (k && !l.includes(k)) store.set("jarvis.madeRepos", l.concat(k).slice(-60)); }
   function rememberWork(repo, what, extra) {
     const m = /^([^/]+)\/(.+)$/.exec(String(repo || "")); if (!m) return;
     const o = m[1].toLowerCase();
@@ -70,16 +74,19 @@
         parameters: { type: "object", properties: {
           repo: { type: "string", description: "owner/name" }, message: { type: "string", description: "Short commit message." }, branch: { type: "string", description: "Short branch name; ultron/ is added." },
           files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string", description: "Full new file content (omit when using find/replace)." }, find: { type: "string", description: "Exact text to replace; must appear exactly once in the existing file." }, replace: { type: "string", description: "Text that replaces it." } }, required: ["path"] } },
-          pr_title: { type: "string" }, pr_body: { type: "string", description: "What changed and why." } }, required: ["repo", "message", "files"] } } }
+          pr_title: { type: "string" }, pr_body: { type: "string", description: "What changed and why." },
+          straight_to_main: { type: "boolean", description: "Set true for edits to a website repository that Jarvis made, so the change goes live. Ignored for any other repository (those always get a pull request)." } }, required: ["repo", "message", "files"] } } }
   ];
-  // The other provider to try if the first fails. Only ULTRON can use Groq. If one of them uses Groq, the shared provider
-  // is the backup; if one uses the shared provider and a Groq key is saved, Groq is the backup.
+  // The other providers to try, in order, if the first fails. ULTRON (Groq) falls back to Gemini; anyone on Gemini has no
+  // second choice except OpenRouter. OpenRouter is last for everyone, and only if a key is saved.
   function altFor(id) {
-    if (!GROQ_AGENTS.includes(id)) return null;
-    const p = J.prefs.get(id), shared = cfg();
-    if (usesGroq(id)) return shared.key ? { cfg: shared, label: "Gemini" } : null;
-    if (!p.base && !p.key && groqKey()) return { cfg: groqCfg(), label: "Groq" };
-    return null;
+    const p = J.prefs.get(id), shared = cfg(), list = [];
+    if (GROQ_AGENTS.includes(id)) {
+      if (usesGroq(id)) { if (shared.key) list.push({ cfg: shared, label: "Gemini" }); }
+      else if (!p.base && !p.key && groqKey()) list.push({ cfg: groqCfg(), label: "Groq" });
+    }
+    if (orKey() && !(p.base && !GROQ_AGENTS.includes(id))) list.push({ cfg: orCfg(), label: "OpenRouter" });
+    return list.length ? list : null;
   }
 
   // Research (VISION). Reads Wikipedia only; free and read-only, so no approval is needed. Every page he reads is logged in his Sources panel.
@@ -204,7 +211,7 @@
       const me = await J.github.check(ghToken(), "").catch(() => null);
       const owner = me && /Signed in as ([^.\s]+)/.exec(me.text);
       if (!(await askChange("Create a NEW " + (a.private === false ? "PUBLIC" : "private") + " repository" + (owner ? " on " + owner[1] : "") + ":\n" + a.name + (a.description ? "\n" + a.description : "") + "\n\nIt starts with a README. Nothing else is touched."))) { logActivity("Repo creation declined", S.acting || S.agent); return "The user declined, so no repository was created."; }
-      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); rememberWork(r.name, a.description || "a new repository"); logActivity("Created repo " + r.name, S.acting || S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add the files (put the website at index.html in the root). Because the repository is brand new they go straight onto its main branch; the user approves that first."; }
+      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); markMade(r.name); rememberWork(r.name, a.description || "a new repository"); logActivity("Created repo " + r.name, S.acting || S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add the files (put the website at index.html in the root). Because the repository is brand new they go straight onto its main branch; the user approves that first."; }
       catch (e) { return "The repository was not created: " + e.message; }
     },
     github_tree: async ({ repo, ref }) => {
@@ -224,7 +231,7 @@
     },
     github_propose_change: async a => {
       let p;
-      try { p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body }); } catch (e) { return "The change was not made: " + e.message; }
+      try { p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body, main: a.straight_to_main === true && isMade(a.repo) }); } catch (e) { return "The change was not made: " + e.message; }
       if (!(await askChange(J.github.describe(p)))) { logActivity("Change declined", S.acting || S.agent); return "The user declined, so nothing was changed."; }
       const r = await J.github.apply(ghToken(), p);
       rememberWork(p.owner + "/" + p.repo, (a.message || "changes") + (r.pr ? " (open pull request)" : ""), { change: r.url });

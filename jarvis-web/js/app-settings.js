@@ -77,7 +77,7 @@
   window.addEventListener("jarvis-storage-error", e => { add("sys", "Could not save to this browser's storage: " + ((e.detail) || "unknown error") + ". Make a backup from Settings."); });
   $("setBtn").onclick = () => {
     const c = cfg();
-    $("sKey").value = c.key; $("sGroq").value = store.get("jarvis.groqKey", ""); $("sChime").checked = chimeOn(); $("sModel").value = c.model; $("sBase").value = c.base; $("sFallbacks").value = c.fallbacks; $("sName").value = c.name; $("sUplika").value = uplikaKey(); $("sGithub").value = ghToken(); $("sAgentToken").value = handsToken(); $("sAgentBase").value = String(store.get("jarvis.agentBase", "") || ""); $("sRelay").value = J.uplika.relay;
+    $("sKey").value = c.key; $("sGroq").value = store.get("jarvis.groqKey", ""); $("sOr").value = store.get("jarvis.orKey", ""); $("sChime").checked = chimeOn(); $("sModel").value = c.model; $("sBase").value = c.base; $("sFallbacks").value = c.fallbacks; $("sName").value = c.name; $("sUplika").value = uplikaKey(); $("sGithub").value = ghToken(); $("sAgentToken").value = handsToken(); $("sAgentBase").value = String(store.get("jarvis.agentBase", "") || ""); $("sRelay").value = J.uplika.relay;
     draft = {}; draftAgent = agent().status === "online" ? S.agent : "jarvis";
     for (const id of onlineAgents()) { const p = J.prefs.get(id); draft[id] = { provider: p.provider || "shared", model: p.model, base: p.base, key: p.key, persona: p.persona, voiceURI: p.voice.voiceURI, rate: p.voice.rate, pitch: p.voice.pitch }; }
     const pick = $("sAgentPick"); pick.innerHTML = "";
@@ -114,7 +114,14 @@
     msg.textContent = r.ok ? ("OK: the key works. Jarvis will use the model " + (pick || "(none found)") + (use.length ? ", picked from the " + use.length + " chat models on your account." : ". Your account shows no chat models, which is unusual.") + (key && !/^gsk_/.test(key) ? " (Groq keys normally start with gsk_, so double-check this is the right one.)" : "")) : ("Problem: " + r.message);
     msg.style.color = r.ok ? "#5dffb0" : "#ff8a8a";
   };
+  $("sOrTest").onclick = async () => {
+    const msg = $("sOrMsg"); msg.textContent = "Testing...";
+    const r = await refreshOrModels($("sOr").value.trim());
+    msg.textContent = r.message; msg.style.color = r.ok ? "#5dffb0" : "#ff8a8a";
+  };
   $("sSave").onclick = () => {
+    store.set("jarvis.orKey", $("sOr").value.trim());
+    if ($("sOr").value.trim()) refreshOrModels($("sOr").value.trim()).catch(() => {});
     store.set("jarvis.groqKey", $("sGroq").value.trim());
     if ($("sGroq").value.trim()) refreshGroqModels($("sGroq").value.trim()).then(() => renderVitals()).catch(() => {});
     store.set("jarvis.chime", $("sChime").checked);

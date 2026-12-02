@@ -911,6 +911,45 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal((await J.model.call({ ...base, cfg, tools })).content, "answered by good-model");
     assert.equal(tried.filter(m => m === "no-tools-model").length, 1, "the second request skips the model that cannot use tools");
   });
+  test("rulebooks: the edit-a-site rules load for change requests, not for building a new site", () => {
+    for (const t of ["change the price of latte to 180", "make the header darker", "update the opening hours on my website", "replace the logo text"]) assert.match(J.rules.forRequest(t), /EDITING AN EXISTING SITE/, t);
+    for (const t of ["build me a new website for my cafe", "create a landing page from scratch", "what is 2+2", "write a poem"]) assert.ok(!/EDITING AN EXISTING SITE/.test(J.rules.forRequest(t)), t);
+  });
+  await testAsync("github: straight_to_main puts a site edit on main (with the file's sha) for a repo Jarvis made; otherwise a pull request", async () => {
+    const real = globalThis.fetch, puts = [];
+    globalThis.fetch = async (url, o) => { const u = new URL(url), ok = b => ({ ok: true, status: 200, json: async () => b });
+      if (o && o.method === "PUT") { puts.push(JSON.parse(o.body)); return ok({}); }
+      if (u.pathname === "/repos/me/cafe") return ok({ default_branch: "main" });
+      if (u.pathname === "/repos/me/cafe/contents/") return ok([{ name: "README.md" }, { name: "index.html" }]);
+      if (u.pathname === "/repos/me/cafe/commits") return ok([{ sha: "1" }, { sha: "2" }, { sha: "3" }]);
+      if (u.pathname === "/repos/me/cafe/contents/index.html") return ok({ type: "file", sha: "S9", content: Buffer.from("<h1>Cafe</h1><p>Latte 150</p>").toString("base64") });
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) }; };
+    try {
+      const spec = { repo: "me/cafe", message: "Latte price", files: [{ path: "index.html", find: "Latte 150", replace: "Latte 180" }] };
+      const p = await J.github.plan("T", { ...spec, main: true });
+      assert.equal(p.main, true); assert.equal(p.branch, "main"); assert.equal(p.pr, false); assert.match(J.github.describe(p), /live site updates/);
+      const r = await J.github.apply("T", p); assert.equal(r.pr, false); assert.equal(puts[0].branch, "main"); assert.equal(puts[0].sha, "S9");
+      assert.equal(Buffer.from(puts[0].content, "base64").toString(), "<h1>Cafe</h1><p>Latte 180</p>");
+      const q = await J.github.plan("T", spec); assert.equal(q.main, false); assert.equal(q.pr, true); assert.notEqual(q.branch, "main");
+    } finally { globalThis.fetch = real; }
+  });
+  await testAsync("a list of backups is tried in order, and a 404 'no tool endpoints' marks that model as tool-less", async () => {
+    const hits = [];
+    globalThis.fetch = async (u, o) => { hits.push(u.includes("groq") ? "groq" : u.includes("openrouter") ? "openrouter" : "gemini"); return u.includes("openrouter") ? goodReply("from openrouter") : badReply(429, "rate limit"); };
+    globalThis.setTimeout = (f) => realSleep(f, 0);
+    try {
+      const alts = [{ cfg: { ...BACKUP.cfg, base: "https://gemini.example/v1" }, label: "Gemini" }, { cfg: { ...BACKUP.cfg, base: "https://openrouter.ai/api/v1", model: "openrouter/free", fallbacks: "" }, label: "OpenRouter" }];
+      const notes = [];
+      const msg = await J.model.call({ ...base, cfg: PRIMARY, alt: alts, status: t => notes.push(t) });
+      assert.equal(msg.content, "from openrouter"); assert.ok(hits.includes("groq") && hits.includes("gemini") && hits.includes("openrouter"));
+      assert.ok(notes.some(n => /Gemini/.test(n)) && notes.some(n => /OpenRouter/.test(n)));
+    } finally { globalThis.setTimeout = realSleep; }
+    const t2 = [];
+    globalThis.fetch = async (u, o) => { const m = JSON.parse(o.body).model; t2.push(m); return m === "or-a" ? badReply(404, "No endpoints found that support tool use") : goodReply("answered by " + m); };
+    const cfg = { ...PRIMARY, model: "or-a", fallbacks: "or-b" }, tools = [{ type: "function", function: { name: "t", parameters: { type: "object", properties: {} } } }];
+    await J.model.call({ ...base, cfg, tools }); await J.model.call({ ...base, cfg, tools });
+    assert.equal(t2.filter(m => m === "or-a").length, 1);
+  });
   await testAsync("when Groq is rate-limited the same request goes to the other provider", async () => {
     const hits = []; const notes = [];
     globalThis.fetch = async (u, o) => { hits.push(u); return u.includes("groq") ? badReply(429, "rate limit reached") : goodReply("from backup"); };

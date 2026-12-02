@@ -511,3 +511,6 @@ body.lite .stage { transition: none; }
 /* a teammate's answer shown inside JARVIS's screen carries their name */
 .msg[data-from]::before { content: attr(data-from); display: block; margin-bottom: 3px; font: 700 10px var(--mono); letter-spacing: 2.4px; color: var(--c); opacity: .85; }
 body[data-agent="jarvis"] .msg[data-from] { border-left: 2px solid rgba(var(--c-rgb), .6); }
+
+.msg button.resume { display: inline-block; margin: 8px 0 0 10px; padding: 4px 12px; font: 700 11px var(--mono); letter-spacing: 1.6px; text-transform: uppercase; color: var(--ink); background: var(--c); border: 0; border-radius: 6px; cursor: pointer; }
+.msg button.resume:disabled { opacity: .4; cursor: default; }

@@ -113,7 +113,8 @@
     if (!empty && Array.isArray(root) && root.length === 1 && /^readme(\.md)?$/i.test(root[0].name || "")) {
       try { var cm = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/commits?per_page=2"); fresh = Array.isArray(cm) && cm.length === 1; } catch (e) { fresh = false; }
     }
-    var direct = empty || fresh;
+    var main = spec.main === true && !empty && !fresh;   // site edits on a repository Jarvis made: commit to main so the live site updates
+    var direct = empty || fresh || main;
     for (var i = 0; i < files.length; i++) {
       var path = safePath(files[i].path), content = String(files[i].content == null ? "" : files[i].content);
       if (!path) throw new Error("Path not allowed: " + files[i].path);
@@ -137,12 +138,12 @@
     }
     var changed = out.filter(function (f) { return f.action !== "same"; });
     if (!changed.length) throw new Error("Nothing would change: every file already has that content.");
-    return { owner: r.owner, repo: r.repo, base: base, empty: empty, fresh: fresh, branch: direct ? base : "ultron/" + slug(spec.branch || spec.message),
+    return { owner: r.owner, repo: r.repo, base: base, empty: empty, fresh: fresh, main: main, branch: direct ? base : "ultron/" + slug(spec.branch || spec.message),
              message: String(spec.message || "Update from ULTRON").slice(0, 200), pr: direct ? false : spec.pr !== false, prTitle: String(spec.prTitle || spec.message || "Update from ULTRON").slice(0, 200),
              prBody: String(spec.prBody || "Proposed by ULTRON (Jarvis). Review before merging."), files: changed };
   }
   function describe(p) {
-    return p.owner + "/" + p.repo + "\n" + (p.empty ? "This repository is empty, so the files become its first commit on " + p.base + "." : p.fresh ? "This repository was just created (only its README exists), so the files go straight onto " + p.base + "." : "New branch: " + p.branch + "  (from " + p.base + ")") + "\nCommit: " + p.message + "\n" + (p.empty ? "Nothing existing is overwritten." : p.fresh ? "Nothing of yours is overwritten; only the starter README may be replaced." : p.pr ? "A pull request will be opened. Nothing is merged." : "No pull request.") + "\n\n" +
+    return p.owner + "/" + p.repo + "\n" + (p.empty ? "This repository is empty, so the files become its first commit on " + p.base + "." : p.fresh ? "This repository was just created (only its README exists), so the files go straight onto " + p.base + "." : p.main ? "These changes go straight onto " + p.base + " of a repository Jarvis made for you, so the live site updates. To undo, revert the commit on GitHub." : "New branch: " + p.branch + "  (from " + p.base + ")") + "\nCommit: " + p.message + "\n" + (p.empty ? "Nothing existing is overwritten." : p.fresh ? "Nothing of yours is overwritten; only the starter README may be replaced." : p.pr ? "A pull request will be opened. Nothing is merged." : "No pull request.") + "\n\n" +
       p.files.map(function (f) { return (f.action === "new" ? "NEW   " : "EDIT  ") + f.path + "  (" + (f.action === "new" ? f.lines + " lines" : f.oldLines + " -> " + f.lines + " lines") + ")"; }).join("\n");
   }
 
@@ -153,7 +154,7 @@
       for (var k = 0; k < p.files.length; k++) await call(token, "PUT", base + "/contents/" + enc(p.files[k].path), { message: p.message, content: b64enc(p.files[k].content), branch: p.base });
       return { branch: p.base, url: "https://github.com/" + p.owner + "/" + p.repo, files: p.files.length, pr: false };
     }
-    if (p.fresh) {   // a brand-new repository: commit straight to its default branch
+    if (p.fresh || p.main) {   // a brand-new repository, or a site Jarvis made: commit straight to its default branch
       for (var q = 0; q < p.files.length; q++) await call(token, "PUT", base + "/contents/" + enc(p.files[q].path), { message: p.message, content: b64enc(p.files[q].content), branch: p.base, sha: p.files[q].sha || undefined });
       return { branch: p.base, url: "https://github.com/" + p.owner + "/" + p.repo, files: p.files.length, pr: false };
     }

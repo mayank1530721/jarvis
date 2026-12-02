@@ -138,7 +138,7 @@
       const p = await J.github.plan(ghToken(), { repo, message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: (brandNew ? "" : J.build.slug(lastBuild.name) + "/") + "index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
       if (!(await askChange(J.github.describe(p)))) { $("bMsg").textContent = "Cancelled. Nothing was saved."; return; }
       const res = await J.github.apply(ghToken(), p);
-      rememberWork(repo, "the " + (lastBuild.name || "website") + " site");
+      if (brandNew) markMade(repo); rememberWork(repo, "the " + (lastBuild.name || "website") + " site");
       $("bMsg").textContent = res.pr ? "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free." : "Saved on the main branch: " + res.url + ". To publish it free, open the repository on GitHub, go to Settings, then Pages, and choose the main branch.";
     } catch (e) { $("bMsg").textContent = "Could not save: " + e.message; }
   };

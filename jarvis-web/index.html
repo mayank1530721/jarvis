@@ -135,6 +135,10 @@
   <small id="sGroqMsg">Paste the key, press Test, then Save. Only ULTRON uses Groq (it has tight free limits); JARVIS and everyone else use the Gemini key. Your key is sent only to api.groq.com.</small>
   <label>Gemini API key (JARVIS, FRIDAY, KHONSHU and VISION use it, and it is ULTRON's backup; free from aistudio.google.com/apikey)</label>
   <input type="password" id="sKey" placeholder="AIza...">
+  <label>OpenRouter API key (optional backup for everyone; free models only; from openrouter.ai/keys)</label>
+  <input type="password" id="sOr" placeholder="sk-or-...">
+  <div style="margin-top:6px"><button id="sOrTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test OpenRouter key</button></div>
+  <small id="sOrMsg">Only used when the main AI hits a limit or fails, so you see fewer "limit reached" errors. Your key is sent only to openrouter.ai.</small>
   <label>Your name</label>
   <input type="text" id="sName">
   <label>GitHub token (lets ULTRON read your repos and propose changes as pull requests)</label>

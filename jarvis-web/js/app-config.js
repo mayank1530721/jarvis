@@ -44,6 +44,29 @@
     if (r.ok && r.models && r.models.length) store.set("jarvis.groqModels", r.models);
     return r;
   }
+  // OpenRouter is a free backup that serves many open models (ones whose name ends in ":free"). It only ever steps in
+  // when the main provider fails, so it costs nothing until it is needed. "openrouter/free" lets OpenRouter pick a free model.
+  const orKey = () => String(store.get("jarvis.orKey", "") || "");
+  const OR_BASE = "https://openrouter.ai/api/v1";
+  const orModels = () => (store.get("jarvis.orModels", []) || []).filter(x => typeof x === "string" && /:free$/.test(x));
+  const OR_PREFER = /gpt-oss-120b|llama-3\.3-70b|qwen3?.*(coder|235|80b)|deepseek|glm|gemma-3-27b|mistral/i;
+  const orCfg = () => {
+    const have = orModels(), list = have.filter(x => OR_PREFER.test(x)).concat(have.filter(x => !OR_PREFER.test(x))).slice(0, 3);
+    return { ...cfg(), model: "openrouter/free", base: OR_BASE, key: orKey(), fallbacks: list.join(","), reasoning: "" };
+  };
+  async function refreshOrModels(key) {
+    key = String(key || orKey()).trim();
+    if (!key) return { ok: false, message: "No key is saved. Paste it in the field above first." };
+    let res;
+    try { res = await fetch(OR_BASE + "/key", { headers: { Authorization: "Bearer " + key } }); }
+    catch (e) { return { ok: false, message: "Could not reach OpenRouter. Check your internet, or an ad blocker or VPN blocking it." }; }
+    if (res.status === 401 || res.status === 403) return { ok: false, message: "OpenRouter rejected this key (" + res.status + "). Copy it again from openrouter.ai/keys, with nothing extra around it." };
+    if (!res.ok) return { ok: false, message: "OpenRouter answered with an error (" + res.status + "). Try again in a moment." };
+    let list = [];
+    try { const m = await (await fetch(OR_BASE + "/models")).json(); list = ((m && m.data) || []).filter(x => /:free$/.test(x.id) && (x.supported_parameters || []).includes("tools")).map(x => x.id); } catch (e) { /* the key still works without the list */ }
+    if (list.length) store.set("jarvis.orModels", list);
+    return { ok: true, models: list, message: "OK: the key works." + (list.length ? " " + list.length + " free models can use tools; OpenRouter will pick one automatically." : " OpenRouter will pick a free model automatically.") };
+  }
   // Groq is the main brain whenever a Groq key is saved (unless the agent has its own endpoint). Gemini is the backup.
   const GROQ_AGENTS = ["ultron"];   // Groq has tight free limits, so only ULTRON (the heavy coder) uses it; everyone else runs on Gemini
   const usesGroq = id => { if (!GROQ_AGENTS.includes(id)) return false; const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && !p.model); };
