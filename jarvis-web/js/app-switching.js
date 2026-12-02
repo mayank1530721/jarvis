@@ -113,13 +113,13 @@
     lastBuild = b || lastBuild; if (!lastBuild) { add("sys", "Nothing has been built yet. Say: build a website for <name or link>."); return; }
     $("bTitle").textContent = "Website ready" + (lastBuild.name ? ": " + lastBuild.name : "");
     $("bNote").textContent = lastBuild.issues && lastBuild.issues.length ? "Heads up: ULTRON's self-check still sees " + lastBuild.issues.join("; ") + "." : "ULTRON's self-check passed.";
-    $("bPreview").srcdoc = lastBuild.html;
+    $("bPreview").srcdoc = J.photos.inline(lastBuild.html);
     $("bSources").textContent = lastBuild.sources && lastBuild.sources.length ? "Facts came from: " + lastBuild.sources.join(", ") : lastBuild.skipped ? "Nothing real needed looking up, so real-world details are shown as clearly marked samples. Edit them before publishing." : "No web page could be read, so anything missing is shown as a clearly marked sample.";
     $("bMsg").textContent = ""; if (!$("buildDlg").open) $("buildDlg").showModal();
   }
   $("bClose").onclick = () => $("buildDlg").close();
-  $("bOpen").onclick = () => { if (!lastBuild) return; const u = URL.createObjectURL(new Blob([lastBuild.html], { type: "text/html" })); window.open(u, "_blank"); setTimeout(() => URL.revokeObjectURL(u), 60000); };
-  $("bDownload").onclick = () => { if (!lastBuild) return; const a = el("a"); a.href = URL.createObjectURL(new Blob([lastBuild.html], { type: "text/html" })); a.download = "index.html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  $("bOpen").onclick = () => { if (!lastBuild) return; const u = URL.createObjectURL(new Blob([J.photos.inline(lastBuild.html)], { type: "text/html" })); window.open(u, "_blank"); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+  $("bDownload").onclick = () => { if (!lastBuild) return; const a = el("a"); a.href = URL.createObjectURL(new Blob([J.photos.inline(lastBuild.html)], { type: "text/html" })); a.download = "index.html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   $("bCopy").onclick = async () => { try { await navigator.clipboard.writeText(lastBuild ? lastBuild.html : ""); $("bMsg").textContent = "Code copied."; } catch (e) { $("bMsg").textContent = "Could not copy. Use Download instead."; } };
   $("bGit").onclick = async () => {
     if (!lastBuild) return;
@@ -135,13 +135,33 @@
         repo = made.name; brandNew = true;
       }
       store.set("jarvis.siteRepo", repo);
-      const p = await J.github.plan(ghToken(), { repo, message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: (brandNew ? "" : J.build.slug(lastBuild.name) + "/") + "index.html", content: lastBuild.html }], prTitle: "Add website: " + (lastBuild.name || "site") });
+      const p = await J.github.plan(ghToken(), { repo, message: "Add website: " + (lastBuild.name || "site"), branch: "site-" + J.build.slug(lastBuild.name), files: [{ path: (brandNew ? "" : J.build.slug(lastBuild.name) + "/") + "index.html", content: lastBuild.html }].concat(J.photos.filesFor(lastBuild.html, brandNew ? "" : J.build.slug(lastBuild.name) + "/")), prTitle: "Add website: " + (lastBuild.name || "site") });
       if (!(await askChange(J.github.describe(p)))) { $("bMsg").textContent = "Cancelled. Nothing was saved."; return; }
       const res = await J.github.apply(ghToken(), p);
-      if (brandNew) markMade(repo); rememberWork(repo, "the " + (lastBuild.name || "website") + " site");
+      if (brandNew) markMade(repo); rememberWork(repo, "the " + (lastBuild.name || "website") + " site"); recordChange(res);
       $("bMsg").textContent = res.pr ? "Saved as a pull request: " + res.url + ". Merge it, then turn on GitHub Pages for the repository to publish it free." : "Saved on the main branch: " + res.url + ". To publish it free, open the repository on GitHub, go to Settings, then Pages, and choose the main branch.";
     } catch (e) { $("bMsg").textContent = "Could not save: " + e.message; }
   };
+  function renderPhotos() {
+    const box = $("phList"); box.innerHTML = "";
+    const l = J.photos.list();
+    if (!l.length) { box.appendChild(el("small", "", "No photos yet.")); return; }
+    for (const p of l) {
+      const c = el("div"); c.style.cssText = "display:flex;flex-direction:column;gap:4px";
+      const im = el("img"); im.src = "data:image/jpeg;base64," + p.b64; im.alt = p.label; im.style.cssText = "width:100%;height:90px;object-fit:cover;border-radius:6px";
+      const inp = el("input"); inp.value = p.label; inp.title = "What this picture shows"; inp.onchange = () => J.photos.setLabel(p.file, inp.value);
+      const rm = el("button", "", "Remove"); rm.type = "button"; rm.onclick = () => { J.photos.remove(p.file); renderPhotos(); };
+      c.append(im, inp, rm); box.appendChild(c);
+    }
+  }
+  function showPhotos() { $("phMsg").textContent = ""; renderPhotos(); $("photosDlg").showModal(); }
+  $("phFile").onchange = async e => {
+    const msgs = [];
+    for (const f of Array.from(e.target.files || [])) { try { await J.photos.add(f); } catch (err) { msgs.push(err.message); } }
+    e.target.value = ""; $("phMsg").textContent = msgs.join(" "); renderPhotos();
+  };
+  $("phClose").onclick = () => $("photosDlg").close();
+  $("bPhotos").onclick = showPhotos;
   async function runBuild(goal) {
     if (S.privateChat) { add("sys", "Building is not available during a private chat."); return; }
     const missing = ["vision", "ultron"].filter(id => agent(id).status !== "online" || !cfgFor(id).key);
@@ -155,7 +175,7 @@
         ask: (rules, msg) => agentAsk("vision", rules, msg), onStep: t => step("VISION", t) });
       if (!f.skipped) step("VISION \u2192 ULTRON", f.foundWeb ? "found details on " + f.sources.length + " page(s); here they are." : "could not read the web for this one. Anything missing will be a clearly marked sample.");
       step("ULTRON", "building the website now. This can take a minute.");
-      const r = await J.build.buildSite({ goal, facts: f.facts, ask: (sys, msg) => agentAsk("ultron", sys, msg, { reasoning: "medium", maxTokens: 8000, timeout: 90000 }), onStep: t => step("ULTRON", t) });
+      const r = await J.build.buildSite({ goal, facts: f.facts, photos: J.photos ? J.photos.forPrompt() : "", ask: (sys, msg) => agentAsk("ultron", sys, msg, { reasoning: "medium", maxTokens: 8000, timeout: 90000 }), onStep: t => step("ULTRON", t) });
       if (!r.html) { add("ai", "ULTRON could not produce a usable website this time. Say \"build it again\" or give me the cafe's link or menu text and I will try again."); }
       else {
         let name = ((/^\s*NAME:\s*(.+)$/im.exec(f.facts) || [])[1] || "").replace(/\*+/g, "").slice(0, 60).trim();
@@ -217,6 +237,9 @@
   const TASK_RE = /^\s*\/task\b[\s:,-]*(.*)$/is;
   async function handleCommand(text) {
     if (/^\s*\/preview\b/i.test(text)) { showBuild(); return true; }
+    if (/^\s*(\/photos|(add|upload|manage|show) (my |the |some )?(photos|pictures))\W*$/i.test(text)) { showPhotos(); return true; }
+    if (/^\s*(\/history|show (me )?(the )?(history|changes))\W*$/i.test(text)) { showHistory(); return true; }
+    if (/^\s*(\/undo|undo( that| it| this| the last( change)?| last change| the change)?)\W*$/i.test(text)) { await undoLatest(); return true; }
     const bm = /^\s*\/build\b[\s:,-]*(.*)$/is.exec(text);
     if (bm) { if (bm[1].trim()) await runBuild("build a website for " + bm[1].trim()); else add("sys", "Say /build and then the name or link, for example: /build Blue Door Cafe in Pune"); return true; }
     if (S.agent === "jarvis" && !S.privateChat && J.build.looksLikeBuild(text)) { await runBuild(text); return true; }

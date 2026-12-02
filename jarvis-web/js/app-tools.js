@@ -47,6 +47,47 @@
   // GitHub (code). Only ULTRON has it, once a token is saved. Reading is free; every change needs approval and lands on a new branch as a pull request.
   const ghToken = () => String(store.get("jarvis.github", "") || "");
   // Remember the newest repo/site. "Give me the link" then has an answer without asking which one.
+  // ---------- history and undo ----------
+  const timeAgo = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+  function addUndoButton(bubble, e) {
+    if (!e || e.noUndo || e.undone) return;
+    const b = el("button", "resume", "Undo"); b.type = "button";
+    b.onclick = async () => { b.disabled = true; const ok = await undoChange(e.id); if (!ok) b.disabled = false; };
+    bubble.appendChild(b);
+  }
+  // Save a change in the history and offer Undo for it.
+  function recordChange(res, label) {
+    if (!res || !res.undo) return null;
+    const e = J.history.add(res.undo, { kind: "change" });
+    const bubble = add("sys", "Saved to history: " + J.history.label(e) + ". " + (e.mode === "pr" ? "Undo closes the pull request." : "Undo puts the old version back."));
+    addUndoButton(bubble, e); return e;
+  }
+  async function undoChange(id) {
+    const e = J.history.get(id);
+    if (!e) { add("sys", "I can't find that change in the history."); return false; }
+    if (e.undone) { add("sys", "That change was already undone."); return false; }
+    if (!ghToken()) { add("sys", "Add a GitHub token in Settings first."); return false; }
+    const lines = e.mode === "pr" ? "This closes the pull request and deletes its branch. Nothing on the main branch changes." : (e.files || []).map(f => (f.action === "new" ? "REMOVE  " : "RESTORE ") + f.path).join("\n");
+    if (!(await askChange("Undo: " + J.history.label(e) + "\n\n" + lines + "\n\nThis adds an ordinary 'Undo' commit; nothing is force-pushed, and files changed since are left alone."))) { add("sys", "Cancelled. Nothing was undone."); return false; }
+    try {
+      const r = await J.github.undo(ghToken(), e);
+      if (r.ok) J.history.markUndone(id);
+      add("sys", r.text); logActivity("Undo: " + J.history.label(e), S.acting || S.agent);
+      return r.ok;
+    } catch (err) { add("sys", "The undo failed: " + err.message); return false; }
+  }
+  function showHistory() {
+    const l = J.history.list(10);
+    if (!l.length) { add("sys", "Nothing has been changed on GitHub yet. When Jarvis pushes something, it appears here with an Undo button."); return; }
+    add("sys", "Recent GitHub changes (newest first):");
+    l.forEach(e => { const b = add("sys", timeAgo(e.at) + ": " + J.history.label(e) + (e.undone ? "  [undone]" : e.noUndo ? "  [delete the repository on GitHub to undo]" : "")); addUndoButton(b, e); });
+  }
+  async function undoLatest() {
+    const e = J.history.latestUndoable();
+    if (!e) { add("sys", "There is nothing to undo. Say /history to see what was changed."); return; }
+    await undoChange(e.id);
+  }
+
   // Repositories Jarvis made itself. Only these may have changes committed straight to main; everything else is a pull request.
   const madeRepos = () => store.get("jarvis.madeRepos", []) || [];
   const isMade = repo => madeRepos().includes(String(repo || "").toLowerCase());
@@ -73,7 +114,7 @@
     { type: "function", function: { name: "github_propose_change", description: "Propose changes to files in a repository. The user sees exactly what will change and must approve; it is then committed to a NEW branch with a pull request. It never changes the default branch and never merges. For each file give EITHER the complete new content, OR find + replace to change one exact piece of text that appears once in the file (best for small edits in big files). Only call when the user asked for a change.",
         parameters: { type: "object", properties: {
           repo: { type: "string", description: "owner/name" }, message: { type: "string", description: "Short commit message." }, branch: { type: "string", description: "Short branch name; ultron/ is added." },
-          files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string", description: "Full new file content (omit when using find/replace)." }, find: { type: "string", description: "Exact text to replace; must appear exactly once in the existing file." }, replace: { type: "string", description: "Text that replaces it." } }, required: ["path"] } },
+          files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string", description: "Full new file content (omit when using find/replace)." }, find: { type: "string", description: "Exact text to replace; must appear exactly once in the existing file." }, replace: { type: "string", description: "Text that replaces it." }, photo: { type: "string", description: "Instead of content: the file name or label of a photo the user added in Photos (listed in your instructions); it is uploaded as a picture at this path." } }, required: ["path"] } },
           pr_title: { type: "string" }, pr_body: { type: "string", description: "What changed and why." },
           straight_to_main: { type: "boolean", description: "Set true for edits to a website repository that Jarvis made, so the change goes live. Ignored for any other repository (those always get a pull request)." } }, required: ["repo", "message", "files"] } } }
   ];
@@ -211,7 +252,7 @@
       const me = await J.github.check(ghToken(), "").catch(() => null);
       const owner = me && /Signed in as ([^.\s]+)/.exec(me.text);
       if (!(await askChange("Create a NEW " + (a.private === false ? "PUBLIC" : "private") + " repository" + (owner ? " on " + owner[1] : "") + ":\n" + a.name + (a.description ? "\n" + a.description : "") + "\n\nIt starts with a README. Nothing else is touched."))) { logActivity("Repo creation declined", S.acting || S.agent); return "The user declined, so no repository was created."; }
-      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); markMade(r.name); rememberWork(r.name, a.description || "a new repository"); logActivity("Created repo " + r.name, S.acting || S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add the files (put the website at index.html in the root). Because the repository is brand new they go straight onto its main branch; the user approves that first."; }
+      try { const r = await J.github.createRepo(ghToken(), { name: a.name, description: a.description, isPrivate: a.private !== false }); markMade(r.name); rememberWork(r.name, a.description || "a new repository"); J.history.add({ repo: r.name, message: "new repository", kind: "repo", noUndo: true, files: [], url: "https://github.com/" + r.name }); logActivity("Created repo " + r.name, S.acting || S.agent); return "Created " + r.name + " (" + r.url + "). Default branch: " + r.branch + ". Now use github_propose_change with repo \"" + r.name + "\" to add the files (put the website at index.html in the root). Because the repository is brand new they go straight onto its main branch; the user approves that first."; }
       catch (e) { return "The repository was not created: " + e.message; }
     },
     github_tree: async ({ repo, ref }) => {
@@ -231,10 +272,19 @@
     },
     github_propose_change: async a => {
       let p;
+      if (Array.isArray(a.files)) {
+        for (const f of a.files) {
+          if (!f || !f.photo) continue;
+          const ph = J.photos.find(f.photo);
+          if (!ph) return "The change was not made: there is no photo called \"" + f.photo + "\". Photos available: " + (J.photos.list().map(x => x.file).join(", ") || "none (the user can add some with /photos).");
+          f.b64 = ph.b64; delete f.photo;
+        }
+      }
       try { p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body, main: a.straight_to_main === true && isMade(a.repo) }); } catch (e) { return "The change was not made: " + e.message; }
       if (!(await askChange(J.github.describe(p)))) { logActivity("Change declined", S.acting || S.agent); return "The user declined, so nothing was changed."; }
       const r = await J.github.apply(ghToken(), p);
       rememberWork(p.owner + "/" + p.repo, (a.message || "changes") + (r.pr ? " (open pull request)" : ""), { change: r.url });
+      recordChange(r);
       logActivity("Opened " + (r.pr ? "pull request" : "branch") + " on " + p.owner + "/" + p.repo, S.acting || S.agent);
       return r.branch === p.base ? "Done. " + r.files + " file(s) were committed straight to " + p.base + " of the new repository: " + r.url + ". Tell the user, and that GitHub Pages (Settings, Pages, main branch) can publish it free." : "Done. " + (r.pr ? "Pull request opened: " : "Branch created: ") + r.url + " (" + r.files + " file(s) on branch " + r.branch + "). The default branch was not changed; the user must review and merge it.";
     },

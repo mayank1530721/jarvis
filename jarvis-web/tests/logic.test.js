@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -702,7 +702,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     fakeGitHub();
     await assert.rejects(J.github.plan("T", { repo: "me/proj", message: "x", files: [{ path: "../etc", content: "1" }] }), /not allowed/);
     await assert.rejects(J.github.plan("T", { repo: "me/proj", message: "x", files: [{ path: "src/a.js", content: "a" }] }), /Nothing would change/);
-    await assert.rejects(J.github.plan("T", { repo: "me/proj", message: "x", files: Array.from({ length: 11 }, (_, i) => ({ path: "f" + i, content: "1" })) }), /At most/);
+    await assert.rejects(J.github.plan("T", { repo: "me/proj", message: "x", files: Array.from({ length: 25 }, (_, i) => ({ path: "f" + i, content: "1" })) }), /At most/);
   });
   await testAsync("github reads files and folders, with no token it refuses", async () => {
     fakeGitHub();
@@ -914,6 +914,45 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   test("rulebooks: the edit-a-site rules load for change requests, not for building a new site", () => {
     for (const t of ["change the price of latte to 180", "make the header darker", "update the opening hours on my website", "replace the logo text"]) assert.match(J.rules.forRequest(t), /EDITING AN EXISTING SITE/, t);
     for (const t of ["build me a new website for my cafe", "create a landing page from scratch", "what is 2+2", "write a poem"]) assert.ok(!/EDITING AN EXISTING SITE/.test(J.rules.forRequest(t)), t);
+  });
+  await testAsync("github: undo restores old files, deletes new ones, skips files changed since, and closes a pull request", async () => {
+    const real = globalThis.fetch, calls = [], state = { "index.html": { sha: "A2", text: "<h1>New</h1>" }, "images/a.jpg": { sha: "P1" } };
+    globalThis.fetch = async (url, o) => { const u = new URL(url), m = (o && o.method) || "GET", ok = b => ({ ok: true, status: 200, json: async () => b }); calls.push(m + " " + u.pathname + (o && o.body ? " " + o.body.slice(0, 90) : ""));
+      const f = decodeURIComponent(u.pathname.replace("/repos/me/cafe/contents/", ""));
+      if (m === "GET" && state[f]) return ok({ type: "file", sha: state[f].sha, content: Buffer.from(state[f].text || "x").toString("base64") });
+      if (m === "GET") return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) };
+      return ok({}); };
+    try {
+      const rec = { repo: "me/cafe", base: "main", message: "Latte price", mode: "commit", files: [{ path: "index.html", action: "edit", before: "<h1>Old</h1>", afterSha: "A2" }, { path: "images/a.jpg", action: "new", before: null, afterSha: "P1" }, { path: "menu.html", action: "edit", before: "x", afterSha: "M2" }] };
+      state["menu.html"] = { sha: "CHANGED-LATER" };
+      const r = await J.github.undo("T", rec);
+      assert.equal(r.ok, true); assert.match(r.text, /Undone: 2/); assert.match(r.text, /menu\.html was changed again/);
+      assert.ok(calls.some(c => /^PUT .*index\.html/.test(c) && /Undo: Latte price/.test(c)));
+      assert.ok(calls.some(c => /^DELETE .*images\/a\.jpg/.test(c)));
+      assert.ok(!calls.some(c => /^(PUT|DELETE) .*menu\.html/.test(c)), "a file changed since is never touched");
+      calls.length = 0;
+      const pr = await J.github.undo("T", { repo: "me/cafe", mode: "pr", branch: "ultron/x", prNumber: 7 });
+      assert.equal(pr.ok, true); assert.ok(calls.some(c => /^PATCH .*pulls\/7/.test(c) && /closed/.test(c))); assert.ok(calls.some(c => /^DELETE .*git\/refs\/heads\/ultron\/x/.test(c)));
+      await assert.rejects(() => J.github.undo("T", null), /no record/);
+    } finally { globalThis.fetch = real; }
+  });
+  await testAsync("github: a photo (base64) is planned as a binary new file and written as-is; apply returns an undo record", async () => {
+    const real = globalThis.fetch, puts = [];
+    globalThis.fetch = async (url, o) => { const u = new URL(url), ok = b => ({ ok: true, status: 200, json: async () => b });
+      if (o && o.method === "PUT") { puts.push(JSON.parse(o.body)); return ok({ content: { sha: "NEW" + puts.length } }); }
+      if (u.pathname === "/repos/me/cafe") return ok({ default_branch: "main" });
+      if (u.pathname === "/repos/me/cafe/contents/") return ok([{ name: "README.md" }, { name: "index.html" }]);
+      if (u.pathname === "/repos/me/cafe/contents/index.html") return ok({ type: "file", sha: "I1", content: Buffer.from("<h1>Cafe</h1>").toString("base64") });
+      return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) }; };
+    try {
+      const jpg = Buffer.from("fake-jpeg-bytes").toString("base64");
+      const p = await J.github.plan("T", { repo: "me/cafe", message: "Add photos", main: true, files: [{ path: "images/front.jpg", b64: jpg }, { path: "index.html", content: "<h1>Cafe</h1><img src=images/front.jpg alt=Front>" }] });
+      const ph = p.files.find(f => f.binary); assert.equal(ph.action, "new"); assert.match(J.github.describe(p), /photo, /);
+      const r = await J.github.apply("T", p);
+      assert.equal(puts.find(x => x.content === jpg) !== undefined, true); assert.equal(r.undo.files.length, 2); assert.equal(r.undo.files.find(f => f.path === "index.html").before, "<h1>Cafe</h1>");
+      assert.equal(r.undo.files.find(f => f.path === "images/front.jpg").action, "new"); assert.ok(r.undo.files.every(f => f.afterSha));
+      await assert.rejects(J.github.plan("T", { repo: "me/cafe", message: "x", files: [{ path: "a.jpg", b64: "!!not base64!!" }] }), /not valid image data/);
+    } finally { globalThis.fetch = real; }
   });
   await testAsync("github: straight_to_main puts a site edit on main (with the file's sha) for a repo Jarvis made; otherwise a pull request", async () => {
     const real = globalThis.fetch, puts = [];
@@ -1145,6 +1184,24 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(J.tasks.label(l), "1 open"); assert.equal(J.tasks.label([]), "none open");
     assert.equal(J.tasks.lines(l), "- Open one"); assert.equal(J.tasks.valid("junk").length, 0);
   });
+
+  // ---- photos ----
+  (function () {
+    const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = v; } };
+    const jpg = "data:image/jpeg;base64,QUJD";
+    const e1 = J.photos.addData(jpg, "Cafe Front.PNG", "front of the cafe"), e2 = J.photos.addData(jpg, "Cafe Front.jpg");
+    test("photos: names are slugged and kept unique", () => { assert.equal(e1.file, "cafe-front.jpg"); assert.equal(e2.file, "cafe-front-2.jpg"); });
+    test("photos: non-JPEG data is rejected", () => assert.throws(() => J.photos.addData("data:image/png;base64,QUJD", "x"), /JPEG/));
+    test("photos: find by file, bare name or label", () => { assert.equal(J.photos.find("images/cafe-front.jpg").file, "cafe-front.jpg"); assert.equal(J.photos.find("FRONT OF THE CAFE").file, "cafe-front.jpg"); assert.equal(J.photos.find("nope"), null); });
+    test("photos: prompt lists exact paths", () => assert.match(J.photos.forPrompt(), /images\/cafe-front\.jpg : front of the cafe/));
+    const html = '<img src="images/cafe-front.jpg" alt="x">';
+    test("photos: only referenced photos are uploaded and inlined", () => {
+      assert.deepEqual(J.photos.filesFor(html, "site/"), [{ path: "site/images/cafe-front.jpg", b64: "QUJD" }]);
+      assert.match(J.photos.inline(html), /data:image\/jpeg;base64,QUJD/);
+    });
+    test("photos: remove works and the limit holds", () => { J.photos.remove("cafe-front-2.jpg"); assert.equal(J.photos.list().length, 1); for (let i = 0; i < 11; i++) J.photos.addData(jpg, "p" + i); assert.throws(() => J.photos.addData(jpg, "z"), /up to 12/); });
+    J.store = old;
+  })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

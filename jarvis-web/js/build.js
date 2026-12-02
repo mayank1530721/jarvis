@@ -78,7 +78,7 @@
     "NAME:\nTYPE:\nLOCATION / ADDRESS:\nHOURS:\nCONTACT (phone, email, social):\nMENU (every category, every item with its price if shown):\nSIGNATURE ITEMS (what people praise most in the sources):\nABOUT / STORY / VIBE (2 to 4 short lines in the sources' own facts):\nLOOK & THEME (the mood the sources describe, such as cozy, rustic, modern, family, and any colours or decor they mention; write INFERRED before anything you are guessing from the wording):\nMISSING (what the sources did not contain):\n" +
     "If the sources contain nothing useful, write NOT FOUND under the headings and say so. No greeting, no advice to the user.";
   var SITE_SYS = "You are ULTRON, a senior front-end engineer. Build the finished website described below as ONE complete, self-contained index.html file (all CSS in a <style> tag, any JavaScript in a <script> tag, no external files except optionally a Google Fonts <link>). " +
-    "Requirements: valid HTML5 with <!doctype html>, <title> and the viewport meta tag; mobile-first and responsive; accessible (semantic tags, alt text, good contrast, visible focus); a distinctive look that fits the business (choose a palette and type pairing that suits it, and when the facts include a LOOK & THEME section follow that mood and any colours it names; avoid generic template looks); sections for hero, about, menu or offerings, hours and location, and contact; sticky or clear navigation with smooth in-page links; no images from other websites (use CSS shapes, gradients or inline SVG for visuals; no emoji icons). " +
+    "Requirements: valid HTML5 with <!doctype html>, <title> and the viewport meta tag; mobile-first and responsive; accessible (semantic tags, alt text, good contrast, visible focus); a distinctive look that fits the business (choose a palette and type pairing that suits it, and when the facts include a LOOK & THEME section follow that mood and any colours it names; avoid generic template looks); sections for hero, about, menu or offerings, hours and location, and contact; sticky or clear navigation with smooth in-page links; no images from other websites: the ONLY image files you may reference are the ones listed under PHOTOS THE OWNER PROVIDED, if any, using their exact relative paths; otherwise use CSS shapes, gradients or inline SVG for visuals; no emoji icons. " +
     "Use ONLY the facts given. Never invent items, prices, addresses, phone numbers or reviews. If the menu or any detail is missing, leave that detail out or show a short clearly labelled sample (for example a visible small note 'Sample menu - replace with real items') so nothing false is presented as real. " +
     (root.J && root.J.rules ? root.J.rules.DESIGN + " " : "") + "Reply with the complete file in ONE ```html code block and nothing after it except one short line saying what you built.";
 
@@ -194,7 +194,7 @@
   }
   // VISION -> ULTRON. o: { goal, facts, ask(system, message)->text, onStep(text) }. Builds, checks, and repairs once.
   async function buildSite(o) {
-    var base = "REQUEST: " + o.goal + "\n\nFACTS FROM VISION (the only facts you may use):\n" + o.facts;
+    var base = "REQUEST: " + o.goal + "\n\nFACTS FROM VISION (the only facts you may use):\n" + o.facts + (o.photos ? "\n\n" + o.photos : "");
     var reply = String(await o.ask(SITE_SYS, base) || ""), html = extractHtml(reply), issues = check(html), style = html ? slop(html) : [], repaired = false;
     if (issues.length || style.length) {
       var all = issues.concat(style);

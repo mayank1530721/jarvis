@@ -5,7 +5,7 @@
   "use strict";
   var J = root.J = root.J || {};
   var API = "https://api.github.com";
-  var MAX_FILES = 10, MAX_FILE = 200000, MAX_READ = 8000;
+  var MAX_FILES = 24, MAX_FILE = 200000, MAX_READ = 8000, MAX_BIN = 1600000, MAX_BEFORE = 150000;   // MAX_BIN: longest base64 text of one photo
 
   function b64enc(text) {
     var bytes = new TextEncoder().encode(text), bin = "";
@@ -118,12 +118,18 @@
     for (var i = 0; i < files.length; i++) {
       var path = safePath(files[i].path), content = String(files[i].content == null ? "" : files[i].content);
       if (!path) throw new Error("Path not allowed: " + files[i].path);
+      var binary = typeof files[i].b64 === "string" && files[i].b64.length > 0;   // a photo or other non-text file, already base64
+      if (binary && (files[i].b64.length > MAX_BIN || /[^A-Za-z0-9+/=\s]/.test(files[i].b64))) throw new Error(path + " is too large or is not valid image data. Photos are resized to under about 1.2 MB before they are saved.");
       var sha = null, before = "";
       if (!empty) try {
         var cur = await call(token, "GET", "/repos/" + r.owner + "/" + r.repo + "/contents/" + enc(path) + "?ref=" + encodeURIComponent(base));
         if (Array.isArray(cur) || cur.type !== "file") throw new Error(path + " is a folder, not a file.");
         sha = cur.sha; before = b64dec(cur.content);
       } catch (e) { if (e.status !== 404) throw e; }
+      if (binary) {
+        out.push({ path: path, b64: files[i].b64.replace(/\s+/g, ""), content: "", sha: sha, action: sha ? "edit" : "new", binary: true, size: Math.round(files[i].b64.length * 0.75), lines: 0, oldLines: 0, before: null });
+        continue;
+      }
       // Small edit: replace one exact piece of text instead of sending the whole file back.
       if (files[i].find != null && String(files[i].find) !== "") {
         if (!sha) throw new Error(path + " does not exist, so there is nothing to find and replace in it.");
@@ -134,7 +140,7 @@
         throw new Error(path + " would shrink from " + before.length + " to " + content.length + " characters. That looks like a cut-off file. Read the whole file (use start to page through it), or use find/replace for a small edit.");
       }
       if (content.length > MAX_FILE) throw new Error(path + " is too large for one change.");
-      out.push({ path: path, content: content, sha: sha, action: sha ? (before === content ? "same" : "edit") : "new", lines: content.split("\n").length, oldLines: sha ? before.split("\n").length : 0 });
+      out.push({ path: path, content: content, sha: sha, action: sha ? (before === content ? "same" : "edit") : "new", lines: content.split("\n").length, oldLines: sha ? before.split("\n").length : 0, before: sha && before.length <= MAX_BEFORE ? before : null });
     }
     var changed = out.filter(function (f) { return f.action !== "same"; });
     if (!changed.length) throw new Error("Nothing would change: every file already has that content.");
@@ -144,19 +150,21 @@
   }
   function describe(p) {
     return p.owner + "/" + p.repo + "\n" + (p.empty ? "This repository is empty, so the files become its first commit on " + p.base + "." : p.fresh ? "This repository was just created (only its README exists), so the files go straight onto " + p.base + "." : p.main ? "These changes go straight onto " + p.base + " of a repository Jarvis made for you, so the live site updates. To undo, revert the commit on GitHub." : "New branch: " + p.branch + "  (from " + p.base + ")") + "\nCommit: " + p.message + "\n" + (p.empty ? "Nothing existing is overwritten." : p.fresh ? "Nothing of yours is overwritten; only the starter README may be replaced." : p.pr ? "A pull request will be opened. Nothing is merged." : "No pull request.") + "\n\n" +
-      p.files.map(function (f) { return (f.action === "new" ? "NEW   " : "EDIT  ") + f.path + "  (" + (f.action === "new" ? f.lines + " lines" : f.oldLines + " -> " + f.lines + " lines") + ")"; }).join("\n");
+      p.files.map(function (f) { return (f.action === "new" ? "NEW   " : "EDIT  ") + f.path + "  (" + (f.binary ? "photo, " + Math.round(f.size / 1024) + " KB" : f.action === "new" ? f.lines + " lines" : f.oldLines + " -> " + f.lines + " lines") + ")"; }).join("\n");
   }
 
-  // Do a plan the user approved. Always a new branch; never the default one.
+  // Do a plan the user approved. Always a new branch and a pull request, except for a brand-new repository or a site Jarvis made (straight to main).
+  // The result carries an "undo" record: what each file was before, and the id of what was written, so the change can be reversed safely.
   async function apply(token, p) {
-    var base = "/repos/" + p.owner + "/" + p.repo;
-    if (p.empty) {   // a repository with no commits has nothing to protect; the first commit has to go on its default branch
-      for (var k = 0; k < p.files.length; k++) await call(token, "PUT", base + "/contents/" + enc(p.files[k].path), { message: p.message, content: b64enc(p.files[k].content), branch: p.base });
-      return { branch: p.base, url: "https://github.com/" + p.owner + "/" + p.repo, files: p.files.length, pr: false };
+    var base = "/repos/" + p.owner + "/" + p.repo, repoName = p.owner + "/" + p.repo, rec = { repo: repoName, base: p.base, message: p.message, files: [], mode: "commit" };
+    async function put(f, branch, withSha) {
+      var res = await call(token, "PUT", base + "/contents/" + enc(f.path), { message: p.message, content: f.b64 || b64enc(f.content), branch: branch, sha: withSha ? (f.sha || undefined) : undefined });
+      rec.files.push({ path: f.path, action: f.sha ? "edit" : "new", before: f.before == null ? null : f.before, afterSha: res && res.content ? res.content.sha : null });
     }
-    if (p.fresh || p.main) {   // a brand-new repository, or a site Jarvis made: commit straight to its default branch
-      for (var q = 0; q < p.files.length; q++) await call(token, "PUT", base + "/contents/" + enc(p.files[q].path), { message: p.message, content: b64enc(p.files[q].content), branch: p.base, sha: p.files[q].sha || undefined });
-      return { branch: p.base, url: "https://github.com/" + p.owner + "/" + p.repo, files: p.files.length, pr: false };
+    if (p.empty || p.fresh || p.main) {   // an empty repository's first commit has to go on its default branch; a new or Jarvis-made repository gets main directly
+      for (var k = 0; k < p.files.length; k++) await put(p.files[k], p.base, !p.empty);
+      rec.url = "https://github.com/" + repoName;
+      return { branch: p.base, url: rec.url, files: p.files.length, pr: false, undo: rec };
     }
     if (p.branch === p.base) throw new Error("Refusing to write to the default branch.");
     var head = await call(token, "GET", base + "/git/ref/heads/" + encodeURIComponent(p.base).replace(/%2F/g, "/"));
@@ -164,16 +172,38 @@
     async function makeBranch(name) { return call(token, "POST", base + "/git/refs", { ref: "refs/heads/" + name, sha: head.object.sha }); }
     try { await makeBranch(branch); }
     catch (e) { if (e.status !== 422) throw e; branch = p.branch + "-" + Date.now().toString(36); await makeBranch(branch); }
-    for (var i = 0; i < p.files.length; i++) {
-      var f = p.files[i];
-      await call(token, "PUT", base + "/contents/" + enc(f.path), { message: p.message, content: b64enc(f.content), branch: branch, sha: f.sha || undefined });
-    }
+    for (var i = 0; i < p.files.length; i++) await put(p.files[i], branch, true);
     var url = "https://github.com/" + p.owner + "/" + p.repo + "/tree/" + branch;
+    rec.mode = "pr"; rec.branch = branch;
     if (p.pr) {
       var pr = await call(token, "POST", base + "/pulls", { title: p.prTitle, head: branch, base: p.base, body: p.prBody });
-      url = pr.html_url || url;
+      url = pr.html_url || url; rec.prNumber = pr.number || null;
     }
-    return { branch: branch, url: url, files: p.files.length, pr: !!p.pr };
+    rec.url = url;
+    return { branch: branch, url: url, files: p.files.length, pr: !!p.pr, undo: rec };
+  }
+
+  // Reverse a change from its undo record. Never forces anything: it adds an ordinary "Undo" commit, and it leaves alone any file
+  // that was changed again after this change (so later work is never wiped out).
+  async function undo(token, rec) {
+    if (!rec || !rec.repo) throw new Error("There is no record of that change to undo.");
+    var base = "/repos/" + rec.repo, notes = [], done = 0;
+    if (rec.mode === "pr") {
+      if (rec.prNumber) { try { await call(token, "PATCH", base + "/pulls/" + rec.prNumber, { state: "closed" }); done++; } catch (e) { notes.push("Could not close the pull request: " + e.message); } }
+      if (rec.branch) { try { await call(token, "DELETE", base + "/git/refs/heads/" + encodeURIComponent(rec.branch).replace(/%2F/g, "/")); done++; } catch (e) { if (e.status !== 404 && e.status !== 422) notes.push("Could not remove the branch: " + e.message); else done++; } }
+      return { ok: done > 0, text: done ? "Closed the pull request and removed its branch. Nothing on the main branch had changed." : notes.join(" ") };
+    }
+    var msg = "Undo: " + String(rec.message || "last change").slice(0, 150), files = (rec.files || []).slice().reverse();
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], cur = null;
+      try { cur = await call(token, "GET", base + "/contents/" + enc(f.path) + "?ref=" + encodeURIComponent(rec.base)); } catch (e) { if (e.status === 404) { notes.push(f.path + " is already gone."); continue; } throw e; }
+      if (!cur || Array.isArray(cur)) continue;
+      if (f.afterSha && cur.sha !== f.afterSha) { notes.push(f.path + " was changed again after this change, so I left it alone."); continue; }
+      if (f.action === "new") { await call(token, "DELETE", base + "/contents/" + enc(f.path), { message: msg, sha: cur.sha, branch: rec.base }); done++; }
+      else if (f.before != null) { await call(token, "PUT", base + "/contents/" + enc(f.path), { message: msg, content: b64enc(f.before), sha: cur.sha, branch: rec.base }); done++; }
+      else notes.push("I have no saved copy of the old " + f.path + " (it was too large or a photo), so it stays as it is.");
+    }
+    return { ok: done > 0, text: (done ? "Undone: " + done + " file(s) restored to how they were before. " : "Nothing was undone. ") + notes.join(" ") };
   }
 
   // Classic tokens list their scopes in a response header; fine-grained tokens do not, so for those it can only be explained.
@@ -215,6 +245,6 @@
     try { await call(token, "POST", "/repos/" + r.owner + "/" + r.repo + "/pages", { source: { branch: info.default_branch, path: "/" } }); return { url: url, already: false }; }
     catch (e) { if (e.status === 409 || /already/i.test(e.message)) return { url: url, already: true }; throw e; }
   }
-  J.github = { enablePages: enablePages, createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
+  J.github = { undo: undo, enablePages: enablePages, createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
