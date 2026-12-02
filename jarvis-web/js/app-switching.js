@@ -163,7 +163,7 @@
         const b = { name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, sources: f.sources, skipped: !!f.skipped, date: new Date().toISOString().slice(0, 10) };
         store.set("jarvis.lastBuild", b);
         step("ULTRON \u2192 JARVIS", "the website is built (" + Math.round(r.html.length / 1024) + " KB" + (r.repaired ? ", fixed after his own check" : "") + ").");
-        const out = "Done, " + (cfg().name || "Boss") + ". The website for " + name + " is built" + (f.foundWeb ? " from the real details VISION found." : f.skipped ? ", with marked sample content where real details would go." : ", but VISION could not read the web for it, so anything missing is a marked sample.") + " Opening the preview now. Say /preview to open it again.";
+        const out = "Done, " + (cfg().name || "Boss") + ". The website for " + name + " is built" + (f.foundWeb ? " from the real details VISION found." : f.skipped ? ", with marked sample content where real details would go." : ", but VISION could not find pages clearly about it" + (f.skippedPages ? " (" + f.skippedPages + " it read were about something else)" : "") + ", so anything missing is a marked sample. Send me the cafe's link or paste its menu text and I'll rebuild it with the real details.") + " Opening the preview now. Say /preview to open it again.";
         add("ai", out); say(out, "jarvis");
         const h = hist("jarvis"); h.push({ role: "user", content: goal }, { role: "assistant", content: out }); saveHist("jarvis");
         showBuild(b);

@@ -75,10 +75,10 @@
 
   // ---------- prompts ----------
   var FACTS_RULES = "You are VISION, the research agent. Extract the REAL facts for the website that the next agent will build. Use ONLY the source text supplied and the request; never invent a menu item, price, address, phone number, hour or review. Write plain text with these headings, copying names and prices exactly as the sources show them:\n" +
-    "NAME:\nTYPE:\nLOCATION / ADDRESS:\nHOURS:\nCONTACT (phone, email, social):\nMENU (every category, every item with its price if shown):\nABOUT / STORY / VIBE (2 to 4 short lines in the sources' own facts):\nMISSING (what the sources did not contain):\n" +
+    "NAME:\nTYPE:\nLOCATION / ADDRESS:\nHOURS:\nCONTACT (phone, email, social):\nMENU (every category, every item with its price if shown):\nSIGNATURE ITEMS (what people praise most in the sources):\nABOUT / STORY / VIBE (2 to 4 short lines in the sources' own facts):\nLOOK & THEME (the mood the sources describe, such as cozy, rustic, modern, family, and any colours or decor they mention; write INFERRED before anything you are guessing from the wording):\nMISSING (what the sources did not contain):\n" +
     "If the sources contain nothing useful, write NOT FOUND under the headings and say so. No greeting, no advice to the user.";
   var SITE_SYS = "You are ULTRON, a senior front-end engineer. Build the finished website described below as ONE complete, self-contained index.html file (all CSS in a <style> tag, any JavaScript in a <script> tag, no external files except optionally a Google Fonts <link>). " +
-    "Requirements: valid HTML5 with <!doctype html>, <title> and the viewport meta tag; mobile-first and responsive; accessible (semantic tags, alt text, good contrast, visible focus); a distinctive look that fits the business (choose a palette and type pairing that suits it; avoid generic template looks); sections for hero, about, menu or offerings, hours and location, and contact; sticky or clear navigation with smooth in-page links; no images from other websites (use CSS shapes, gradients or inline SVG for visuals; no emoji icons). " +
+    "Requirements: valid HTML5 with <!doctype html>, <title> and the viewport meta tag; mobile-first and responsive; accessible (semantic tags, alt text, good contrast, visible focus); a distinctive look that fits the business (choose a palette and type pairing that suits it, and when the facts include a LOOK & THEME section follow that mood and any colours it names; avoid generic template looks); sections for hero, about, menu or offerings, hours and location, and contact; sticky or clear navigation with smooth in-page links; no images from other websites (use CSS shapes, gradients or inline SVG for visuals; no emoji icons). " +
     "Use ONLY the facts given. Never invent items, prices, addresses, phone numbers or reviews. If the menu or any detail is missing, leave that detail out or show a short clearly labelled sample (for example a visible small note 'Sample menu - replace with real items') so nothing false is presented as real. " +
     (root.J && root.J.rules ? root.J.rules.DESIGN + " " : "") + "Reply with the complete file in ONE ```html code block and nothing after it except one short line saying what you built.";
 
@@ -141,23 +141,56 @@
     var subject = subjectOf(goal);
     return extractUrls(goal).length > 0 || (!!subject && !GENERIC.test(subject));
   }
+  // ---------- VISION's research: several searches, the pages most likely to be about THIS business, and a check that each page really is ----------
+  var NOISE_HOST = /(^|\.)(google|bing|yahoo|duckduckgo|translate\.goog|wikipedia|wikimedia|reddit|quora|pinterest)\./i;
+  var DIRECTORY = /(zomato|swiggy|justdial|tripadvisor|restaurantguru|magicpin|dineout|eazydiner|sulekha|yelp|foursquare|facebook|maps|mapcarta|nearbuy|wanderlog|menuism|menu\.)/i;
+  function norm(x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+  // The brand word to look for on a page: the first word of the subject ("MoCafe Amravati" -> "mocafe").
+  function brandOf(subject) {
+    var words = String(subject || "").split(/\s+/).filter(function (w) { return norm(w).length >= 3; });
+    return words.length ? norm(words[0]) : "";
+  }
+  // Which addresses are worth reading first: the business's own site, then directory listings, then the rest.
+  function rankLinks(links, subject) {
+    var brand = brandOf(subject), seen = {}, out = [];
+    links.forEach(function (u) {
+      var h = ""; try { h = new URL(u).hostname; } catch (e) { return; }
+      if (NOISE_HOST.test(h) || seen[u]) return; seen[u] = 1;
+      var score = 0; if (brand && norm(h + u).indexOf(brand) >= 0) score += 4; if (DIRECTORY.test(h)) score += 2;
+      out.push({ u: u, score: score, i: out.length });
+    });
+    return out.sort(function (x, y) { return y.score - x.score || x.i - y.i; }).map(function (x) { return x.u; });
+  }
+  function searchQueries(subject) { return [subject + " menu hours address", subject + " reviews", subject]; }
   // JARVIS -> VISION. o: { goal, search(query)->[urls], read(url)->text, ask(rules, message)->text, onStep(text) }
   async function gatherFacts(o) {
     var goal = String(o.goal || "").trim(), urls = extractUrls(goal), pasted = goal.length > 400 ? goal : "";   // a long message may already contain the menu
-    if (!needsResearch(goal)) return { facts: "NONE: nothing real to look up for this request. Use short, clearly marked sample content for any real-world detail.", sources: [], foundWeb: false, skipped: true, subject: subjectOf(goal) };   // saves one AI call
-    var subject = subjectOf(goal), sources = [], pages = [];
+    if (!needsResearch(goal)) return { facts: "NONE: nothing real to look up for this request. Use short, clearly marked sample content for any real-world detail.", sources: [], foundWeb: false, skipped: true, subject: subjectOf(goal) };
+    var subject = subjectOf(goal), brand = brandOf(subject), sources = [], pages = [], skippedPages = 0;
     if (!urls.length && subject && o.search) {
-      if (o.onStep) o.onStep("searching the web for \"" + subject + "\"");
-      try { urls = await o.search(subject + " menu hours address"); } catch (e) { urls = []; }
+      var all = [], qs = searchQueries(subject);
+      for (var q = 0; q < qs.length && all.length < 12; q++) {
+        if (o.onStep) o.onStep("searching the web: \"" + qs[q] + "\"");
+        var got = []; try { got = await o.search(qs[q]); } catch (e) { got = []; }
+        got.forEach(function (u) { if (all.indexOf(u) < 0) all.push(u); });
+        if (q === 0 && rankLinks(all, subject).some(function (u) { return brand && norm(u).indexOf(brand) >= 0; })) break;   // the business's own page is already among the results
+      }
+      urls = rankLinks(all, subject);
+      if (o.onStep) o.onStep(urls.length ? "found " + urls.length + " possible pages" : "the search found no pages");
     }
-    for (var i = 0; i < urls.length && pages.length < 3; i++) {
+    for (var i = 0; i < urls.length && pages.length < 4 && i < 8; i++) {
       if (o.onStep) o.onStep("reading " + urls[i]);
       var text = ""; try { text = await o.read(urls[i]); } catch (e) { text = ""; }
-      if (text) { pages.push("SOURCE " + urls[i] + ":\n" + text); sources.push(urls[i]); }
+      if (!text) continue;
+      // A page that never mentions the business is about something else (a different cafe, a city guide): leave it out so nothing is borrowed from it.
+      var given = extractUrls(goal).indexOf(urls[i]) >= 0;
+      if (brand && !given && norm(text).indexOf(brand) < 0) { skippedPages++; if (o.onStep) o.onStep("that page is not about " + subject + ", skipping it"); continue; }
+      pages.push("SOURCE " + urls[i] + ":\n" + text); sources.push(urls[i]);
     }
-    var msg = "REQUEST: " + goal + "\n\n" + (pages.length ? pages.join("\n\n---\n\n") : "No web pages could be read." + (pasted ? "" : " Say NOT FOUND under the headings."));
+    var none = pages.length ? "" : "No page that is clearly about this business could be read" + (skippedPages ? " (" + skippedPages + " other pages were about something else)." : ".") + (pasted ? "" : " Say NOT FOUND under the headings.");
+    var msg = "REQUEST: " + goal + "\n\n" + (pages.length ? pages.join("\n\n---\n\n") : none);
     var facts = String(await o.ask(FACTS_RULES, msg) || "").trim();
-    return { facts: facts, sources: sources, foundWeb: pages.length > 0, subject: subject };
+    return { facts: facts, sources: sources, foundWeb: pages.length > 0, subject: subject, skippedPages: skippedPages };
   }
   // VISION -> ULTRON. o: { goal, facts, ask(system, message)->text, onStep(text) }. Builds, checks, and repairs once.
   async function buildSite(o) {
@@ -173,7 +206,7 @@
     return { html: html, issues: issues, style: style, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

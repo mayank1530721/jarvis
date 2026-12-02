@@ -1046,10 +1046,27 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   });
   await testAsync("build: VISION reads real pages and hands facts on; no web means NOT FOUND is requested, never invented facts", async () => {
     const seenAsk = [];
-    const web = await J.build.gatherFacts({ goal: "build a website for Blue Door Cafe in Pune", search: async q => { seenAsk.push("search:" + q); return ["https://bluedoor.example/"]; }, read: async u => "Menu: Masala Chai 80, Cold Coffee 150", ask: async (rules, msg) => { seenAsk.push(msg); return "NAME: Blue Door Cafe"; } });
+    const web = await J.build.gatherFacts({ goal: "build a website for Blue Door Cafe in Pune", search: async q => { seenAsk.push("search:" + q); return ["https://bluedoor.example/"]; }, read: async u => "Blue Door Cafe. Menu: Masala Chai 80, Cold Coffee 150", ask: async (rules, msg) => { seenAsk.push(msg); return "NAME: Blue Door Cafe"; } });
     assert.equal(web.foundWeb, true); assert.deepEqual(web.sources, ["https://bluedoor.example/"]); assert.match(seenAsk[0], /Blue Door Cafe in Pune/); assert.match(seenAsk[1], /Masala Chai 80/);
     const none = await J.build.gatherFacts({ goal: "build a website for Zed Cafe", search: async () => [], read: async () => "", ask: async (rules, msg) => { seenAsk.push(msg); return "NOT FOUND"; } });
-    assert.equal(none.foundWeb, false); assert.match(seenAsk[seenAsk.length - 1], /No web pages could be read.*NOT FOUND/s);
+    assert.equal(none.foundWeb, false); assert.match(seenAsk[seenAsk.length - 1], /No page that is clearly about this business.*NOT FOUND/s);
+  });
+  await testAsync("build: VISION tries several searches, ranks the business's own pages first, and drops pages that are about something else", async () => {
+    const queries = [], reads = [];
+    const pages = { "https://www.zomato.com/amravati/mocafe-camp": "MoCafe Amravati. Cold Coffee 120. Brownie 90. Cozy rustic cafe, wooden decor. Open 9am-11pm.",
+      "https://citywalks.example/best-cafes": "Top ten cafes in Amravati: Sunrise Bakery, Brew Hub and more.", "https://mocafe.example/": "MoCafe. Rooftop seating, signature Biscoff shake." };
+    const r = await J.build.gatherFacts({ goal: "build a website for MoCafe Amravati",
+      search: async q => { queries.push(q); return queries.length === 1 ? ["https://citywalks.example/best-cafes", "https://www.google.com/search?q=x"] : ["https://www.zomato.com/amravati/mocafe-camp", "https://mocafe.example/"]; },
+      read: async u => { reads.push(u); return pages[u] || ""; }, ask: async (rules, msg) => "NAME: MoCafe\n" + msg.length });
+    assert.ok(queries.length >= 2, "a second search runs when the first has no page of the business's own");
+    assert.equal(reads.includes("https://www.google.com/search?q=x"), false, "search-engine pages are never read");
+    assert.deepEqual(r.sources.slice().sort(), ["https://mocafe.example/", "https://www.zomato.com/amravati/mocafe-camp"].sort());
+    assert.equal(r.skippedPages, 1); assert.equal(r.foundWeb, true);
+    assert.equal(J.build.brandOf("MoCafe Amravati"), "mocafe");
+    assert.equal(J.build.rankLinks(["https://a.example/x", "https://zomato.com/q", "https://mocafe.example/"], "MoCafe Amravati")[0], "https://mocafe.example/");
+    assert.match(J.build.FACTS_RULES, /LOOK & THEME/); assert.match(J.build.FACTS_RULES, /SIGNATURE ITEMS/);
+    const lost = await J.build.gatherFacts({ goal: "build a website for MoCafe Amravati", search: async () => ["https://citywalks.example/best-cafes"], read: async u => pages[u], ask: async (rules, msg) => msg });
+    assert.equal(lost.foundWeb, false); assert.match(lost.facts, /something else/);
   });
   await testAsync("build: nothing to look up means VISION is skipped and no AI call is spent on research", async () => {
     let asked = 0, searched = 0;
