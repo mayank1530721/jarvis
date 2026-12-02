@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1050,6 +1050,44 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const f = async u => { urls.push(u.split("/")[2]); if (u.includes("jina")) return { ok: false, status: 503, text: async () => "" }; return { ok: true, status: 200, text: async () => "<html><script>x()</script><body><h1>Menu</h1><p>Masala Chai &amp; Toast 80 rupees for a very tasty cup of chai in our cafe in Pune near the river</p></body></html>" }; };
     const t = await J.build.readUrl("https://bluedoor.example/", f);
     assert.deepEqual(urls, ["r.jina.ai", "api.allorigins.win"]); assert.match(t, /Masala Chai & Toast 80/); assert.ok(!/script|x\(\)/.test(t));
+  });
+
+
+  // ---------- tasks (the to-do list) ----------
+  test("tasks: add puts new tasks first, trims and caps the text, and refuses empty or repeated ones", () => {
+    let r = J.tasks.add([], "  edit the   GTA 6 reel  ", "a", 1); assert.equal(r.status, "added"); assert.equal(r.list[0].text, "edit the GTA 6 reel");
+    r = J.tasks.add(r.list, "Post the Gumbo clip", "b", 2); assert.deepEqual(r.list.map(t => t.id), ["b", "a"]);
+    assert.equal(J.tasks.add(r.list, "EDIT the GTA 6 reel", "c").status, "duplicate");
+    assert.equal(J.tasks.add(r.list, "   ", "c").status, "empty");
+    assert.equal(J.tasks.add([], "x".repeat(500), "z").task.text.length, J.tasks.MAX_LEN);
+    const full = Array.from({ length: J.tasks.MAX_TASKS }, (_, i) => ({ id: "i" + i, text: "t" + i, done: false, at: 0 }));
+    assert.equal(J.tasks.add(full, "one more", "n").status, "full");
+  });
+  test("tasks: a finished task can be added again, and toggle, remove and clear work without touching the old list", () => {
+    const a = J.tasks.add([], "Buy a mic", "a", 1).list, b = J.tasks.toggle(a, "a");
+    assert.equal(a[0].done, false); assert.equal(b[0].done, true);
+    assert.equal(J.tasks.add(b, "buy a mic", "b").status, "added");
+    assert.equal(J.tasks.toggle(b, "nope").length, 1);
+    assert.deepEqual(J.tasks.clearDone(J.tasks.add(b, "Fix bug", "c").list).map(t => t.id), ["c"]);
+    assert.deepEqual(J.tasks.remove(b, "a"), []);
+    assert.equal(J.tasks.doneCount(b), 1);
+  });
+  test("tasks: find matches the open task a person means, and gives up when it is unclear", () => {
+    let l = []; for (const [id, t] of [["1", "Edit the GTA 6 reel"], ["2", "Post the Gumbo clip"], ["3", "Edit the Gumbo reel"]]) l = J.tasks.add(l, t, id).list;
+    assert.equal(J.tasks.find(l, "post the gumbo clip").id, "2");
+    assert.equal(J.tasks.find(l, "gta").id, "1");
+    assert.equal(J.tasks.find(l, "gumbo reel").id, "3");
+    assert.equal(J.tasks.find(l, "gumbo"), null);    // two tasks fit, so do not guess
+    assert.equal(J.tasks.find(l, "reel gta edit").id, "1");   // same words, any order
+    assert.equal(J.tasks.find(l, "dentist"), null);
+    assert.equal(J.tasks.find(J.tasks.toggle(l, "2"), "post the gumbo clip"), null);   // finished tasks are not matched
+    assert.equal(J.tasks.find(l, ""), null);
+  });
+  test("tasks: bad saved data is dropped, and the label and prompt lines only count open tasks", () => {
+    const l = J.tasks.valid([{ id: "a", text: " ok ", done: 1 }, { id: 5, text: "no id string" }, null, { id: "b", text: "  " }, { id: "c", text: "Open one" }]);
+    assert.deepEqual(l.map(t => t.id), ["a", "c"]); assert.equal(l[0].done, true);
+    assert.equal(J.tasks.label(l), "1 open"); assert.equal(J.tasks.label([]), "none open");
+    assert.equal(J.tasks.lines(l), "- Open one"); assert.equal(J.tasks.valid("junk").length, 0);
   });
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");

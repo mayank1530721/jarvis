@@ -1,0 +1,93 @@
+// Settings shared by every agent: which AI provider and model each agent uses (Gemini, Groq, or its own).
+// The app-*.js files form one program: they share a scope and load in the order listed in index.html.
+"use strict";
+  const { store, sleep, clock24 } = J;
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const reduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  // ---------- settings shared by every agent ----------
+  const DEFAULTS = {
+    key: "",
+    model: "gemini-3.8-flash",
+    base: "https://generativelanguage.googleapis.com/v1beta/openai",
+    fallbacks: "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash",
+    name: ""
+  };
+  const cfg = () => ({ ...DEFAULTS, ...store.get("jarvis.cfg", {}) });
+  // The connection one agent uses: the shared settings, unless that agent has its own model/endpoint/key.
+  // An agent with its own endpoint never receives the shared key (it could be a different service).
+  const groqKey = () => String(store.get("jarvis.groqKey", "") || "");
+  // Groq renames and retires models, so the model is chosen from the list of models YOUR account really has
+  // (saved when the key is tested or saved). The names below are only a preference order.
+  const GROQ_PREFER = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+  const GROQ_WEAK = /compound|allam|saba|gemma/i;
+  const GROQ_NOT_CHAT = /whisper|tts|guard|distil|orpheus|playai|safeguard|embed|transcri|speech/i;
+  const groqModels = () => (store.get("jarvis.groqModels", []) || []).filter(x => typeof x === "string" && !GROQ_NOT_CHAT.test(x));
+  function groqChoices() {
+    const have = groqModels();
+    if (!have.length) return GROQ_PREFER.slice();
+    const first = GROQ_PREFER.filter(x => have.includes(x)), rest = have.filter(x => !first.includes(x));
+    // Some Groq models cannot call tools at all (the agents need tools), so they go to the back of the queue.
+    return first.concat(rest.filter(x => !GROQ_WEAK.test(x)), rest.filter(x => GROQ_WEAK.test(x)));
+  }
+  const groqCfg = (model, effort) => {
+    const have = groqModels(), list = groqChoices();
+    const m = model && (!have.length || have.includes(model)) ? model : list[0];
+    // Groq limits each model separately, so when one is busy or missing the next is tried automatically.
+    return { ...cfg(), model: m, base: "https://api.groq.com/openai/v1", key: groqKey(), fallbacks: list.filter(x => x !== m).slice(0, 3).join(","), reasoning: effort };
+  };
+  async function refreshGroqModels(key) {
+    key = String(key || groqKey()).trim();
+    if (!key) return null;
+    const r = await J.model.testKey("https://api.groq.com/openai/v1", key, "");
+    if (r.ok && r.models && r.models.length) store.set("jarvis.groqModels", r.models);
+    return r;
+  }
+  // Groq is the main brain whenever a Groq key is saved (unless the agent has its own endpoint). Gemini is the backup.
+  const GROQ_AGENTS = ["ultron"];   // Groq has tight free limits, so only ULTRON (the heavy coder) uses it; everyone else runs on Gemini
+  const usesGroq = id => { if (!GROQ_AGENTS.includes(id)) return false; const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && !p.model); };
+  function cfgFor(id) {
+    const c = cfg(), p0 = J.prefs.get(id);
+    if (usesGroq(id)) return groqCfg(p0.model && !/^gemini/i.test(p0.model) ? p0.model : "", id === "ultron" ? "high" : "");
+    // An agent that used to be set to Groq (a Groq model name saved in its settings) but no longer may use it goes back to the shared Gemini setup.
+    const p = p0.provider === "groq" ? { ...p0, model: /^gemini/i.test(p0.model || "") ? p0.model : "" } : p0;
+    if (!p.model && !p.base && !p.key) return c;
+    const base = p.base || c.base, local = /localhost|127\.0\.0\.1/.test(base);
+    return { ...c, model: p.model || c.model, base,
+      key: p.key || (p.base ? (local ? "ollama" : "") : c.key),
+      fallbacks: (p.model || p.base) ? "" : c.fallbacks };
+  }
+
+  // One-time move of data saved by the older single-agent version into the new per-agent keys.
+  (function migrate() {
+    const OLD_PERSONA = "You are Jarvis, a loyal, quick-witted personal AI assistant. Be concise, warm and a little dry-humoured. Prefer short answers, especially since replies may be spoken aloud.";
+    const saved = store.get("jarvis.cfg", null);
+    const prefs = store.get("jarvis.agentprefs", null);
+    if (saved && saved.persona !== undefined) {
+      const rest = { ...saved }; delete rest.persona;
+      store.set("jarvis.cfg", rest);
+      if (saved.persona && saved.persona !== OLD_PERSONA && !prefs) store.set("jarvis.agentprefs", { jarvis: { persona: saved.persona } });
+    }
+    const oldVoice = store.get("jarvis.voice", null);
+    if (oldVoice) {
+      const all = store.get("jarvis.agentprefs", {});
+      all.jarvis = { ...(all.jarvis || {}), voice: { voiceURI: oldVoice.voiceURI || "", rate: oldVoice.rate, pitch: oldVoice.pitch } };
+      store.set("jarvis.agentprefs", all); store.remove("jarvis.voice");
+    }
+    const oldHist = store.get("jarvis.history", null);
+    if (oldHist && store.get("jarvis.history.jarvis", null) === null) store.set("jarvis.history.jarvis", oldHist);
+    if (oldHist) store.remove("jarvis.history");
+    // DAREDEVIL was renamed KHONSHU: carry over his chat and his model/voice settings. His saved personality is left
+    // behind on purpose, so he picks up the new conversational default instead of the old scripted one.
+    const ddHist = store.get("jarvis.history.daredevil", null);
+    if (ddHist && store.get("jarvis.history.khonshu", null) === null) store.set("jarvis.history.khonshu", ddHist);
+    if (ddHist) store.remove("jarvis.history.daredevil");
+    const allPrefs = store.get("jarvis.agentprefs", null);
+    if (allPrefs && allPrefs.daredevil) {
+      if (!allPrefs.khonshu) { const old = { ...allPrefs.daredevil }; delete old.persona; allPrefs.khonshu = old; }
+      delete allPrefs.daredevil;
+      store.set("jarvis.agentprefs", allPrefs);
+    }
+  })();
+
