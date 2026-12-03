@@ -11,12 +11,14 @@ Later / not now: sellable product with no API keys for buyers; clip-finder from 
 
 ## Phase 1: reliability (in progress, branch `claude/reliability`)
 - [x] ULTRON never says "live" without proof: `J.github.verifyLive` + `J.github.publish` (turn on Pages, then fetch the real URL). Tool result says CONFIRMED LIVE or tells him not to claim it. Save-to-GitHub asks public/private, and for public repos publishes and checks the link. (Cause of the earlier 404: Pages off / private repo, never checked.)
-- [ ] VISION: robust search and page reading with fallbacks, honest readable/unreadable report
-- [ ] VISION: website scorer (dull / outdated / not mobile / no menu / no ordering) for finding upgrade targets
-- [ ] FRIDAY: outreach drafts only from verified facts, with a fact-check pass and approval
+- [x] VISION search/reading: 5 search routes (DDG html/lite via jina+allorigins, Mojeek, Brave) and 4 page readers in turn (`J.build.webSearch/readUrl/fetchHtml`). Still UNTESTED live (sandbox cannot reach them): check on the real laptop.
+- [x] VISION site scorer `js/sitecheck.js` + tool `site_audit`: 0-100 score, VERIFIED problems (not mobile, dated code, old footer year, few pictures, no https...) and separate sales opportunities (no ordering, no maps/reviews link, no Instagram, no menu). No AI call; deterministic.
+- [x] FRIDAY safe drafts: `js/outreach.js` + tool `outreach_check` (must pass before she shows a draft): rejects placeholders, wrong/missing cafe name, claims about the site the audit did not verify, invented numbers (only user-supplied offer text or audit facts allowed), hype/guarantees, fake past contact, no next step/opt-out. She never sends; user sends.
 - [ ] ULTRON: stricter pre-ship checklist for sites
 - [ ] JARVIS does quick jobs himself; livelier, less repetitive voice replies
 - [ ] More free API providers, spread across agents
+
+Next up (not started): ULTRON stricter pre-ship checklist; JARVIS doing quick jobs himself + livelier voice; more free API providers; leads list (CRM) + cafe finder + daily pitch batch. Branch `claude/reliability` (build Q) awaits the user's "merge it".
 
 ## Done and on main
 - Build P (2026-12-03): undo/history for GitHub changes (`/undo`, `/history`), photos for sites (`/photos`, uploaded as real images).

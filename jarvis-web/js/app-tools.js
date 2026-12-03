@@ -139,7 +139,9 @@
     { type: "function", function: { name: "web_search", description: "Search the whole web. Returns up to five result links. Then use web_read on the best one or two. Use it for anything Wikipedia will not have: a local business, a menu, prices, news, a product, a person.",
         parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
     { type: "function", function: { name: "web_read", description: "Read the text of one web page by its full https link (as returned by web_search, or one the user gave). Cite the link in your answer.",
-        parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } } }
+        parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } } },
+    { type: "function", function: { name: "site_audit", description: "Open a business's website and judge how good it really is (mobile-friendly, dated code, pictures, menu, ordering, reviews link). Returns a score out of 100 and a list of VERIFIED problems and sales opportunities. Use it to find cafes whose site is dull or outdated. Only claim what this list says.",
+        parameters: { type: "object", properties: { url: { type: "string", description: "The cafe's website address" } }, required: ["url"] } } }
   ];
   // Desktop agent (hands). Only ULTRON has it, once its token is saved. Looking is free; writing a file or running a command needs approval.
   const handsToken = () => String(store.get("jarvis.agentToken", "") || "");
@@ -169,7 +171,11 @@
     parameters: { type: "object", properties: {
       agent: { type: "string", enum: switchTargets(), description: "Which agent (lowercase id)." },
       task: { type: "string", description: "What the user wants done, in their words. Empty if they only asked for the agent." } }, required: ["agent"] } } });
-  const toolsFor = id => TOOLS.concat((id === "jarvis" && switchTargets().length) ? [SWITCH_TOOL()] : [], ((id === "jarvis" || id === "friday") && uplikaKey()) ? UPLIKA_TOOLS : [], (id === "friday" && uplikaKey() && handsToken()) ? [CLIPS_TOOL, VIDEO_TOOL] : [], (id === "ultron" && ghToken()) ? GH_TOOLS : [], (id === "ultron" && handsToken()) ? HANDS_TOOLS : [], ((id === "vision" || id === "ultron") && handsToken()) ? CLIP_TOOLS : [], id === "vision" ? RESEARCH_TOOLS : [],
+  const OUTREACH_TOOLS = [
+    { type: "function", function: { name: "outreach_check", description: "REQUIRED before you show the user any sales message to a cafe. Pass the draft, the cafe name, the cafe's website (if you are talking about it) and any prices or terms the USER gave you. It returns PASS or a list of reasons to fix. Rewrite and check again until it passes. It never sends anything.",
+        parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." } }, required: ["draft", "cafe"] } } }
+  ];
+  const toolsFor = id => TOOLS.concat((id === "jarvis" && switchTargets().length) ? [SWITCH_TOOL()] : [], ((id === "jarvis" || id === "friday") && uplikaKey()) ? UPLIKA_TOOLS : [], (id === "friday" && uplikaKey() && handsToken()) ? [CLIPS_TOOL, VIDEO_TOOL] : [], (id === "ultron" && ghToken()) ? GH_TOOLS : [], (id === "ultron" && handsToken()) ? HANDS_TOOLS : [], ((id === "vision" || id === "ultron") && handsToken()) ? CLIP_TOOLS : [], id === "vision" ? RESEARCH_TOOLS : [], id === "friday" ? OUTREACH_TOOLS : [],
     consultTargets(id).length ? [consultTool(id)] : []);
   // Ask before a file write or command. "Allow for this task" approves the rest of this one request (S.autoTask).
   function askHands(title, summary) {
@@ -229,6 +235,23 @@
       const links = await J.build.webSearch(String(query || ""));
       logActivity("Web search: " + query, S.acting || S.agent);
       return links.length ? links.map((u, i) => (i + 1) + ". " + u).join("\n") + "\nNow read the best one with web_read." : "The web search returned nothing (the free search readers may be busy). Try different words, or say plainly that you could not find it.";
+    },
+    outreach_check: async ({ draft, cafe, website, offer }) => {
+      let audit = null;
+      if (website) {
+        let k = ""; try { k = new URL(/^https?:/i.test(website) ? website : "https://" + website).hostname.replace(/^www\./, ""); } catch (e) { k = ""; }
+        audit = (S.audits || {})[k] || null;
+        if (!audit && k) { audit = await J.sitecheck.audit(website, u => J.build.fetchHtml(u)); (S.audits = S.audits || {})[k] = audit; }
+      }
+      const r = J.outreach.check(draft, { cafe, audit, offer });
+      logActivity("Checked a message to " + String(cafe).slice(0, 40) + (r.ok ? ": passed" : ": " + r.why.length + " problem(s)"), S.acting || S.agent);
+      return r.ok ? "PASS. You may show this to the user as a DRAFT. Remind them to read it and send it themselves; you have not sent anything." : "FAILED. Fix these and check again before showing the user:\n- " + r.why.join("\n- ");
+    },
+    site_audit: async ({ url }) => {
+      const r = await J.sitecheck.audit(String(url || ""), u => J.build.fetchHtml(u));
+      try { const k = new URL(r.url).hostname.replace(/^www\./, ""); (S.audits = S.audits || {})[k] = r; } catch (e) { /* no address */ }
+      logActivity("Audited site: " + String(url).slice(0, 60), S.acting || S.agent);
+      return r.reachable ? J.sitecheck.summary(r) : "The site could not be opened (it may be down or block readers). Say so; do not guess how it looks.";
     },
     web_read: async ({ url }) => {
       const u = String(url || "").trim();

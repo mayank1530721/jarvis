@@ -47,30 +47,56 @@
   async function readUrl(url, f) {
     var tries = [
       function () { return getText("https://r.jina.ai/" + url, f); },
-      function () { return getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f).then(htmlToText); }
+      function () { return getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f).then(htmlToText); },
+      function () { return getText("https://corsproxy.io/?url=" + encodeURIComponent(url), f).then(htmlToText); },
+      function () { return getText("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url), f).then(htmlToText); }
     ];
     for (var i = 0; i < tries.length; i++) {
       try { var t = String(await tries[i]() || "").trim(); if (t.length > 80) return t.slice(0, MAX_PAGE); } catch (e) { /* try the next reader */ }
     }
     return "";
   }
+  // The page's real HTML (not just text), for judging how a site looks. Direct first (some sites allow it), then proxies.
+  async function fetchHtml(url, f) {
+    var tries = [
+      function () { return getText(url, f); },
+      function () { return getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f); },
+      function () { return getText("https://corsproxy.io/?url=" + encodeURIComponent(url), f); },
+      function () { return getText("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url), f); }
+    ];
+    for (var i = 0; i < tries.length; i++) {
+      try { var t = String(await tries[i]() || ""); if (/<html|<!doctype|<body/i.test(t) && t.length > 200) return t.slice(0, 400000); } catch (e) { /* next */ }
+    }
+    return "";
+  }
   // Result links from a DuckDuckGo results page (as text or HTML). Skips search-engine links and sites that hide pages behind a login.
-  function parseSearchLinks(text) {
+  function parseSearchLinks(text, plainOnly) {
     var out = [], t = String(text || ""), m, re = /uddg=([^&\s)"'<>]+)/g;
     function add(u) {
-      try { var h = new URL(u).hostname; if (/duckduckgo\.com$/i.test(h) || LOGIN_WALL.test(h)) return; } catch (e) { return; }
+      try { var h = new URL(u).hostname; if (/(duckduckgo|mojeek|brave|bing|google|yahoo)\.(com|org|net)$/i.test(h) || LOGIN_WALL.test(h)) return; } catch (e) { return; }
       if (out.indexOf(u) < 0) out.push(u);
     }
-    while ((m = re.exec(t))) { try { add(decodeURIComponent(m[1])); } catch (e) { /* bad escape */ } }
+    while (!plainOnly && (m = re.exec(t))) { try { add(decodeURIComponent(m[1])); } catch (e) { /* bad escape */ } }
     if (!out.length) { var plain = t.match(/https?:\/\/[^\s<>"')\]]+/g) || []; plain.forEach(add); }
     return out.slice(0, 5);
   }
   async function webSearch(query, f) {
-    var url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), text = "";
-    try { text = await getText("https://r.jina.ai/" + url, f); } catch (e) { text = ""; }
-    var links = parseSearchLinks(text);
-    if (!links.length) { try { links = parseSearchLinks(await getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f)); } catch (e) { links = []; } }
-    return links;
+    var q = encodeURIComponent(query), ddg = "https://html.duckduckgo.com/html/?q=" + q;
+    // Several engines and readers in turn: free readers fail often, so one failure must never end the search.
+    var routes = [
+      [ddg, "https://r.jina.ai/" + ddg, "ddg"],
+      [ddg, "https://api.allorigins.win/raw?url=" + encodeURIComponent(ddg), "ddg"],
+      ["https://lite.duckduckgo.com/lite/?q=" + q, "https://api.allorigins.win/raw?url=" + encodeURIComponent("https://lite.duckduckgo.com/lite/?q=" + q), "ddg"],
+      ["https://www.mojeek.com/search?q=" + q, "https://r.jina.ai/https://www.mojeek.com/search?q=" + q, "plain"],
+      ["https://search.brave.com/search?q=" + q, "https://r.jina.ai/https://search.brave.com/search?q=" + q, "plain"]
+    ], tried = [];
+    for (var i = 0; i < routes.length; i++) {
+      var links = [];
+      try { links = parseSearchLinks(await getText(routes[i][1], f), routes[i][2] === "plain"); } catch (e) { links = []; }
+      tried.push(routes[i][1].replace(/^https?:\/\/(r\.jina\.ai\/|api\.allorigins\.win\/raw\?url=)?/, "").slice(0, 30) + ": " + links.length);
+      if (links.length) { webSearch.last = tried; return links; }
+    }
+    webSearch.last = tried; return [];
   }
 
   // ---------- prompts ----------
@@ -206,7 +232,7 @@
     return { html: html, issues: issues, style: style, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

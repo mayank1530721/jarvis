@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1214,6 +1214,40 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     test("verifyLive: a 200 that is not a web page is NOT live", () => assert.equal(odd.ok, false));
     const down = await J.github.verifyLive("https://a.github.io/x/", { waitMs: 0, tries: 1, fetch: async () => { throw new Error("x"); } });
     test("verifyLive: network failure is NOT live", () => assert.equal(down.ok, false));
+  })();
+
+  // ---- site scorer ----
+  (function () {
+    const old = '<html><head><title>Home</title></head><body bgcolor="#fff"><center><font size=2>Welcome to Old Cafe</font></center><table cellpadding=0><tr><td><font>Tea</font></td></tr></table><font>x</font><p>&copy; 2014 Old Cafe</p></body></html>' + " ".repeat(300);
+    const good = '<!doctype html><html><head><title>Brew Hub, Amravati</title><meta name="viewport" content="width=device-width"><style>@media (max-width:600px){a{b:c}}</style></head><body><h1>Brew Hub</h1>' + "<p>Fresh coffee roasted daily in Amravati with a menu of cold brews, sandwiches and desserts for everyone who loves a quiet corner. </p>".repeat(6) + '<img src=a.jpg><img src=b.jpg><p>Menu: Cold Coffee Rs 120</p><a href="https://www.instagram.com/brewhub">ig</a><a href="https://maps.google.com/maps?q=x">map</a><a href="https://www.zomato.com/x">Order online</a><footer>&copy; 2026</footer></body></html>';
+    const o = J.sitecheck.score(old, "http://oldcafe.in", 2026), g = J.sitecheck.score(good, "https://brewhub.in", 2026);
+    test("sitecheck: a dated, non-mobile site scores dull with real reasons", () => { assert.equal(o.verdict, "dull"); assert.ok(o.problems.some(p => /phones/.test(p))); assert.ok(o.problems.some(p => /2014/.test(p))); assert.ok(o.problems.some(p => /secure/.test(p))); });
+    test("sitecheck: a modern site scores good and lists no false problems", () => { assert.equal(g.verdict, "good"); assert.equal(g.problems.length, 0); assert.equal(g.opportunities.length, 0); });
+    test("sitecheck: missing ordering/maps/instagram are opportunities, not faults", () => { const r = J.sitecheck.score(good.replace(/<a [^>]*>[^<]*<\/a>/g, ""), "https://x.in", 2026); assert.equal(r.verdict, "good"); assert.ok(r.opportunities.length >= 3); });
+    test("sitecheck: unreadable page is never judged", () => { const r = J.sitecheck.score("", "", 2026); assert.equal(r.reachable, false); assert.match(J.sitecheck.summary(r), /nothing can be claimed/); });
+  })();
+  await (async function () {
+    const r = await J.sitecheck.audit("oldcafe.in", async () => ""); test("sitecheck: audit of an unopenable site is unreachable", () => assert.equal(r.reachable, false));
+    let seen = []; const html = '<html><title>Old</title><body>' + "x".repeat(400) + '</body></html>';
+    const r2 = await J.sitecheck.audit("oldcafe.in", async u => { seen.push(u); return html; }); test("sitecheck: bare domains get https", () => assert.equal(seen[0], "https://oldcafe.in"));
+    // search fallbacks: first routes fail, a later engine answers
+    let calls = 0; const f = async u => { calls++; if (/mojeek/.test(u)) return { ok: true, text: async () => "[Cafe](https://www.mocafe.in/) [x](https://www.mojeek.com/a)" }; return { ok: false, status: 503, text: async () => "" }; };
+    const links = await J.build.webSearch("mocafe amravati", f);
+    test("search: falls through failing readers to a working engine and skips engine links", () => { assert.deepEqual(links, ["https://www.mocafe.in/"]); assert.ok(calls >= 4); });
+  })();
+
+  // ---- outreach check ----
+  (function () {
+    const audit = J.sitecheck.score('<html><title>Home</title><body>' + "<font>a</font>".repeat(4) + 'x'.repeat(500) + '&copy; 2015</body></html>', "http://oldcafe.in", 2026);
+    const good = "Hi! I looked at Old Cafe's website and noticed it is not set up for phones and still shows 2015 in the footer. We make clean, mobile-friendly cafe sites, and I can show you a free preview. Message me back if you are curious. No worries if it is not for you.";
+    const ctx = { cafe: "Old Cafe", audit, offer: "" };
+    test("outreach: a truthful, polite draft passes", () => { const r = J.outreach.check(good, ctx); assert.deepEqual(r.why, []); });
+    test("outreach: placeholders are caught", () => assert.ok(J.outreach.check(good.replace("Hi!", "Hi [Name]!"), ctx).why.some(w => /placeholder/.test(w))));
+    test("outreach: an unverified claim is caught", () => assert.ok(J.outreach.check(good + " Your site is also really slow.", ctx).why.some(w => /slow/.test(w))));
+    test("outreach: invented numbers are caught, supplied ones allowed", () => { assert.ok(J.outreach.check(good + " It costs 5000 rupees.", ctx).why.some(w => /5000/.test(w))); assert.deepEqual(J.outreach.check(good + " It costs 5000 rupees.", { cafe: "Old Cafe", audit, offer: "5000 rupees for the site" }).why, []); });
+    test("outreach: hype and fake past contact are caught", () => { assert.ok(J.outreach.check(good + " We guarantee more customers.", ctx).why.some(w => /guarantee/.test(w))); assert.ok(J.outreach.check(good + " Loved the coffee last week.", ctx).why.some(w => /meeting or visit/.test(w))); });
+    test("outreach: talking about the website without an audit fails", () => assert.ok(J.outreach.check(good, { cafe: "Old Cafe", audit: null }).why.some(w => /not audited/.test(w))));
+    test("outreach: wrong cafe name and no opt-out are caught", () => { const w = J.outreach.check("Hi there, we make websites for cafes and can help yours look better. Message me back if you like.", { cafe: "Old Cafe", audit: null }).why; assert.ok(w.some(x => /name/.test(x))); assert.ok(w.some(x => /opt-out/.test(x))); });
   })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
