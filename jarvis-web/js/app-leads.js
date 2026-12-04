@@ -14,6 +14,23 @@
     if (x.website) { const a = el("a", "", x.website); a.href = /^https?:/i.test(x.website) ? x.website : "https://" + x.website; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
     if (x.problems && x.problems.length) { const p = el("small", "", "Verified problems: " + x.problems.join("; ")); c.appendChild(p); }
     if (x.opportunities && x.opportunities.length) { const p = el("small", "", "Chances: " + x.opportunities.join("; ")); c.appendChild(p); }
+    if (x.sample) { const a = el("a", "", "Sample site: " + x.sample); a.href = x.sample; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
+    if (!batch && x.status !== "sold" && x.status !== "dead") {
+      const bs = el("button", "", x.sample ? "Rebuild sample site" : "Build sample site"); bs.type = "button"; bs.style.alignSelf = "flex-start";
+      bs.title = "VISION researches this cafe, ULTRON builds a preview site. You review it, then Save to GitHub (public) to get a link.";
+      bs.onclick = () => { $("leadsDlg").close(); runBuild("build a website for " + x.name + (x.city ? " " + x.city : "") + (x.website ? " " + x.website : "") + ". This is a SAMPLE redesign preview made for the owner, so put a small footer line saying 'Sample design preview'.", x.id); };
+      c.appendChild(bs);
+    }
+    if (x.status === "pitched" || x.status === "replied") {
+      const r = el("textarea"); r.placeholder = "Paste what the cafe wrote back here"; r.value = x.reply || ""; r.style.cssText = "min-height:60px;font-size:12px"; r.onchange = () => J.leads.update(x.id, { reply: r.value }); c.appendChild(r);
+      const fr = el("button", "", "Draft a reply with FRIDAY"); fr.type = "button"; fr.style.alignSelf = "flex-start";
+      fr.onclick = () => {
+        if (!r.value.trim()) { r.focus(); return; }
+        J.leads.update(x.id, { reply: r.value, status: "replied" }); $("leadsDlg").close();
+        send("Draft a reply to the cafe " + x.name + " (lead id " + x.id + "). Their message was: \"" + r.value.trim().slice(0, 600) + "\". Answer only what they asked using verified facts. Do not state any price or terms I have not given you; if they ask for something you do not have, write that I will send details and tell me what I need to supply. Run outreach_check with kind=reply and lead_id, then save it with leads_update.", "friday");
+      };
+      c.appendChild(fr);
+    }
     if (x.draft) {
       const t = el("textarea"); t.value = x.draft; t.style.cssText = "min-height:90px;font-size:12px"; t.onchange = () => J.leads.update(x.id, { draft: t.value }); c.appendChild(t);
       const row = el("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
@@ -22,6 +39,7 @@
       const ig = J.leads.handle(x.instagram);
       if (ig) { const o = el("a", "", "Open Instagram"); o.href = "https://instagram.com/" + ig; o.target = "_blank"; o.rel = "noopener noreferrer"; o.style.cssText = "align-self:center;font-size:12px"; row.appendChild(o); }
       if (x.status === "drafted") { const m = el("button", "primary", "I sent it"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { status: "pitched" }); logActivity("Marked " + x.name + " as pitched", S.agent); renderLeads(); }; row.appendChild(m); }
+      if (x.status === "replied") { const m = el("button", "primary", "I sent the reply"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { draft: "", reply: "" }); logActivity("Replied to " + x.name, S.agent); renderLeads(); }; row.appendChild(m); }
       c.appendChild(row);
     }
     if (!batch) { const rm = el("button", "", "Remove"); rm.type = "button"; rm.style.alignSelf = "flex-start"; rm.onclick = () => { if (confirm("Remove " + x.name + " from the list?")) { J.leads.remove(x.id); renderLeads(); } }; c.appendChild(rm); }

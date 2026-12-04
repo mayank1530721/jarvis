@@ -143,6 +143,7 @@
       if (brandNew && wantPublic && !res.pr) {
         $("bMsg").textContent = "Saved. Turning on GitHub Pages and checking the link (up to two minutes)...";
         const pub = await J.github.publish(ghToken(), repo, { onTry: n => { $("bMsg").textContent = "Waiting for GitHub to publish... (" + n + ")"; } });
+        if (pub.live && lastBuild.leadId) { try { J.leads.update(lastBuild.leadId, { sample: pub.url }); } catch (e) { /* lead was removed */ } }
         $("bMsg").textContent = pub.live ? "Live and confirmed: " + pub.url : "Saved, and Pages is on, but " + pub.url + " does not load yet (" + pub.why + "). It can take a few more minutes; try the link again shortly.";
         return;
       }
@@ -169,7 +170,7 @@
   };
   $("phClose").onclick = () => $("photosDlg").close();
   $("bPhotos").onclick = showPhotos;
-  async function runBuild(goal) {
+  async function runBuild(goal, leadId) {
     if (S.privateChat) { add("sys", "Building is not available during a private chat."); return; }
     const missing = ["vision", "ultron"].filter(id => agent(id).status !== "online" || !cfgFor(id).key);
     if (missing.length) { add("sys", "I need " + missing.map(id => agent(id).name).join(" and ") + " ready with an API key first. Open Settings."); return; }
@@ -187,7 +188,7 @@
       else {
         let name = ((/^\s*NAME:\s*(.+)$/im.exec(f.facts) || [])[1] || "").replace(/\*+/g, "").slice(0, 60).trim();
         if (!name || /^(not found|none|unknown|n\/a|-)/i.test(name)) name = f.subject || "your site";
-        const b = { name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, sources: f.sources, skipped: !!f.skipped, date: new Date().toISOString().slice(0, 10) };
+        const b = { leadId: leadId || "", name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, sources: f.sources, skipped: !!f.skipped, date: new Date().toISOString().slice(0, 10) };
         store.set("jarvis.lastBuild", b);
         step("ULTRON \u2192 JARVIS", "the website is built (" + Math.round(r.html.length / 1024) + " KB" + (r.repaired ? ", fixed after his own check" : "") + ").");
         const out = "Done, " + (cfg().name || "Boss") + ". The website for " + name + " is built" + (f.foundWeb ? " from the real details VISION found." : f.skipped ? ", with marked sample content where real details would go." : ", but VISION could not find pages clearly about it" + (f.skippedPages ? " (" + f.skippedPages + " it read were about something else)" : "") + ", so anything missing is a marked sample. Send me the cafe's link or paste its menu text and I'll rebuild it with the real details.") + " Opening the preview now. Say /preview to open it again.";

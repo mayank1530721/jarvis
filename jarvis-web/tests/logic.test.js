@@ -1291,5 +1291,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     J.store = old;
   })();
 
+  // ---- follow-ups ----
+  (function () {
+    const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); } };
+    const a = J.leads.add({ name: "Alpha Cafe" }).lead, b = J.leads.add({ name: "Beta Cafe" }).lead;
+    J.leads.update(a.id, { status: "drafted", draft: "Hi Alpha" }); J.leads.update(b.id, { status: "replied", draft: "Thanks Beta", reply: "how much?", sample: "https://u.github.io/beta/" });
+    test("leads: cafes that replied come first in the batch", () => assert.deepEqual(J.leads.batch().map(x => x.name), ["Beta Cafe", "Alpha Cafe"]));
+    const ctx = { cafe: "Beta Cafe", kind: "reply", links: ["https://u.github.io/beta/", "betacafe.in"] };
+    test("outreach: a short reply needs no opt-out line and may use the saved sample link", () => assert.deepEqual(J.outreach.check("Hi Beta Cafe, here is the preview: https://u.github.io/beta/ . Tell me what you would change.", ctx).why, []));
+    test("outreach: a link that is not the cafe's or the sample is rejected", () => assert.ok(J.outreach.check("Hi Beta Cafe, see https://bit.ly/xyz for details. Tell me what you think.", ctx).why.some(w => /link/.test(w))));
+    test("outreach: a first message still needs the opt-out line", () => assert.ok(J.outreach.check("Hi Beta Cafe, we make websites for cafes like yours and would love to help. Message me back if you are interested.", { cafe: "Beta Cafe" }).why.some(w => /opt-out/.test(w))));
+    J.store = old;
+  })();
+
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

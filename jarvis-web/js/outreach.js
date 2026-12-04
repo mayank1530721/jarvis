@@ -20,7 +20,8 @@
   // draft: text; ctx: { cafe, audit (result of J.sitecheck), offer (text the user wrote: prices/terms allowed in the message) }
   function check(draft, ctx) {
     ctx = ctx || {}; var d = String(draft || ""), why = [], audit = ctx.audit, problems = audit && audit.reachable ? audit.problems.join(" | ") : "";
-    if (d.trim().length < 60) why.push("The message is too short to be a real pitch.");
+    var isReply = ctx.kind === "reply";
+    if (d.trim().length < (isReply ? 25 : 60)) why.push("The message is too short.");
     if (d.length > 700) why.push("The message is too long for a first message (keep it under 700 characters).");
     if (/\[[^\]]*\]|\{\{|\}\}|<[a-z ]+>|\bXXX+\b|lorem ipsum|\bTODO\b|\bYOUR NAME\b/i.test(d)) why.push("It still has a placeholder such as [Name] that was never filled in.");
     if (ctx.cafe && norm(d).indexOf(norm(ctx.cafe)) < 0) why.push("It does not use the cafe's name (" + ctx.cafe + "), so it looks like a mass message.");
@@ -31,8 +32,10 @@
     (d.match(/\d[\d,.]*/g) || []).forEach(function (n) { var k = n.replace(/[,.]+$/, ""); if (allowed.indexOf(norm(k)) < 0 && norm((ctx.offer || "") + " " + found).indexOf(norm(k)) < 0) why.push("It contains the number " + k + ", which was not given by you or found in the audit. Remove it or have the user supply it."); });
     if (HYPE.test(d)) why.push("It makes a guarantee or uses pressure/hype wording (" + (HYPE.exec(d) || [""])[0] + "). Cafes ignore this and platforms flag it.");
     if (FAKE_TIES.test(d)) why.push("It implies a past meeting or visit that did not happen (" + (FAKE_TIES.exec(d) || [""])[0] + ").");
-    if (!/(reply|message (me|us|back)|get in touch|let me know|interested|happy to|dm)/i.test(d)) why.push("It has no clear, easy next step (ask them to reply).");
-    if (!/(no worries|no pressure|not interested|feel free to ignore|ignore this|if not)/i.test(d)) why.push("It has no polite opt-out line (for example 'no worries if it is not for you').");
+    if (!/(reply|message (me|us|back)|get in touch|let me know|tell me|send me|call me|whatsapp|would you like|want me to|shall we|interested|happy to|dm)/i.test(d)) why.push("It has no clear, easy next step (ask them to reply).");
+    if (!isReply && !/(no worries|no pressure|not interested|feel free to ignore|ignore this|if not)/i.test(d)) why.push("It has no polite opt-out line (for example 'no worries if it is not for you').");
+    var okLinks = (ctx.links || []).map(function (u) { return String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, ""); });
+    (d.match(/(?:https?:\/\/|www\.)[^\s)>\]"']+/gi) || []).forEach(function (u) { var k = u.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[.,;!?]+$/, "").replace(/\/+$/, ""); if (!okLinks.some(function (o) { return o && (k === o || k.indexOf(o) === 0 || o.indexOf(k) === 0); })) why.push("It contains a link (" + u + ") that is not the cafe's own website or the sample preview saved for this lead."); });
     if (emojiCount(d) > 2) why.push("It uses too many emojis for a business message.");
     return { ok: why.length === 0, why: why };
   }

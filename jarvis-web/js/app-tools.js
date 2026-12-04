@@ -181,7 +181,7 @@
   const LEAD_TOOLS = { read: [LEAD_READ], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, LEAD_UPDATE] };
   const OUTREACH_TOOLS = [
     { type: "function", function: { name: "outreach_check", description: "REQUIRED before you show the user any sales message to a cafe. Pass the draft, the cafe name, the cafe's website (if you are talking about it) and any prices or terms the USER gave you. It returns PASS or a list of reasons to fix. Rewrite and check again until it passes. It never sends anything.",
-        parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." } }, required: ["draft", "cafe"] } } }
+        parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." }, kind: { type: "string", description: "first (default, a first message) or reply (answering a cafe that wrote back)" }, lead_id: { type: "string", description: "The lead id, so its saved sample-site link is allowed in the message" } }, required: ["draft", "cafe"] } } }
   ];
   const toolsFor = id => TOOLS.concat((id === "jarvis" && switchTargets().length) ? [SWITCH_TOOL()] : [], ((id === "jarvis" || id === "friday") && uplikaKey()) ? UPLIKA_TOOLS : [], (id === "friday" && uplikaKey() && handsToken()) ? [CLIPS_TOOL, VIDEO_TOOL] : [], (id === "ultron" && ghToken()) ? GH_TOOLS : [], (id === "ultron" && handsToken()) ? HANDS_TOOLS : [], ((id === "vision" || id === "ultron") && handsToken()) ? CLIP_TOOLS : [], (id === "vision" || id === "jarvis") ? RESEARCH_TOOLS : [], id === "friday" ? OUTREACH_TOOLS.concat(LEAD_TOOLS.friday) : [], id === "vision" ? [LEAD_READ, LEAD_ADD] : [], id === "jarvis" ? LEAD_TOOLS.read : [],
     consultTargets(id).length ? [consultTool(id)] : []);
@@ -263,19 +263,20 @@
       if (a.status) { if (!["found", "audited", "drafted", "dead"].includes(a.status)) return "Only the user can mark a lead pitched, replied or sold. You may set found, audited, drafted or dead."; patch.status = a.status; }
       if (a.draft) {
         if (!(S.passedDrafts || []).includes(String(a.draft).trim())) return "That draft has not passed outreach_check, so it was not saved. Run outreach_check on this exact text first.";
-        patch.draft = a.draft; patch.status = "drafted";
+        patch.draft = a.draft; if (x.status !== "replied") patch.status = "drafted";
       }
       J.leads.update(x.id, patch); logActivity("Updated lead: " + x.name, S.acting || S.agent);
       return "Saved for " + x.name + ". The user sees it in /batch.";
     },
-    outreach_check: async ({ draft, cafe, website, offer }) => {
+    outreach_check: async ({ draft, cafe, website, offer, kind, lead_id }) => {
       let audit = null;
       if (website) {
         let k = ""; try { k = new URL(/^https?:/i.test(website) ? website : "https://" + website).hostname.replace(/^www\./, ""); } catch (e) { k = ""; }
         audit = (S.audits || {})[k] || null;
         if (!audit && k) { audit = await J.sitecheck.audit(website, u => J.build.fetchHtml(u)); (S.audits = S.audits || {})[k] = audit; }
       }
-      const r = J.outreach.check(draft, { cafe, audit, offer });
+      const lead = lead_id ? J.leads.get(String(lead_id)) : null;
+      const r = J.outreach.check(draft, { cafe, audit, offer, kind, links: [website, lead && lead.website, lead && lead.sample].filter(Boolean) });
       logActivity("Checked a message to " + String(cafe).slice(0, 40) + (r.ok ? ": passed" : ": " + r.why.length + " problem(s)"), S.acting || S.agent);
       if (r.ok) { S.passedDrafts = (S.passedDrafts || []).concat(String(draft).trim()).slice(-30); }
       return r.ok ? "PASS. You may show this to the user as a DRAFT. Remind them to read it and send it themselves; you have not sent anything." : "FAILED. Fix these and check again before showing the user:\n- " + r.why.join("\n- ");

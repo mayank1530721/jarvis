@@ -22,7 +22,7 @@
       ex.updated = now; save(l); return { lead: ex, created: false };
     }
     var lead = { id: "L" + now.toString(36) + Math.random().toString(36).slice(2, 5), name: name, city: clean(d.city, 60), website: clean(d.website, 200), instagram: clean(d.instagram, 120), phone: clean(d.phone, 40),
-      source: clean(d.source, 200), notes: clean(d.notes, 400), status: "found", score: null, problems: [], opportunities: [], draft: "", history: [{ at: now, status: "found" }], added: now, updated: now };
+      source: clean(d.source, 200), notes: clean(d.notes, 400), reply: "", sample: "", status: "found", score: null, problems: [], opportunities: [], draft: "", history: [{ at: now, status: "found" }], added: now, updated: now };
     l.unshift(lead); save(l); return { lead: lead, created: true };
   }
   function get(id) { return all().filter(function (x) { return x.id === id; })[0] || null; }
@@ -30,16 +30,16 @@
   function update(id, patch) {
     var l = all(), x = l.filter(function (y) { return y.id === id; })[0]; if (!x) throw new Error("No such lead.");
     if (patch.status) { if (STATUSES.indexOf(patch.status) < 0) throw new Error("Status must be one of: " + STATUSES.join(", ")); if (patch.status !== x.status) { x.status = patch.status; x.history.push({ at: Date.now(), status: patch.status }); } }
-    ["notes", "draft", "website", "instagram", "phone", "city"].forEach(function (k) { if (patch[k] != null) x[k] = clean(patch[k], k === "draft" ? 900 : k === "notes" ? 400 : 200); });
+    ["notes", "draft", "website", "instagram", "phone", "city", "reply", "sample"].forEach(function (k) { if (patch[k] != null) x[k] = clean(patch[k], k === "draft" || k === "reply" ? 900 : k === "notes" ? 400 : 200); });
     if (patch.audit) { x.score = patch.audit.score; x.problems = (patch.audit.problems || []).slice(0, 10); x.opportunities = (patch.audit.opportunities || []).slice(0, 10); if (x.status === "found") { x.status = "audited"; x.history.push({ at: Date.now(), status: "audited" }); } }
     x.updated = Date.now(); save(l); return x;
   }
   function remove(id) { save(all().filter(function (x) { return x.id !== id; })); }
   function list(status) { var l = all(); return status && status !== "all" ? l.filter(function (x) { return x.status === status; }) : l; }
   function counts() { var c = { total: 0 }; STATUSES.forEach(function (s) { c[s] = 0; }); all().forEach(function (x) { c.total++; c[x.status] = (c[x.status] || 0) + 1; }); return c; }
-  // Today's batch: leads that have a checked draft and have not been pitched, worst websites first (they need us most).
+  // Today's batch: cafes that wrote back come first (answer them quickly), then drafted pitches, worst websites first (they need us most).
   function batch(n) {
-    return all().filter(function (x) { return x.status === "drafted" && x.draft; }).sort(function (a, b) { return (a.score == null ? 101 : a.score) - (b.score == null ? 101 : b.score); }).slice(0, n || 20);
+    return all().filter(function (x) { return (x.status === "drafted" || x.status === "replied") && x.draft; }).sort(function (a, b) { var ra = a.status === "replied" ? 0 : 1, rb = b.status === "replied" ? 0 : 1; return ra - rb || (a.score == null ? 101 : a.score) - (b.score == null ? 101 : b.score); }).slice(0, n || 20);
   }
   function csv() {
     var cols = ["name", "city", "status", "score", "website", "instagram", "phone", "notes"];
