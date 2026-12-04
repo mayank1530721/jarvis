@@ -45,6 +45,7 @@
       row.appendChild(cp);
       const ig = J.leads.handle(x.instagram);
       if (ig) { const o = el("a", "", "Open Instagram"); o.href = "https://instagram.com/" + ig; o.target = "_blank"; o.rel = "noopener noreferrer"; o.style.cssText = "align-self:center;font-size:12px"; row.appendChild(o); }
+      if (x.convId && x.draft && !x.needs && x.status === "replied") { const sv = el("button", "primary", "Send via Uplika"); sv.type = "button"; sv.onclick = async () => { sv.disabled = true; sv.textContent = "Sending..."; const r = await sendReply(J.leads.get(x.id), "tap"); add("sys", r); renderLeads(); }; row.appendChild(sv); }
       if (x.status === "drafted") { const m = el("button", "primary", "I sent it"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { status: "pitched" }); logActivity("Marked " + x.name + " as pitched", S.agent); renderLeads(); }; row.appendChild(m); }
       if (x.status === "replied") { const m = el("button", "primary", "I sent the reply"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { draft: "", reply: "", needs: "" }); logActivity("Replied to " + x.name, S.agent); renderLeads(); }; row.appendChild(m); }
       c.appendChild(row);

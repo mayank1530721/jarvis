@@ -27,6 +27,10 @@
   function explain(status, body) {
     var code = body && (body.code || (body.error && body.error.code) || (typeof body.error === "string" ? body.error : ""));
     var msg = body && (body.message || (body.error && body.error.message));
+    if (code === "window_closed") return "The 24-hour window is closed: Instagram only lets a business message someone within 24 hours of their last message. Wait for them to write again.";
+    if (code === "thread_owned_elsewhere") return "Another app (or the Instagram inbox) controls this conversation, so Uplika cannot send. Reply from there.";
+    if (code === "dm_access_disabled") return "Message access for connected tools is turned off in the Instagram app (Settings > Messages and story replies > Message controls > Connected tools).";
+    if (status === 403 && /scope|permission|forbidden/i.test(String(msg || code))) return "This API key is not allowed to read or send messages. Create a key that includes messaging access in the Uplika dashboard (or ask Uplika support to add it).";
     if (status === 401 || status === 403) return "Uplika rejected the API key. Check it in Settings (create a new one under API Keys in the Uplika dashboard).";
     if (code === "reconsent_required") return "That channel needs to be reconnected at https://uplika.com/dashboard/connections.";
     if (status === 429) return "Uplika says slow down (rate limit). Try again in a minute.";
@@ -49,6 +53,33 @@
     return body;
   }
 
+  // ---- inbox (docs: uplika.com/en/docs/inbox). Message fields are read defensively because the page does not list them. ----
+  function msgText(m) { return String((m && (m.text || m.body || m.content || (m.message && m.message.text))) || "").trim(); }
+  function msgFromThem(m) {
+    if (!m) return false;
+    if (m.fromMe === true || m.isFromMe === true || m.outbound === true) return false;
+    if (m.fromMe === false || m.isFromMe === false || m.inbound === true || m.outbound === false) return true;
+    var d = String(m.direction || m.role || m.sender || m.from || m.author || "").toLowerCase();
+    if (/(out|business|page|agent|self|account|assistant|brand|me\b)/.test(d)) return false;
+    return /(in|contact|user|customer|them|recipient|lead)/.test(d);
+  }
+  // The newest message the other person wrote: { id, text, at } or null.
+  function incoming(conv) {
+    var ms = conv && Array.isArray(conv.messages) ? conv.messages : [], last = null;
+    for (var i = 0; i < ms.length; i++) if (msgFromThem(ms[i]) && msgText(ms[i])) last = ms[i];
+    return last ? { id: String(last.id || last.mid || last.createdAt || msgText(last).slice(0, 30)), text: msgText(last), at: last.createdAt || last.sentAt || last.at || "" } : null;
+  }
+  function contactHandle(conv) {
+    var c = (conv && (conv.contact || conv.participant || conv.user)) || {};
+    return String(c.username || c.handle || c.instagram || c.igUsername || conv.username || conv.handle || "").toLowerCase().replace(/^@/, "");
+  }
+  function windowOpen(conv) { return conv && conv.window ? conv.window.open !== false : true; }
+  async function conversations(key, q) {
+    var body = await call(key, "GET", "/conversations?" + (q || "kind=dm&unanswered=1&limit=50"));
+    return list(body).filter(function (c) { return c && c.id; });
+  }
+  async function conversation(key, id) { var b = await call(key, "GET", "/conversations/" + encodeURIComponent(id)); return b && b.data ? b.data : b; }
+  async function sendMessage(key, id, text) { return call(key, "POST", "/conversations/" + encodeURIComponent(id) + "/messages", { text: String(text) }); }
   async function accounts(key) { return normalizeAccounts(await call(key, "GET", "/accounts")); }
   async function publish(key, content, accountIds) { return call(key, "POST", "/posts", { content: content, accountIds: accountIds }); }
 
@@ -79,6 +110,6 @@
     return active.filter(function (a) { return w.indexOf(a.id.toLowerCase()) >= 0 || w.indexOf(a.platform.toLowerCase()) >= 0 || w.indexOf(a.handle.toLowerCase().replace(/^@/, "")) >= 0; });
   }
 
-  J.uplika = { BASE: BASE, relay: "", base: base, normalizeAccounts: normalizeAccounts, explain: explain, resolve: resolve, accounts: accounts, publish: publish, publishVideo: publishVideo, videoType: videoType };
+  J.uplika = { incoming: incoming, contactHandle: contactHandle, windowOpen: windowOpen, conversations: conversations, conversation: conversation, sendMessage: sendMessage, BASE: BASE, relay: "", base: base, normalizeAccounts: normalizeAccounts, explain: explain, resolve: resolve, accounts: accounts, publish: publish, publishVideo: publishVideo, videoType: videoType };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

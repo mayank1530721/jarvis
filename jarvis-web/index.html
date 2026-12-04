@@ -238,6 +238,13 @@
 <dialog id="leadsDlg">
   <h3 id="leadsTitle">Leads</h3>
   <small id="leadsCounts"></small>
+  <div id="inboxBar" style="border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;font-size:12px;display:flex;flex-direction:column;gap:5px">
+    <div><button id="inCheck" type="button">Check Uplika replies now</button></div>
+    <label style="display:flex;gap:6px;align-items:center"><input id="inWatch" type="checkbox" style="width:auto"> Check for replies every 5 minutes while Jarvis is open</label>
+    <label style="display:flex;gap:6px;align-items:center"><input id="inAuto" type="checkbox" style="width:auto"> Let FRIDAY send safe replies by herself (off = you tap Send first)</label>
+    <label style="display:flex;gap:6px;align-items:center">Daily limit of sent messages <input id="inCap" type="number" min="1" max="100" style="width:64px"></label>
+    <small id="inboxMsg">Only cafes on this list are read or answered. Your other messages are ignored.</small>
+  </div>
   <select id="leadsFilter" style="margin:8px 0"><option value="all">All</option><option>found</option><option>audited</option><option>drafted</option><option>pitched</option><option>replied</option><option>sold</option><option>dead</option></select>
   <div id="leadsList" style="max-height:55vh;overflow:auto"></div>
   <div class="drow"><button id="leadsCsv" type="button">Export CSV</button><button class="primary" id="leadsClose" type="button">Close</button></div>
@@ -326,7 +333,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "nfc.js", "offer.js", "replies.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "nfc.js", "offer.js", "replies.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-inbox.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

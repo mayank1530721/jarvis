@@ -246,6 +246,7 @@
   async function handleCommand(text) {
     if (/^\s*\/preview\b/i.test(text)) { showBuild(); return true; }
     if (/^\s*(\/photos|(add|upload|manage|show) (my |the |some )?(photos|pictures))\W*$/i.test(text)) { showPhotos(); return true; }
+    if (/^\s*(\/pause|pause (all )?(auto|automatic )?(replies|sending)|stop (auto|automatic) (replies|sending))\W*$/i.test(text)) { pauseReplies(); return true; }
     if (/^\s*(\/offer|(edit|open|show|set|update) (my |the )?(offer|offer sheet|prices|price list))\W*$/i.test(text)) { showOffer(); return true; }
     if (/^\s*(\/nfc|(make|build|create) (an? )?(nfc|qr|tap) (card )?page)\W*$/i.test(text)) { openNfc(null); return true; }
     if (/^\s*(\/leads|(show|open) (me )?(the |my )?(leads|cafes|leads list))\W*$/i.test(text)) { showLeads("all"); return true; }

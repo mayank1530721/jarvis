@@ -262,8 +262,8 @@
       const x = J.leads.get(String(lead_id || "")); if (!x) return "No lead has that id. Use leads_list to see the ids.";
       const t = J.replies.triage(message, { filled: J.offer.filled(), hasPrices: J.offer.hasPrices(), faq: J.offer.get().faq });
       logActivity("Read " + x.name + "'s reply: " + t.action.toUpperCase() + " (" + t.intent + ")", S.acting || S.agent);
-      if (t.action === "stop") { J.leads.update(x.id, { status: "dead", reply: message, needs: "", draft: "" }); return "STOP. " + t.why[0] + " The lead is now marked dead and will not be contacted again. Write at most ONE short, polite goodbye (no pitch, no questions), run outreach_check with kind=reply, and show it to the user as an optional courtesy. Do not write anything else."; }
-      J.leads.update(x.id, { status: "replied", reply: message });
+      if (t.action === "stop") { J.leads.update(x.id, { status: "dead", reply: message, needs: "", draft: "", act: "stop" }); return "STOP. " + t.why[0] + " The lead is now marked dead and will not be contacted again. Write at most ONE short, polite goodbye (no pitch, no questions), run outreach_check with kind=reply, and show it to the user as an optional courtesy. Do not write anything else."; }
+      J.leads.update(x.id, { status: "replied", reply: message, act: t.action });
       const sheet = J.offer.forPrompt();
       if (t.action === "ask") return "ASK. " + t.why[0] + "\nWrite a SUGGESTED reply that uses only the offer sheet and verified facts, and leaves out anything you do not know (no invented prices or promises). Run outreach_check (kind=reply, lead_id). Then save it with leads_update including needs = the one exact question the owner must answer (for example: 'They ask the price for 2 outlets, what should I quote?'). Then tell the user, in one or two sentences, what you need from them. Do not present the draft as ready to send.\n\n" + sheet;
       return "AUTO. " + t.why[0] + "\nWrite the reply using ONLY the offer sheet and verified facts. Keep it short and friendly, answer exactly what they asked, end with one easy next step. Run outreach_check (kind=reply, lead_id). Then save it with leads_update with an empty needs. Tell the user it is ready to send as is.\n\n" + sheet;
@@ -279,7 +279,8 @@
         patch.draft = a.draft; if (x.status !== "replied") patch.status = "drafted";
       }
       J.leads.update(x.id, patch); logActivity("Updated lead: " + x.name, S.acting || S.agent);
-      return "Saved for " + x.name + ". The user sees it in /batch.";
+      const auto = patch.draft ? await maybeAutoSend(x.id) : "";
+      return "Saved for " + x.name + ". The user sees it in /batch." + auto;
     },
     outreach_check: async ({ draft, cafe, website, offer, kind, lead_id }) => {
       let audit = null;

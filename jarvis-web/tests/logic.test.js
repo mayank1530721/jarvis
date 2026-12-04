@@ -1329,5 +1329,23 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     J.store = old;
   })();
 
+  // ---- uplika inbox helpers ----
+  (function () {
+    const conv = { id: "c1", contact: { username: "@Brew_Hub" }, window: { open: true }, messages: [{ id: "m1", direction: "outbound", text: "Hi" }, { id: "m2", direction: "inbound", text: "How much?" }, { id: "m3", direction: "outbound", text: "Sure" }] };
+    test("uplika: finds the newest message the cafe wrote, whatever the direction field is called", () => {
+      assert.equal(J.uplika.incoming(conv).text, "How much?");
+      assert.equal(J.uplika.incoming({ messages: [{ id: 1, fromMe: true, text: "a" }, { id: 2, fromMe: false, text: "b" }] }).text, "b");
+      assert.equal(J.uplika.incoming({ messages: [{ id: 1, role: "contact", body: "hello" }] }).text, "hello");
+      assert.equal(J.uplika.incoming({ messages: [{ id: 1, direction: "out", text: "only us" }] }), null);
+      assert.equal(J.uplika.incoming({}), null);
+    });
+    test("uplika: contact handle is normalised and the 24h window is read", () => { assert.equal(J.uplika.contactHandle(conv), "brew_hub"); assert.equal(J.uplika.windowOpen(conv), true); assert.equal(J.uplika.windowOpen({ window: { open: false } }), false); assert.equal(J.uplika.windowOpen({}), true); });
+    test("uplika: window_closed and a missing messaging scope get clear explanations", () => { assert.match(J.uplika.explain(403, { code: "window_closed" }), /24-hour/); assert.match(J.uplika.explain(403, { message: "missing scope messages:write" }), /messaging access/); assert.match(J.uplika.explain(403, {}), /rejected the API key/); });
+    const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); } };
+    const l = J.leads.add({ name: "Brew Hub", instagram: "https://instagram.com/brew_hub/" }).lead;
+    test("leads: a conversation is matched to a lead by Instagram handle only", () => { assert.equal(J.leads.byHandle("@Brew_Hub").id, l.id); assert.equal(J.leads.byHandle("someone_else"), null); assert.equal(J.leads.byHandle(""), null); });
+    J.store = old;
+  })();
+
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();
