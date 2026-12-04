@@ -12,6 +12,7 @@
     sel.onchange = () => { J.leads.update(x.id, { status: sel.value }); renderLeads(); }; top.appendChild(sel);
     c.appendChild(top);
     if (x.website) { const a = el("a", "", x.website); a.href = /^https?:/i.test(x.website) ? x.website : "https://" + x.website; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
+    if (x.segment || x.reviews || x.rating || x.signals) { const sg = el("small", "", [x.segment ? "Type: " + x.segment.replace("_", " ") : "", x.reviews ? x.reviews + " reviews" : "", x.rating ? "rating " + x.rating : "", x.signals ? "Evidence: " + x.signals : ""].filter(Boolean).join(" · ")); c.appendChild(sg); }
     if (x.problems && x.problems.length) { const p = el("small", "", "Verified problems: " + x.problems.join("; ")); c.appendChild(p); }
     if (x.opportunities && x.opportunities.length) { const p = el("small", "", "Chances: " + x.opportunities.join("; ")); c.appendChild(p); }
     if (x.needs) {
@@ -90,6 +91,19 @@
   };
 
   // ---------- offer sheet ----------
-  function showOffer() { const o = J.offer.get(); $("oSender").value = o.sender; $("oPrices").value = o.prices; $("oIncluded").value = o.included; $("oFaq").value = o.faq; $("offerDlg").showModal(); }
+  function showOffer() { const o = J.offer.get(); $("oProduct").value = o.product; $("oSender").value = o.sender; $("oPrices").value = o.prices; $("oIncluded").value = o.included; $("oFaq").value = o.faq; $("offerDlg").showModal(); }
   $("oCancel").onclick = () => $("offerDlg").close();
-  $("oSave").onclick = () => { J.offer.set({ sender: $("oSender").value, prices: $("oPrices").value, included: $("oIncluded").value, faq: $("oFaq").value }); $("offerDlg").close(); add("sys", J.offer.filled() ? "Offer sheet saved. FRIDAY will answer cafes from it and ask you only about what it does not cover." : "Offer sheet is empty, so FRIDAY will ask you about every price or terms question."); };
+  $("oSave").onclick = () => { J.offer.set({ product: $("oProduct").value, sender: $("oSender").value, prices: $("oPrices").value, included: $("oIncluded").value, faq: $("oFaq").value }); $("offerDlg").close(); add("sys", J.offer.filled() ? "Offer sheet saved. FRIDAY will answer cafes from it and ask you only about what it does not cover." : "Offer sheet is empty, so FRIDAY will ask you about every price or terms question."); };
+
+  // ---------- hunt: find cafes -> rank -> draft a different pitch for each ----------
+  async function runHunt(desc) {
+    if (S.busy) { add("sys", "Jarvis is busy right now. Try again in a moment."); return; }
+    const before = new Set(J.leads.list().map(x => x.id));
+    add("sys", "On it. VISION will search and rank cafes, then FRIDAY drafts a different pitch for each. You review and send them yourself from /batch.");
+    await send("Find cafes for me to pitch. My description: " + String(desc).slice(0, 300) + ". Follow your FINDING CAFES rules. Aim for about 8 to 10 real cafes. Save each with leads_add (segment and evidence only if you actually read it), run site_audit on each website, then give a short ranked list, best targets first, with the one-line reason for each.", "vision");
+    const fresh = J.leads.list().filter(x => !before.has(x.id) && !x.draft && x.status !== "dead").slice(0, 8);
+    if (!fresh.length) { add("sys", "No new cafes were saved, so there is nothing for FRIDAY to draft yet. Try describing the city and the kind of cafe again."); return; }
+    await send("Draft a pitch for each of these new leads, one at a time, each message different and built from that lead's own data (use leads_list): " + fresh.map(x => x.name + " (lead id " + x.id + ")").join("; ") + ". Follow your PITCH STRATEGY. For each one: outreach_check with its lead_id until it passes, then leads_update to save it. Do not send anything.", "friday");
+    const ready = J.leads.batch(20).length;
+    add("sys", ready ? ready + " message(s) are ready. Type /batch to review, copy and send them yourself." : "FRIDAY did not save any drafts. Open /leads to see what is missing.");
+  }

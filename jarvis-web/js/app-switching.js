@@ -246,6 +246,8 @@
   async function handleCommand(text) {
     if (/^\s*\/preview\b/i.test(text)) { showBuild(); return true; }
     if (/^\s*(\/photos|(add|upload|manage|show) (my |the |some )?(photos|pictures))\W*$/i.test(text)) { showPhotos(); return true; }
+    const hunt = /^\s*\/hunt\s+(.+)$/is.exec(text) || (S.agent === "jarvis" && /\b(find|search|look for|hunt for|get me|search for)\b[^.?!]{0,50}\b(cafes?|caf\u00e9s?|coffee shops?|restaurants?)\b/i.test(text) ? [0, text] : null);
+    if (hunt) { runHunt(hunt[1]); return true; }
     if (/^\s*(\/pause|pause (all )?(auto|automatic )?(replies|sending)|stop (auto|automatic) (replies|sending))\W*$/i.test(text)) { pauseReplies(); return true; }
     if (/^\s*(\/offer|(edit|open|show|set|update) (my |the )?(offer|offer sheet|prices|price list))\W*$/i.test(text)) { showOffer(); return true; }
     if (/^\s*(\/nfc|(make|build|create) (an? )?(nfc|qr|tap) (card )?page)\W*$/i.test(text)) { openNfc(null); return true; }

@@ -1347,5 +1347,25 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     J.store = old;
   })();
 
+  // ---- hunt: segments, product text, lead-aware pitch checks ----
+  (function () {
+    const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); } };
+    const nw = J.leads.add({ name: "Fresh Cup", city: "Amravati", segment: "new", signals: "opened Oct 2026 (instagram post)" }).lead, plain = J.leads.add({ name: "Old Cafe", segment: "other" }).lead;
+    test("leads: segment and evidence are stored", () => { assert.equal(nw.segment, "new"); assert.match(nw.signals, /Oct 2026/); });
+    test("offer: product knowledge is built in, editable, and reaches FRIDAY's prompt without counting as prices", () => { assert.match(J.offer.forPrompt(), /NFC card/); assert.equal(J.offer.filled(), false); J.offer.set({ product: "Custom text", prices: "Rs 499" }); assert.match(J.offer.forPrompt(), /Custom text/); assert.equal(J.offer.hasPrices(), true); });
+    const pitch = "Hi Fresh Cup, congratulations on opening in Amravati! Guests can tap our card while they wait and leave a Google review in one tap. Message me back if you are curious. No worries if not.";
+    test("outreach: 'newly opened' is allowed only for a lead with saved evidence", () => { assert.deepEqual(J.outreach.check(pitch, { cafe: "Fresh Cup", lead: nw }).why, []); assert.ok(J.outreach.check(pitch.replace("Fresh Cup", "Old Cafe"), { cafe: "Old Cafe", lead: plain }).why.some(w => /newly opened/.test(w))); });
+    test("outreach: claims about few reviews or being busy need saved data", () => {
+      const few = "Hi Old Cafe, you have few reviews on Google, and our card fixes that. Message me back. No worries if not.";
+      assert.ok(J.outreach.check(few, { cafe: "Old Cafe", lead: plain }).why.some(w => /few or low reviews/.test(w)));
+      assert.deepEqual(J.outreach.check(few, { cafe: "Old Cafe", lead: { reviews: "14" } }).why, []);
+      const busy = "Hi Old Cafe, you are always so busy that ordering from the table would help. Message me back. No worries if not.";
+      assert.ok(J.outreach.check(busy, { cafe: "Old Cafe", lead: plain }).why.some(w => /busy or crowded/.test(w)));
+      assert.deepEqual(J.outreach.check(busy, { cafe: "Old Cafe", lead: { segment: "busy_premium", signals: "800 reviews, 4.5 stars" } }).why, []);
+    });
+    test("outreach: a review count saved on the lead may appear in the message", () => assert.deepEqual(J.outreach.check("Hi Old Cafe, I saw you have 14 Google reviews, and our card makes it easy for guests to add more. Message me back. No worries if not.", { cafe: "Old Cafe", lead: { reviews: "14" } }).why, []));
+    J.store = old;
+  })();
+
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();
