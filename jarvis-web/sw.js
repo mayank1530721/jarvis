@@ -1,9 +1,9 @@
 // Keeps the Jarvis page available offline.
 // Online: always fetch the newest file and refresh the saved copy. Offline: use the saved copy.
-const CACHE = "jarvis-page-v56";
+const CACHE = "jarvis-page-v57";
 const SHELL = [
   "./", "./index.html", "./css/theme.css", "./css/app.css",
-  "./js/util.js", "./js/agents.js", "./js/intent.js", "./js/council.js", "./js/uplika.js", "./js/github.js", "./js/history.js", "./js/photos.js", "./js/sitecheck.js", "./js/outreach.js", "./js/leads.js", "./js/hands.js", "./js/research.js", "./js/memory.js", "./js/tasks.js", "./js/mission.js", "./js/rulebooks.js", "./js/build.js", "./js/lively.js", "./js/vault.js", "./js/voice.js", "./js/model.js", "./js/cores.js", "./js/app-config.js", "./js/app-state.js", "./js/app-chat-ui.js", "./js/app-panels.js", "./js/app-tasks.js", "./js/app-leads.js", "./js/app-core.js", "./js/app-tools.js", "./js/app-memory-missions.js", "./js/app-prompts.js", "./js/app-switching.js", "./js/app-send.js", "./js/app-settings.js", "./js/app-dialogs.js", "./js/app.js"
+  "./js/util.js", "./js/agents.js", "./js/intent.js", "./js/council.js", "./js/uplika.js", "./js/github.js", "./js/history.js", "./js/photos.js", "./js/sitecheck.js", "./js/outreach.js", "./js/leads.js", "./js/nfc.js", "./js/hands.js", "./js/research.js", "./js/memory.js", "./js/tasks.js", "./js/mission.js", "./js/rulebooks.js", "./js/build.js", "./js/lively.js", "./js/vault.js", "./js/voice.js", "./js/model.js", "./js/cores.js", "./js/app-config.js", "./js/app-state.js", "./js/app-chat-ui.js", "./js/app-panels.js", "./js/app-tasks.js", "./js/app-leads.js", "./js/app-core.js", "./js/app-tools.js", "./js/app-memory-missions.js", "./js/app-prompts.js", "./js/app-switching.js", "./js/app-send.js", "./js/app-settings.js", "./js/app-dialogs.js", "./js/app.js"
 ];
 
 self.addEventListener("install", e => {

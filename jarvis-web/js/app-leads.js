@@ -42,6 +42,7 @@
       if (x.status === "replied") { const m = el("button", "primary", "I sent the reply"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { draft: "", reply: "" }); logActivity("Replied to " + x.name, S.agent); renderLeads(); }; row.appendChild(m); }
       c.appendChild(row);
     }
+    if (!batch && x.status !== "dead") { const nb = el("button", "", "Build NFC card page"); nb.type = "button"; nb.style.alignSelf = "flex-start"; nb.onclick = () => { $("leadsDlg").close(); openNfc(x); }; c.appendChild(nb); }
     if (!batch) { const rm = el("button", "", "Remove"); rm.type = "button"; rm.style.alignSelf = "flex-start"; rm.onclick = () => { if (confirm("Remove " + x.name + " from the list?")) { J.leads.remove(x.id); renderLeads(); } }; c.appendChild(rm); }
     return c;
   }
@@ -59,3 +60,23 @@
   $("leadsFilter").onchange = renderLeads;
   $("leadsClose").onclick = () => $("leadsDlg").close();
   $("leadsCsv").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([J.leads.csv()], { type: "text/csv" })); a.download = "leads.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+
+  // ---------- NFC card page ----------
+  let nfcLead = "";
+  function openNfc(lead) {
+    nfcLead = lead ? lead.id : "";
+    const v = (id, x) => { $(id).value = x || ""; };
+    v("nName", lead && lead.name); v("nCity", lead && lead.city); v("nTag", ""); v("nReview", ""); v("nMaps", ""); v("nInsta", lead && lead.instagram); v("nWa", ""); v("nPhone", lead && lead.phone); v("nMenu", ""); $("nOrder").checked = false; $("nMsg").textContent = "";
+    $("nfcDlg").showModal();
+  }
+  $("nCancel").onclick = () => $("nfcDlg").close();
+  $("nBuild").onclick = () => {
+    let r;
+    try { r = J.nfc.page({ name: $("nName").value, city: $("nCity").value, tagline: $("nTag").value, color: $("nColor").value, review: $("nReview").value, maps: $("nMaps").value, instagram: $("nInsta").value, whatsapp: $("nWa").value, phone: $("nPhone").value, menuText: $("nMenu").value, ordering: $("nOrder").checked }); }
+    catch (e) { $("nMsg").textContent = e.message; return; }
+    const name = $("nName").value.trim() + " card";
+    const b = { leadId: "", name, goal: "NFC card page", html: r.html, issues: [], sources: [], skipped: false, date: new Date().toISOString().slice(0, 10) };
+    store.set("jarvis.lastBuild", b); $("nfcDlg").close();
+    add("sys", "NFC card page built" + (r.items ? " with " + r.items + " menu items" : "") + (r.ordering ? " and table ordering" : "") + "." + (r.warnings.length ? " Check: " + r.warnings.join(" ") : "") + " Save it to GitHub as a public repository to get the link. For table ordering, put ?table=1, ?table=2 ... at the end of the link on each table's card or QR.");
+    showBuild(b);
+  };

@@ -246,6 +246,7 @@
   async function handleCommand(text) {
     if (/^\s*\/preview\b/i.test(text)) { showBuild(); return true; }
     if (/^\s*(\/photos|(add|upload|manage|show) (my |the |some )?(photos|pictures))\W*$/i.test(text)) { showPhotos(); return true; }
+    if (/^\s*(\/nfc|(make|build|create) (an? )?(nfc|qr|tap) (card )?page)\W*$/i.test(text)) { openNfc(null); return true; }
     if (/^\s*(\/leads|(show|open) (me )?(the |my )?(leads|cafes|leads list))\W*$/i.test(text)) { showLeads("all"); return true; }
     if (/^\s*(\/batch|(show|open|give me) (me )?(the |my )?(today'?s |daily )?(batch|messages to send))\W*$/i.test(text)) { showLeads("batch"); return true; }
     if (/^\s*(\/history|show (me )?(the )?(history|changes))\W*$/i.test(text)) { showHistory(); return true; }

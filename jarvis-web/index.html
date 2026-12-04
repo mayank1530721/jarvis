@@ -208,6 +208,24 @@
   <div class="drow"><button id="postNo" type="button">Cancel</button><button class="primary" id="postYes" type="button">Post now</button></div>
 </dialog>
 
+<dialog id="nfcDlg">
+  <h3>NFC / QR card page</h3>
+  <small>One mobile page for the cafe's tap card: review, Instagram, WhatsApp, call, directions and an optional menu with table ordering that goes to the cafe on WhatsApp. Everything you type is used as written; nothing is guessed.</small>
+  <label>Cafe name</label><input id="nName" maxlength="60">
+  <label>City (optional)</label><input id="nCity" maxlength="40">
+  <label>One-line tagline (optional)</label><input id="nTag" maxlength="90">
+  <label>Brand colour</label><input id="nColor" type="color" value="#b4572b" style="height:36px">
+  <label>Google review link (the main button; from their Google Business profile)</label><input id="nReview" placeholder="https://g.page/r/.../review">
+  <label>Directions link (Google Maps share link, optional)</label><input id="nMaps">
+  <label>Instagram (link or @name)</label><input id="nInsta">
+  <label>WhatsApp number with country code (for chat and orders)</label><input id="nWa" placeholder="919876543210">
+  <label>Phone to call (optional)</label><input id="nPhone">
+  <label>Menu (optional): a heading line, then "Item - price" lines</label>
+  <textarea id="nMenu" style="min-height:120px" placeholder="Coffee&#10;Cold Coffee - 120&#10;Cappuccino - 150&#10;Snacks&#10;Sandwich - 90"></textarea>
+  <label style="display:flex;gap:8px;align-items:center"><input id="nOrder" type="checkbox" style="width:auto"> Let customers order from the table (sends the order to the cafe's WhatsApp; each table's card uses ?table=5 at the end of the link)</label>
+  <small id="nMsg"></small>
+  <div class="drow"><button id="nCancel" type="button">Cancel</button><button class="primary" id="nBuild" type="button">Build page</button></div>
+</dialog>
 <dialog id="leadsDlg">
   <h3 id="leadsTitle">Leads</h3>
   <small id="leadsCounts"></small>
@@ -299,7 +317,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "nfc.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

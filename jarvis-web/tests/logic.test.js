@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1302,6 +1302,17 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     test("outreach: a link that is not the cafe's or the sample is rejected", () => assert.ok(J.outreach.check("Hi Beta Cafe, see https://bit.ly/xyz for details. Tell me what you think.", ctx).why.some(w => /link/.test(w))));
     test("outreach: a first message still needs the opt-out line", () => assert.ok(J.outreach.check("Hi Beta Cafe, we make websites for cafes like yours and would love to help. Message me back if you are interested.", { cafe: "Beta Cafe" }).why.some(w => /opt-out/.test(w))));
     J.store = old;
+  })();
+
+  // ---- NFC page ----
+  (function () {
+    const menu = "Coffee\nCold Coffee - 120\nCappuccino: Rs. 150\nSnacks\nSandwich 90/-\nnotes about us";
+    test("nfc: menu text becomes categories, names and prices", () => { const m = J.nfc.parseMenu(menu); assert.deepEqual(m.map(x => [x.cat, x.name, x.price]), [["Coffee", "Cold Coffee", 120], ["Coffee", "Cappuccino", 150], ["Snacks", "Sandwich", 90]]); });
+    const r = J.nfc.page({ name: "Mo <Cafe>", city: "Amravati", review: "https://g.page/r/abc/review", instagram: "@mocafe", whatsapp: "+91 98765 43210", phone: "9876543210", maps: "https://maps.app.goo.gl/x", menuText: menu, ordering: true, color: "#112233" });
+    test("nfc: a full page has every button and ordering", () => { assert.ok(r.ordering); assert.deepEqual(r.warnings, []); for (const k of ["g.page/r/abc/review", "instagram.com/mocafe", "wa.me/919876543210", "tel:+9876543210", "maps.app.goo.gl/x", "Send order", "--c:#112233"]) assert.ok(r.html.includes(k), k); });
+    test("nfc: cafe text is escaped, never raw HTML", () => { assert.ok(!r.html.includes("Mo <Cafe>")); assert.ok(r.html.includes("Mo &lt;Cafe&gt;")); });
+    test("nfc: non-Google review links and bad numbers are dropped with a warning, ordering turns off", () => { const x = J.nfc.page({ name: "A", review: "https://evil.example/r", whatsapp: "12", menuText: menu, ordering: true, maps: "javascript:alert(1)" }); assert.ok(!x.html.includes("evil.example")); assert.ok(!x.html.includes("javascript:")); assert.equal(x.ordering, false); assert.ok(x.warnings.length >= 3); });
+    test("nfc: the cafe name is required and the page is complete HTML", () => { assert.throws(() => J.nfc.page({}), /name/); assert.match(r.html, /^<!doctype html>[\s\S]*<\/html>$/); });
   })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
