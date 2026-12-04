@@ -15,29 +15,12 @@
     if (x.segment || x.reviews || x.rating || x.signals) { const sg = el("small", "", [x.segment ? "Type: " + x.segment.replace("_", " ") : "", x.reviews ? x.reviews + " reviews" : "", x.rating ? "rating " + x.rating : "", x.signals ? "Evidence: " + x.signals : ""].filter(Boolean).join(" · ")); c.appendChild(sg); }
     if (x.problems && x.problems.length) { const p = el("small", "", "Verified problems: " + x.problems.join("; ")); c.appendChild(p); }
     if (x.opportunities && x.opportunities.length) { const p = el("small", "", "Chances: " + x.opportunities.join("; ")); c.appendChild(p); }
-    if (x.needs) {
-      const nd = el("div"); nd.style.cssText = "border:1px solid #ffb347;border-radius:6px;padding:6px;font-size:12px"; nd.appendChild(el("b", "", "Needs you: ")); nd.appendChild(document.createTextNode(x.needs));
-      const ai = el("input"); ai.placeholder = "Your answer (for example: Rs 4999 for one outlet)"; ai.style.cssText = "width:100%;margin-top:4px";
-      const ab = el("button", "", "Send my answer to FRIDAY"); ab.type = "button"; ab.style.marginTop = "4px";
-      ab.onclick = () => { if (!ai.value.trim()) { ai.focus(); return; } $("leadsDlg").close(); send("About " + x.name + " (lead id " + x.id + "): my answer to your question is: \"" + ai.value.trim().slice(0, 300) + "\". Their message was: \"" + (x.reply || "").slice(0, 500) + "\". Update the reply draft using my answer, run outreach_check with kind=reply, offer set to my answer, and save it with leads_update with an empty needs.", "friday"); };
-      nd.append(ai, ab); c.appendChild(nd);
-    }
     if (x.sample) { const a = el("a", "", "Sample site: " + x.sample); a.href = x.sample; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
     if (!batch && x.status !== "sold" && x.status !== "dead") {
       const bs = el("button", "", x.sample ? "Rebuild sample site" : "Build sample site"); bs.type = "button"; bs.style.alignSelf = "flex-start";
       bs.title = "VISION researches this cafe, ULTRON builds a preview site. You review it, then Save to GitHub (public) to get a link.";
       bs.onclick = () => { $("leadsDlg").close(); runBuild("build a website for " + x.name + (x.city ? " " + x.city : "") + (x.website ? " " + x.website : "") + ". This is a SAMPLE redesign preview made for the owner, so put a small footer line saying 'Sample design preview'.", x.id); };
       c.appendChild(bs);
-    }
-    if (x.status === "pitched" || x.status === "replied") {
-      const r = el("textarea"); r.placeholder = "Paste what the cafe wrote back here"; r.value = x.reply || ""; r.style.cssText = "min-height:60px;font-size:12px"; r.onchange = () => J.leads.update(x.id, { reply: r.value }); c.appendChild(r);
-      const fr = el("button", "", "Draft a reply with FRIDAY"); fr.type = "button"; fr.style.alignSelf = "flex-start";
-      fr.onclick = () => {
-        if (!r.value.trim()) { r.focus(); return; }
-        J.leads.update(x.id, { reply: r.value, status: "replied" }); $("leadsDlg").close();
-        send("Draft a reply to the cafe " + x.name + " (lead id " + x.id + "). Their message was: \"" + r.value.trim().slice(0, 600) + "\". Answer only what they asked using verified facts. Start with reply_triage and follow what it says.", "friday");
-      };
-      c.appendChild(fr);
     }
     if (x.draft) {
       const t = el("textarea"); t.value = x.draft; t.style.cssText = "min-height:90px;font-size:12px"; t.onchange = () => J.leads.update(x.id, { draft: t.value }); c.appendChild(t);
@@ -46,9 +29,7 @@
       row.appendChild(cp);
       const ig = J.leads.handle(x.instagram);
       if (ig) { const o = el("a", "", "Open Instagram"); o.href = "https://instagram.com/" + ig; o.target = "_blank"; o.rel = "noopener noreferrer"; o.style.cssText = "align-self:center;font-size:12px"; row.appendChild(o); }
-      if (x.convId && x.draft && !x.needs && x.status === "replied") { const sv = el("button", "primary", "Send via Uplika"); sv.type = "button"; sv.onclick = async () => { sv.disabled = true; sv.textContent = "Sending..."; const r = await sendReply(J.leads.get(x.id), "tap"); add("sys", r); renderLeads(); }; row.appendChild(sv); }
       if (x.status === "drafted") { const m = el("button", "primary", "I sent it"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { status: "pitched" }); logActivity("Marked " + x.name + " as pitched", S.agent); renderLeads(); }; row.appendChild(m); }
-      if (x.status === "replied") { const m = el("button", "primary", "I sent the reply"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { draft: "", reply: "", needs: "" }); logActivity("Replied to " + x.name, S.agent); renderLeads(); }; row.appendChild(m); }
       c.appendChild(row);
     }
     if (!batch && x.status !== "dead") { const nb = el("button", "", "Build NFC card page"); nb.type = "button"; nb.style.alignSelf = "flex-start"; nb.onclick = () => { $("leadsDlg").close(); openNfc(x); }; c.appendChild(nb); }
