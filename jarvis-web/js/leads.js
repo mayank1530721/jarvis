@@ -22,7 +22,7 @@
       ex.updated = now; save(l); return { lead: ex, created: false };
     }
     var lead = { id: "L" + now.toString(36) + Math.random().toString(36).slice(2, 5), name: name, city: clean(d.city, 60), website: clean(d.website, 200), instagram: clean(d.instagram, 120), phone: clean(d.phone, 40),
-      source: clean(d.source, 200), notes: clean(d.notes, 400), reply: "", sample: "", status: "found", score: null, problems: [], opportunities: [], draft: "", history: [{ at: now, status: "found" }], added: now, updated: now };
+      source: clean(d.source, 200), notes: clean(d.notes, 400), reply: "", sample: "", needs: "", status: "found", score: null, problems: [], opportunities: [], draft: "", history: [{ at: now, status: "found" }], added: now, updated: now };
     l.unshift(lead); save(l); return { lead: lead, created: true };
   }
   function get(id) { return all().filter(function (x) { return x.id === id; })[0] || null; }
@@ -30,7 +30,7 @@
   function update(id, patch) {
     var l = all(), x = l.filter(function (y) { return y.id === id; })[0]; if (!x) throw new Error("No such lead.");
     if (patch.status) { if (STATUSES.indexOf(patch.status) < 0) throw new Error("Status must be one of: " + STATUSES.join(", ")); if (patch.status !== x.status) { x.status = patch.status; x.history.push({ at: Date.now(), status: patch.status }); } }
-    ["notes", "draft", "website", "instagram", "phone", "city", "reply", "sample"].forEach(function (k) { if (patch[k] != null) x[k] = clean(patch[k], k === "draft" || k === "reply" ? 900 : k === "notes" ? 400 : 200); });
+    ["notes", "draft", "website", "instagram", "phone", "city", "reply", "sample", "needs"].forEach(function (k) { if (patch[k] != null) x[k] = clean(patch[k], k === "draft" || k === "reply" ? 900 : k === "notes" || k === "needs" ? 400 : 200); });
     if (patch.audit) { x.score = patch.audit.score; x.problems = (patch.audit.problems || []).slice(0, 10); x.opportunities = (patch.audit.opportunities || []).slice(0, 10); if (x.status === "found") { x.status = "audited"; x.history.push({ at: Date.now(), status: "audited" }); } }
     x.updated = Date.now(); save(l); return x;
   }

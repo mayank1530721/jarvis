@@ -208,6 +208,15 @@
   <div class="drow"><button id="postNo" type="button">Cancel</button><button class="primary" id="postYes" type="button">Post now</button></div>
 </dialog>
 
+<dialog id="offerDlg">
+  <h3>Your offer sheet</h3>
+  <small>FRIDAY answers cafes only from this. Anything not written here, she asks you. Write it the way you would say it to a cafe owner.</small>
+  <label>Your name (messages are signed with it)</label><input id="oSender" maxlength="60">
+  <label>Prices (for example: Website redesign Rs 4999; NFC review card Rs 499 each)</label><textarea id="oPrices" style="min-height:80px" maxlength="1500"></textarea>
+  <label>What is included</label><textarea id="oIncluded" style="min-height:80px" maxlength="1500"></textarea>
+  <label>Timing, terms, answers to common questions (for example: ready in 5 days; you pay after you approve the design)</label><textarea id="oFaq" style="min-height:80px" maxlength="2000"></textarea>
+  <div class="drow"><button id="oCancel" type="button">Cancel</button><button class="primary" id="oSave" type="button">Save</button></div>
+</dialog>
 <dialog id="nfcDlg">
   <h3>NFC / QR card page</h3>
   <small>One mobile page for the cafe's tap card: review, Instagram, WhatsApp, call, directions and an optional menu with table ordering that goes to the cafe on WhatsApp. Everything you type is used as written; nothing is guessed.</small>
@@ -317,7 +326,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "nfc.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "nfc.js", "offer.js", "replies.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++];el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

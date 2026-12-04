@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("offer.js")); require(js("replies.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1313,6 +1313,20 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     test("nfc: cafe text is escaped, never raw HTML", () => { assert.ok(!r.html.includes("Mo <Cafe>")); assert.ok(r.html.includes("Mo &lt;Cafe&gt;")); });
     test("nfc: non-Google review links and bad numbers are dropped with a warning, ordering turns off", () => { const x = J.nfc.page({ name: "A", review: "https://evil.example/r", whatsapp: "12", menuText: menu, ordering: true, maps: "javascript:alert(1)" }); assert.ok(!x.html.includes("evil.example")); assert.ok(!x.html.includes("javascript:")); assert.equal(x.ordering, false); assert.ok(x.warnings.length >= 3); });
     test("nfc: the cafe name is required and the page is complete HTML", () => { assert.throws(() => J.nfc.page({}), /name/); assert.match(r.html, /^<!doctype html>[\s\S]*<\/html>$/); });
+  })();
+
+  // ---- reply triage + offer sheet ----
+  (function () {
+    const full = { filled: true, hasPrices: true, faq: "Ready in 5 days." }, empty = { filled: false, hasPrices: false, faq: "" }, noPrice = { filled: true, hasPrices: false, faq: "" };
+    const T = (m, sh) => J.replies.triage(m, sh).action;
+    test("replies: no thanks and stop requests are STOP", () => { assert.equal(T("No thanks, not interested", full), "stop"); assert.equal(T("Please don't message us again", full), "stop"); assert.equal(T("we already have a website", full), "stop"); });
+    test("replies: price questions are answered only when the sheet has prices, otherwise ask the owner", () => { assert.equal(T("How much does it cost?", full), "auto"); assert.equal(T("How much does it cost?", noPrice), "ask"); assert.equal(T("What are your rates?", empty), "ask"); });
+    test("replies: negotiation, money handling, meetings and complaints always go to the owner", () => { for (const m of ["Can you give a discount?", "Send your UPI id and I will pay advance", "Can we meet tomorrow?", "This looks like a scam", "Please call me"]) assert.equal(T(m, full), "ask", m); });
+    test("replies: simple interest is auto only with a filled sheet; timing needs the sheet to say so", () => { assert.equal(T("Yes, interested. Send details", full), "auto"); assert.equal(T("Yes, interested", empty), "ask"); assert.equal(T("How many days will it take?", full), "auto"); assert.equal(T("How many days will it take?", noPrice), "ask"); });
+    test("replies: unclear or very long messages go to the owner", () => { assert.equal(T("hmm the sky is blue", full), "ask"); assert.equal(T("interested " + "x".repeat(600), full), "ask"); assert.equal(T("", full), "ask"); });
+    const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); } };
+    test("offer: empty sheet says so; a filled sheet is the source of prices and numbers", () => { assert.equal(J.offer.filled(), false); assert.match(J.offer.forPrompt(), /empty/); J.offer.set({ sender: "Mayank", prices: "Website Rs 4999", faq: "Ready in 5 days" }); assert.equal(J.offer.hasPrices(), true); assert.match(J.offer.forPrompt(), /Website Rs 4999/); assert.match(J.offer.text(), /5 days/); });
+    J.store = old;
   })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");

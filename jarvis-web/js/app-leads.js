@@ -14,6 +14,13 @@
     if (x.website) { const a = el("a", "", x.website); a.href = /^https?:/i.test(x.website) ? x.website : "https://" + x.website; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
     if (x.problems && x.problems.length) { const p = el("small", "", "Verified problems: " + x.problems.join("; ")); c.appendChild(p); }
     if (x.opportunities && x.opportunities.length) { const p = el("small", "", "Chances: " + x.opportunities.join("; ")); c.appendChild(p); }
+    if (x.needs) {
+      const nd = el("div"); nd.style.cssText = "border:1px solid #ffb347;border-radius:6px;padding:6px;font-size:12px"; nd.appendChild(el("b", "", "Needs you: ")); nd.appendChild(document.createTextNode(x.needs));
+      const ai = el("input"); ai.placeholder = "Your answer (for example: Rs 4999 for one outlet)"; ai.style.cssText = "width:100%;margin-top:4px";
+      const ab = el("button", "", "Send my answer to FRIDAY"); ab.type = "button"; ab.style.marginTop = "4px";
+      ab.onclick = () => { if (!ai.value.trim()) { ai.focus(); return; } $("leadsDlg").close(); send("About " + x.name + " (lead id " + x.id + "): my answer to your question is: \"" + ai.value.trim().slice(0, 300) + "\". Their message was: \"" + (x.reply || "").slice(0, 500) + "\". Update the reply draft using my answer, run outreach_check with kind=reply, offer set to my answer, and save it with leads_update with an empty needs.", "friday"); };
+      nd.append(ai, ab); c.appendChild(nd);
+    }
     if (x.sample) { const a = el("a", "", "Sample site: " + x.sample); a.href = x.sample; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
     if (!batch && x.status !== "sold" && x.status !== "dead") {
       const bs = el("button", "", x.sample ? "Rebuild sample site" : "Build sample site"); bs.type = "button"; bs.style.alignSelf = "flex-start";
@@ -27,7 +34,7 @@
       fr.onclick = () => {
         if (!r.value.trim()) { r.focus(); return; }
         J.leads.update(x.id, { reply: r.value, status: "replied" }); $("leadsDlg").close();
-        send("Draft a reply to the cafe " + x.name + " (lead id " + x.id + "). Their message was: \"" + r.value.trim().slice(0, 600) + "\". Answer only what they asked using verified facts. Do not state any price or terms I have not given you; if they ask for something you do not have, write that I will send details and tell me what I need to supply. Run outreach_check with kind=reply and lead_id, then save it with leads_update.", "friday");
+        send("Draft a reply to the cafe " + x.name + " (lead id " + x.id + "). Their message was: \"" + r.value.trim().slice(0, 600) + "\". Answer only what they asked using verified facts. Start with reply_triage and follow what it says.", "friday");
       };
       c.appendChild(fr);
     }
@@ -39,7 +46,7 @@
       const ig = J.leads.handle(x.instagram);
       if (ig) { const o = el("a", "", "Open Instagram"); o.href = "https://instagram.com/" + ig; o.target = "_blank"; o.rel = "noopener noreferrer"; o.style.cssText = "align-self:center;font-size:12px"; row.appendChild(o); }
       if (x.status === "drafted") { const m = el("button", "primary", "I sent it"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { status: "pitched" }); logActivity("Marked " + x.name + " as pitched", S.agent); renderLeads(); }; row.appendChild(m); }
-      if (x.status === "replied") { const m = el("button", "primary", "I sent the reply"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { draft: "", reply: "" }); logActivity("Replied to " + x.name, S.agent); renderLeads(); }; row.appendChild(m); }
+      if (x.status === "replied") { const m = el("button", "primary", "I sent the reply"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { draft: "", reply: "", needs: "" }); logActivity("Replied to " + x.name, S.agent); renderLeads(); }; row.appendChild(m); }
       c.appendChild(row);
     }
     if (!batch && x.status !== "dead") { const nb = el("button", "", "Build NFC card page"); nb.type = "button"; nb.style.alignSelf = "flex-start"; nb.onclick = () => { $("leadsDlg").close(); openNfc(x); }; c.appendChild(nb); }
@@ -80,3 +87,8 @@
     add("sys", "NFC card page built" + (r.items ? " with " + r.items + " menu items" : "") + (r.ordering ? " and table ordering" : "") + "." + (r.warnings.length ? " Check: " + r.warnings.join(" ") : "") + " Save it to GitHub as a public repository to get the link. For table ordering, put ?table=1, ?table=2 ... at the end of the link on each table's card or QR.");
     showBuild(b);
   };
+
+  // ---------- offer sheet ----------
+  function showOffer() { const o = J.offer.get(); $("oSender").value = o.sender; $("oPrices").value = o.prices; $("oIncluded").value = o.included; $("oFaq").value = o.faq; $("offerDlg").showModal(); }
+  $("oCancel").onclick = () => $("offerDlg").close();
+  $("oSave").onclick = () => { J.offer.set({ sender: $("oSender").value, prices: $("oPrices").value, included: $("oIncluded").value, faq: $("oFaq").value }); $("offerDlg").close(); add("sys", J.offer.filled() ? "Offer sheet saved. FRIDAY will answer cafes from it and ask you only about what it does not cover." : "Offer sheet is empty, so FRIDAY will ask you about every price or terms question."); };

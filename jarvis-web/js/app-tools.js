@@ -177,8 +177,10 @@
   const LEAD_ADD = { type: "function", function: { name: "leads_add", description: "Save a REAL cafe you found (from a page you read) to the leads list. Only facts you saw: never guess a website, Instagram or phone. Already-listed cafes are not duplicated. Run site_audit on its website afterwards.",
       parameters: { type: "object", properties: { name: { type: "string" }, city: { type: "string" }, website: { type: "string" }, instagram: { type: "string", description: "Instagram link or @handle" }, phone: { type: "string" }, source_url: { type: "string", description: "The page where you found it" }, notes: { type: "string" } }, required: ["name", "city"] } } };
   const LEAD_UPDATE = { type: "function", function: { name: "leads_update", description: "Update one lead: save a message draft (only a draft that PASSED outreach_check is accepted; the lead then moves to drafted), add notes, or mark it dead. Only the user marks leads pitched, replied or sold.",
-      parameters: { type: "object", properties: { id: { type: "string" }, draft: { type: "string" }, notes: { type: "string" }, status: { type: "string", description: "found, audited, drafted or dead" } }, required: ["id"] } } };
-  const LEAD_TOOLS = { read: [LEAD_READ], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, LEAD_UPDATE] };
+      parameters: { type: "object", properties: { id: { type: "string" }, draft: { type: "string" }, notes: { type: "string" }, needs: { type: "string", description: "When the owner must decide something: the exact question for them (for example: they ask the price for 2 outlets; what should I quote?). Leave empty when the draft is safe to send as is." }, status: { type: "string", description: "found, audited, drafted or dead" } }, required: ["id"] } } };
+  const REPLY_TRIAGE = { type: "function", function: { name: "reply_triage", description: "REQUIRED first step whenever a cafe has written back. Pass the lead id and the cafe's exact message. It decides, by fixed rules, whether you may answer alone (AUTO), must ask the owner (ASK) or must stop (STOP), updates the lead, and tells you exactly what to do next. Follow its instruction.",
+      parameters: { type: "object", properties: { lead_id: { type: "string" }, message: { type: "string", description: "The cafe's message, word for word" } }, required: ["lead_id", "message"] } } };
+  const LEAD_TOOLS = { read: [LEAD_READ], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, LEAD_UPDATE, REPLY_TRIAGE] };
   const OUTREACH_TOOLS = [
     { type: "function", function: { name: "outreach_check", description: "REQUIRED before you show the user any sales message to a cafe. Pass the draft, the cafe name, the cafe's website (if you are talking about it) and any prices or terms the USER gave you. It returns PASS or a list of reasons to fix. Rewrite and check again until it passes. It never sends anything.",
         parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." }, kind: { type: "string", description: "first (default, a first message) or reply (answering a cafe that wrote back)" }, lead_id: { type: "string", description: "The lead id, so its saved sample-site link is allowed in the message" } }, required: ["draft", "cafe"] } } }
@@ -256,10 +258,21 @@
         return (r.created ? "Added " : "Already on the list (details merged): ") + r.lead.name + " (id " + r.lead.id + ")." + (r.lead.website ? " Next: run site_audit on " + r.lead.website + "." : " It has no website on record, which is itself a sales opening.");
       } catch (e) { return "Not added: " + e.message; }
     },
+    reply_triage: async ({ lead_id, message }) => {
+      const x = J.leads.get(String(lead_id || "")); if (!x) return "No lead has that id. Use leads_list to see the ids.";
+      const t = J.replies.triage(message, { filled: J.offer.filled(), hasPrices: J.offer.hasPrices(), faq: J.offer.get().faq });
+      logActivity("Read " + x.name + "'s reply: " + t.action.toUpperCase() + " (" + t.intent + ")", S.acting || S.agent);
+      if (t.action === "stop") { J.leads.update(x.id, { status: "dead", reply: message, needs: "", draft: "" }); return "STOP. " + t.why[0] + " The lead is now marked dead and will not be contacted again. Write at most ONE short, polite goodbye (no pitch, no questions), run outreach_check with kind=reply, and show it to the user as an optional courtesy. Do not write anything else."; }
+      J.leads.update(x.id, { status: "replied", reply: message });
+      const sheet = J.offer.forPrompt();
+      if (t.action === "ask") return "ASK. " + t.why[0] + "\nWrite a SUGGESTED reply that uses only the offer sheet and verified facts, and leaves out anything you do not know (no invented prices or promises). Run outreach_check (kind=reply, lead_id). Then save it with leads_update including needs = the one exact question the owner must answer (for example: 'They ask the price for 2 outlets, what should I quote?'). Then tell the user, in one or two sentences, what you need from them. Do not present the draft as ready to send.\n\n" + sheet;
+      return "AUTO. " + t.why[0] + "\nWrite the reply using ONLY the offer sheet and verified facts. Keep it short and friendly, answer exactly what they asked, end with one easy next step. Run outreach_check (kind=reply, lead_id). Then save it with leads_update with an empty needs. Tell the user it is ready to send as is.\n\n" + sheet;
+    },
     leads_update: async a => {
       const x = J.leads.get(String(a.id || "")); if (!x) return "No lead has that id. Use leads_list to see the ids.";
       const patch = {};
       if (a.notes) patch.notes = a.notes;
+      if (a.draft || a.needs != null) patch.needs = String(a.needs || "");
       if (a.status) { if (!["found", "audited", "drafted", "dead"].includes(a.status)) return "Only the user can mark a lead pitched, replied or sold. You may set found, audited, drafted or dead."; patch.status = a.status; }
       if (a.draft) {
         if (!(S.passedDrafts || []).includes(String(a.draft).trim())) return "That draft has not passed outreach_check, so it was not saved. Run outreach_check on this exact text first.";
@@ -276,7 +289,7 @@
         if (!audit && k) { audit = await J.sitecheck.audit(website, u => J.build.fetchHtml(u)); (S.audits = S.audits || {})[k] = audit; }
       }
       const lead = lead_id ? J.leads.get(String(lead_id)) : null;
-      const r = J.outreach.check(draft, { cafe, audit, offer, kind, links: [website, lead && lead.website, lead && lead.sample].filter(Boolean) });
+      const r = J.outreach.check(draft, { cafe, audit, offer: (offer || "") + "\n" + J.offer.text(), kind, links: [website, lead && lead.website, lead && lead.sample].filter(Boolean) });
       logActivity("Checked a message to " + String(cafe).slice(0, 40) + (r.ok ? ": passed" : ": " + r.why.length + " problem(s)"), S.acting || S.agent);
       if (r.ok) { S.passedDrafts = (S.passedDrafts || []).concat(String(draft).trim()).slice(-30); }
       return r.ok ? "PASS. You may show this to the user as a DRAFT. Remind them to read it and send it themselves; you have not sent anything." : "FAILED. Fix these and check again before showing the user:\n- " + r.why.join("\n- ");
