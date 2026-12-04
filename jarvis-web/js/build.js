@@ -219,20 +219,53 @@
     return { facts: facts, sources: sources, foundWeb: pages.length > 0, subject: subject, skippedPages: skippedPages };
   }
   // VISION -> ULTRON. o: { goal, facts, ask(system, message)->text, onStep(text) }. Builds, checks, and repairs once.
+  // Pre-ship checklist: things that make a site embarrassing to hand to a real business. No AI call.
+  // facts: VISION's text; photos: the paths the owner provided (strings like "images/a.jpg").
+  function verify(html, facts, photoFiles) {
+    var h = String(html || ""), f = String(facts || ""), bad = [], ids = {}, dup = [];
+    if (!h) return bad;
+    (h.match(/\bid=["']([^"']+)["']/gi) || []).forEach(function (m) { var id = /["']([^"']+)["']/.exec(m)[1]; if (ids[id]) dup.push(id); ids[id] = 1; });
+    if (dup.length) bad.push("duplicate id values (" + dup.slice(0, 3).join(", ") + ")");
+    var dead = [], emptyLinks = 0;
+    (h.match(/<a\b[^>]*\bhref=["'][^"']*["']/gi) || []).forEach(function (a) {
+      var v = /href=["']([^"']*)["']/i.exec(a)[1];
+      if (v === "#" || v === "") emptyLinks++;
+      else if (v.charAt(0) === "#" && !ids[v.slice(1)]) dead.push(v);
+    });
+    if (dead.length) bad.push("these in-page links go nowhere because no section has that id: " + dead.slice(0, 5).join(", "));
+    if (emptyLinks) bad.push(emptyLinks + " link(s) point to '#' and do nothing; link them to a real section, a tel:/mailto:/maps link, or remove them");
+    if (/(1234567890|0123456789|9876543210|0000000000|\+?91[ -]?98765[ -]?43210|example\.(com|org)|123 main st|yourname@|name@email|info@yourdomain)/i.test(h)) bad.push("it contains fake-looking contact details (a dummy phone, address or email)");
+    var ext = (h.match(/<img\b[^>]*\bsrc=["']https?:\/\/[^"']+["']/gi) || []).length + (h.match(/url\(\s*["']?https?:\/\/(?!fonts\.)[^)]+\)/gi) || []).length;
+    if (ext) bad.push("it loads " + ext + " image(s) from other websites, which break or are not ours to use; use only the owner's photos or CSS/SVG");
+    var listed = (photoFiles || []).map(String);
+    (h.match(/(?:src|href)=["'](images\/[^"']+)["']/gi) || []).forEach(function (m) { var p = /["'](images\/[^"']+)["']/.exec(m)[1]; if (listed.indexOf(p) < 0 && bad.indexOf("it points at photo files that do not exist (" + p + ")") < 0) bad.push("it points at photo files that do not exist (" + p + ")"); });
+    var nm = (/^\s*NAME:\s*(.+)$/im.exec(f) || [])[1]; nm = nm && nm.replace(/\*+/g, "").trim();
+    if (nm && !/^(not found|none|unknown|n\/a|-)/i.test(nm)) {
+      var title = ((/<title[^>]*>([^<]*)<\/title>/i.exec(h) || [])[1] || "") + " " + ((/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(h) || [])[1] || "");
+      var w = nm.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(function (x) { return x.length > 2; })[0];
+      if (w && title.toLowerCase().indexOf(w) < 0) bad.push("the real business name (" + nm + ") is not in the title or main heading");
+    }
+    var ph = (/CONTACT[^\n]*\n([\s\S]{0,300})/i.exec(f) || [])[1] || "", digits = (ph.match(/\+?\d[\d ()-]{7,}\d/) || [])[0];
+    if (digits) { var d = digits.replace(/\D/g, "").slice(-10); if (h.replace(/\D/g, "").indexOf(d) < 0) bad.push("the real phone number from the facts (" + digits.trim() + ") is missing from the page"); }
+    var text = h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
+    if (!/\b(hours|open|opening|timings?|mon|daily)\b/i.test(text)) bad.push("there is no opening hours section");
+    if (!/\b(contact|call|phone|address|visit us|find us|directions|whatsapp)\b/i.test(text)) bad.push("there is no contact or location section");
+    return bad;
+  }
   async function buildSite(o) {
     var base = "REQUEST: " + o.goal + "\n\nFACTS FROM VISION (the only facts you may use):\n" + o.facts + (o.photos ? "\n\n" + o.photos : "");
-    var reply = String(await o.ask(SITE_SYS, base) || ""), html = extractHtml(reply), issues = check(html), style = html ? slop(html) : [], repaired = false;
+    var reply = String(await o.ask(SITE_SYS, base) || ""), html = extractHtml(reply), pf = o.photoFiles || [], issues = html ? check(html).concat(verify(html, o.facts, pf)) : check(html), style = html ? slop(html) : [], repaired = false;
     if (issues.length || style.length) {
       var all = issues.concat(style);
       if (o.onStep) o.onStep("self-check found problems (" + all.join("; ") + "), fixing");
       var fixed = String(await o.ask(SITE_SYS, base + "\n\nYour previous file had these problems: " + all.join("; ") + ".\nPrevious file:\n```html\n" + html.slice(0, 60000) + "\n```\nReturn the complete corrected file.") || "");
-      var html2 = extractHtml(fixed), issues2 = check(html2), style2 = html2 ? slop(html2) : [];
+      var html2 = extractHtml(fixed), issues2 = html2 ? check(html2).concat(verify(html2, o.facts, pf)) : check(html2), style2 = html2 ? slop(html2) : [];
       if (html2 && issues2.length <= issues.length && (issues2.length < issues.length || style2.length <= style.length)) { html = html2; issues = issues2; style = style2; repaired = true; }
     }
     return { html: html, issues: issues, style: style, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

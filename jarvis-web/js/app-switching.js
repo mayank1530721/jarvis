@@ -182,7 +182,7 @@
         ask: (rules, msg) => agentAsk("vision", rules, msg), onStep: t => step("VISION", t) });
       if (!f.skipped) step("VISION \u2192 ULTRON", f.foundWeb ? "found details on " + f.sources.length + " page(s); here they are." : "could not read the web for this one. Anything missing will be a clearly marked sample.");
       step("ULTRON", "building the website now. This can take a minute.");
-      const r = await J.build.buildSite({ goal, facts: f.facts, photos: J.photos ? J.photos.forPrompt() : "", ask: (sys, msg) => agentAsk("ultron", sys, msg, { reasoning: "medium", maxTokens: 8000, timeout: 90000 }), onStep: t => step("ULTRON", t) });
+      const r = await J.build.buildSite({ goal, facts: f.facts, photos: J.photos ? J.photos.forPrompt() : "", photoFiles: J.photos ? J.photos.list().map(p => "images/" + p.file) : [], ask: (sys, msg) => agentAsk("ultron", sys, msg, { reasoning: "medium", maxTokens: 8000, timeout: 90000 }), onStep: t => step("ULTRON", t) });
       if (!r.html) { add("ai", "ULTRON could not produce a usable website this time. Say \"build it again\" or give me the cafe's link or menu text and I will try again."); }
       else {
         let name = ((/^\s*NAME:\s*(.+)$/im.exec(f.facts) || [])[1] || "").replace(/\*+/g, "").slice(0, 60).trim();

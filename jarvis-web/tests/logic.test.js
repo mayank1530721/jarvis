@@ -1119,7 +1119,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(J.build.needsResearch("build a website from https://bluedoor.example"), true);
   });
   await testAsync("build: ULTRON builds from the facts, and one repair pass fixes a cut-off file", async () => {
-    const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"w\"></head><body>" + "x".repeat(1700) + "</body></html>", calls = [];
+    const good = "<!doctype html><html><head><title>Blue Door Cafe</title><meta name=\"viewport\" content=\"w\"></head><body><h1>Blue Door Cafe</h1><p>Open daily. Call or visit us.</p>" + "x".repeat(1700) + "</body></html>", calls = [];
     const r = await J.build.buildSite({ goal: "site", facts: "NAME: Blue Door Cafe", ask: async (sys, msg) => { calls.push(msg); return calls.length === 1 ? "```html\n<!doctype html><html><head><title>T</title></head><body>cut" : "```html\n" + good + "\n```\nBuilt it."; } });
     assert.equal(calls.length, 2); assert.match(calls[0], /Blue Door Cafe/); assert.match(calls[1], /cut off/); assert.equal(r.repaired, true); assert.deepEqual(r.issues, []); assert.equal(r.html, good);
   });
@@ -1248,6 +1248,17 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     test("outreach: hype and fake past contact are caught", () => { assert.ok(J.outreach.check(good + " We guarantee more customers.", ctx).why.some(w => /guarantee/.test(w))); assert.ok(J.outreach.check(good + " Loved the coffee last week.", ctx).why.some(w => /meeting or visit/.test(w))); });
     test("outreach: talking about the website without an audit fails", () => assert.ok(J.outreach.check(good, { cafe: "Old Cafe", audit: null }).why.some(w => /not audited/.test(w))));
     test("outreach: wrong cafe name and no opt-out are caught", () => { const w = J.outreach.check("Hi there, we make websites for cafes and can help yours look better. Message me back if you like.", { cafe: "Old Cafe", audit: null }).why; assert.ok(w.some(x => /name/.test(x))); assert.ok(w.some(x => /opt-out/.test(x))); });
+  })();
+
+  // ---- pre-ship checklist ----
+  (function () {
+    const facts = "NAME: MoCafe\nCONTACT (phone, email, social):\n+91 90123 45678, instagram.com/mocafe\n";
+    const ok = '<html><head><title>MoCafe Amravati</title></head><body><nav><a href="#menu">Menu</a><a href="#visit">Visit</a><a href="tel:+919012345678">Call</a></nav><h1>MoCafe</h1><section id="menu">Menu</section><section id="visit"><p>Open daily 9am to 11pm. Call +91 90123 45678. Find us on Camp Road.</p></section></body></html>';
+    test("verify: a good site passes", () => assert.deepEqual(J.build.verify(ok, facts, []), []));
+    test("verify: dead anchors, empty links and duplicate ids are caught", () => { const r = J.build.verify(ok.replace('id="visit"', 'id="menu"').replace('<h1>', '<a href="#">x</a><h1>'), facts, []).join(" | "); assert.match(r, /duplicate id/); assert.match(r, /#visit/); assert.match(r, /point to '#'/); });
+    test("verify: fake contact details and outside images are caught", () => { const r = J.build.verify(ok.replace("90123 45678", "1234567890").replace("<h1>", '<img src="https://x.com/a.jpg" alt=""><h1>'), facts, []).join(" | "); assert.match(r, /fake-looking/); assert.match(r, /other websites/); });
+    test("verify: wrong name, missing hours and missing photo file are caught", () => { const r = J.build.verify('<html><title>Cafe X</title><body><h1>Cafe X</h1><img src="images/a.jpg" alt=""><p>Call us</p></body></html>', facts, []).join(" | "); assert.match(r, /MoCafe/); assert.match(r, /opening hours/); assert.match(r, /do not exist/); });
+    test("verify: a listed owner photo is fine", () => assert.ok(!/do not exist/.test(J.build.verify(ok.replace("<h1>", '<img src="images/a.jpg" alt="x"><h1>'), facts, ["images/a.jpg"]).join(" "))));
   })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
