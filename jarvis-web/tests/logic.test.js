@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1269,6 +1269,27 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(out[2].tool_call_id, a); assert.equal(out[1].tool_calls[0].extra_content, undefined);
     assert.equal(J.model.mistralSafe([{ role: "tool", tool_call_id: "abcDEF123", content: "x" }])[0].tool_call_id, "abcDEF123");
   });
+
+  // ---- leads ----
+  (function () {
+    const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); } };
+    const a = J.leads.add({ name: "Brew Hub", city: "Amravati", website: "https://www.brewhub.in/menu" });
+    test("leads: a new cafe is stored as found", () => { assert.equal(a.created, true); assert.equal(a.lead.status, "found"); });
+    test("leads: the same cafe is never added twice (website, instagram or name+city) and gaps get filled", () => {
+      assert.equal(J.leads.add({ name: "Brew Hub Cafe", website: "brewhub.in", phone: "123" }).created, false);
+      assert.equal(J.leads.add({ name: "brew hub", city: "AMRAVATI" }).created, false);
+      assert.equal(J.leads.list().length, 1); assert.equal(J.leads.list()[0].phone, "123");
+      const b = J.leads.add({ name: "Chai Point", instagram: "https://instagram.com/chaipoint/" }); assert.equal(J.leads.add({ name: "Chai Pt", instagram: "@chaipoint" }).created, false); J.leads.remove(b.lead.id);
+    });
+    test("leads: an audit fills the score and moves found to audited", () => { const x = J.leads.update(a.lead.id, { audit: { score: 40, problems: ["not mobile"], opportunities: ["no ordering"] } }); assert.equal(x.status, "audited"); assert.equal(x.score, 40); assert.equal(J.leads.byHost("brewhub.in").id, a.lead.id); });
+    test("leads: bad status is rejected and changes are kept in history", () => { assert.throws(() => J.leads.update(a.lead.id, { status: "won" }), /Status must/); J.leads.update(a.lead.id, { status: "drafted", draft: "Hi Brew Hub" }); assert.deepEqual(J.leads.get(a.lead.id).history.map(h => h.status), ["found", "audited", "drafted"]); });
+    test("leads: the daily batch holds drafted leads, worst site first, and counts add up", () => {
+      const b = J.leads.add({ name: "Zed Cafe" }).lead; J.leads.update(b.id, { status: "drafted", draft: "Hi Zed", audit: { score: 10, problems: [], opportunities: [] } }); J.leads.update(b.id, { status: "drafted" });
+      assert.deepEqual(J.leads.batch(5).map(x => x.name), ["Zed Cafe", "Brew Hub"]); assert.equal(J.leads.counts().drafted, 2); assert.equal(J.leads.counts().total, 2);
+    });
+    test("leads: csv quotes commas and quotes", () => { J.leads.update(a.lead.id, { notes: 'good, "cozy"' }); assert.match(J.leads.csv(), /"good, ""cozy"""/); });
+    J.store = old;
+  })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

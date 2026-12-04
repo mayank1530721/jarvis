@@ -172,11 +172,18 @@
     parameters: { type: "object", properties: {
       agent: { type: "string", enum: switchTargets(), description: "Which agent (lowercase id)." },
       task: { type: "string", description: "What the user wants done, in their words. Empty if they only asked for the agent." } }, required: ["agent"] } } });
+  const LEAD_READ = { type: "function", function: { name: "leads_list", description: "List the cafes on the leads list (id, name, city, status, site score, verified problems, whether a draft exists). Use it before adding, so you never add a cafe twice.",
+      parameters: { type: "object", properties: { status: { type: "string", description: "Optional: found, audited, drafted, pitched, replied, sold or dead" } } } } };
+  const LEAD_ADD = { type: "function", function: { name: "leads_add", description: "Save a REAL cafe you found (from a page you read) to the leads list. Only facts you saw: never guess a website, Instagram or phone. Already-listed cafes are not duplicated. Run site_audit on its website afterwards.",
+      parameters: { type: "object", properties: { name: { type: "string" }, city: { type: "string" }, website: { type: "string" }, instagram: { type: "string", description: "Instagram link or @handle" }, phone: { type: "string" }, source_url: { type: "string", description: "The page where you found it" }, notes: { type: "string" } }, required: ["name", "city"] } } };
+  const LEAD_UPDATE = { type: "function", function: { name: "leads_update", description: "Update one lead: save a message draft (only a draft that PASSED outreach_check is accepted; the lead then moves to drafted), add notes, or mark it dead. Only the user marks leads pitched, replied or sold.",
+      parameters: { type: "object", properties: { id: { type: "string" }, draft: { type: "string" }, notes: { type: "string" }, status: { type: "string", description: "found, audited, drafted or dead" } }, required: ["id"] } } };
+  const LEAD_TOOLS = { read: [LEAD_READ], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, LEAD_UPDATE] };
   const OUTREACH_TOOLS = [
     { type: "function", function: { name: "outreach_check", description: "REQUIRED before you show the user any sales message to a cafe. Pass the draft, the cafe name, the cafe's website (if you are talking about it) and any prices or terms the USER gave you. It returns PASS or a list of reasons to fix. Rewrite and check again until it passes. It never sends anything.",
         parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." } }, required: ["draft", "cafe"] } } }
   ];
-  const toolsFor = id => TOOLS.concat((id === "jarvis" && switchTargets().length) ? [SWITCH_TOOL()] : [], ((id === "jarvis" || id === "friday") && uplikaKey()) ? UPLIKA_TOOLS : [], (id === "friday" && uplikaKey() && handsToken()) ? [CLIPS_TOOL, VIDEO_TOOL] : [], (id === "ultron" && ghToken()) ? GH_TOOLS : [], (id === "ultron" && handsToken()) ? HANDS_TOOLS : [], ((id === "vision" || id === "ultron") && handsToken()) ? CLIP_TOOLS : [], (id === "vision" || id === "jarvis") ? RESEARCH_TOOLS : [], id === "friday" ? OUTREACH_TOOLS : [],
+  const toolsFor = id => TOOLS.concat((id === "jarvis" && switchTargets().length) ? [SWITCH_TOOL()] : [], ((id === "jarvis" || id === "friday") && uplikaKey()) ? UPLIKA_TOOLS : [], (id === "friday" && uplikaKey() && handsToken()) ? [CLIPS_TOOL, VIDEO_TOOL] : [], (id === "ultron" && ghToken()) ? GH_TOOLS : [], (id === "ultron" && handsToken()) ? HANDS_TOOLS : [], ((id === "vision" || id === "ultron") && handsToken()) ? CLIP_TOOLS : [], (id === "vision" || id === "jarvis") ? RESEARCH_TOOLS : [], id === "friday" ? OUTREACH_TOOLS.concat(LEAD_TOOLS.friday) : [], id === "vision" ? [LEAD_READ, LEAD_ADD] : [], id === "jarvis" ? LEAD_TOOLS.read : [],
     consultTargets(id).length ? [consultTool(id)] : []);
   // Ask before a file write or command. "Allow for this task" approves the rest of this one request (S.autoTask).
   function askHands(title, summary) {
@@ -237,6 +244,30 @@
       logActivity("Web search: " + query, S.acting || S.agent);
       return links.length ? links.map((u, i) => (i + 1) + ". " + u).join("\n") + "\nNow read the best one with web_read." : "The web search returned nothing (the free search readers may be busy). Try different words, or say plainly that you could not find it.";
     },
+    leads_list: async ({ status }) => {
+      const l = J.leads.list(status || "all").slice(0, 40);
+      logActivity("Read the leads list", S.acting || S.agent);
+      return l.length ? l.map(x => x.id + " | " + x.name + " | " + (x.city || "?") + " | " + x.status + " | site " + (x.score == null ? "not checked" : x.score + "/100") + " | " + (x.website || "no website") + (x.problems.length ? " | problems: " + x.problems.join("; ") : "") + (x.draft ? " | draft saved" : "")).join("\n") : "The leads list is empty" + (status ? " for status " + status : "") + ".";
+    },
+    leads_add: async a => {
+      try {
+        const r = J.leads.add({ name: a.name, city: a.city, website: a.website, instagram: a.instagram, phone: a.phone, source: a.source_url, notes: a.notes });
+        logActivity((r.created ? "Added lead: " : "Already listed: ") + r.lead.name, S.acting || S.agent);
+        return (r.created ? "Added " : "Already on the list (details merged): ") + r.lead.name + " (id " + r.lead.id + ")." + (r.lead.website ? " Next: run site_audit on " + r.lead.website + "." : " It has no website on record, which is itself a sales opening.");
+      } catch (e) { return "Not added: " + e.message; }
+    },
+    leads_update: async a => {
+      const x = J.leads.get(String(a.id || "")); if (!x) return "No lead has that id. Use leads_list to see the ids.";
+      const patch = {};
+      if (a.notes) patch.notes = a.notes;
+      if (a.status) { if (!["found", "audited", "drafted", "dead"].includes(a.status)) return "Only the user can mark a lead pitched, replied or sold. You may set found, audited, drafted or dead."; patch.status = a.status; }
+      if (a.draft) {
+        if (!(S.passedDrafts || []).includes(String(a.draft).trim())) return "That draft has not passed outreach_check, so it was not saved. Run outreach_check on this exact text first.";
+        patch.draft = a.draft; patch.status = "drafted";
+      }
+      J.leads.update(x.id, patch); logActivity("Updated lead: " + x.name, S.acting || S.agent);
+      return "Saved for " + x.name + ". The user sees it in /batch.";
+    },
     outreach_check: async ({ draft, cafe, website, offer }) => {
       let audit = null;
       if (website) {
@@ -246,13 +277,15 @@
       }
       const r = J.outreach.check(draft, { cafe, audit, offer });
       logActivity("Checked a message to " + String(cafe).slice(0, 40) + (r.ok ? ": passed" : ": " + r.why.length + " problem(s)"), S.acting || S.agent);
+      if (r.ok) { S.passedDrafts = (S.passedDrafts || []).concat(String(draft).trim()).slice(-30); }
       return r.ok ? "PASS. You may show this to the user as a DRAFT. Remind them to read it and send it themselves; you have not sent anything." : "FAILED. Fix these and check again before showing the user:\n- " + r.why.join("\n- ");
     },
     site_audit: async ({ url }) => {
       const r = await J.sitecheck.audit(String(url || ""), u => J.build.fetchHtml(u));
       try { const k = new URL(r.url).hostname.replace(/^www\./, ""); (S.audits = S.audits || {})[k] = r; } catch (e) { /* no address */ }
       logActivity("Audited site: " + String(url).slice(0, 60), S.acting || S.agent);
-      return r.reachable ? J.sitecheck.summary(r) : "The site could not be opened (it may be down or block readers). Say so; do not guess how it looks.";
+      let lead = null; try { lead = r.reachable && J.leads.byHost(r.url); if (lead) J.leads.update(lead.id, { audit: r }); } catch (e) { lead = null; }
+      return r.reachable ? J.sitecheck.summary(r) + (lead ? "\n(Saved to the lead " + lead.name + ", id " + lead.id + ".)" : "") : "The site could not be opened (it may be down or block readers). Say so; do not guess how it looks.";
     },
     web_read: async ({ url }) => {
       const u = String(url || "").trim();

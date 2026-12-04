@@ -1,0 +1,43 @@
+// The Leads panel and the daily batch: the cafes the agents found, with a checked draft to copy and send yourself.
+// The app-*.js files form one program: they share a scope and load in the order listed in index.html.
+"use strict";
+  // ---------- leads ----------
+  let leadsMode = "all";   // "all" or "batch"
+  function leadCard(x, batch) {
+    const c = el("div"); c.style.cssText = "border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;display:flex;flex-direction:column;gap:5px";
+    const top = el("div"); top.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+    const nm = el("b", "", x.name + (x.city ? " · " + x.city : "")); top.appendChild(nm);
+    if (x.score != null) { const s = el("span", "", "site " + x.score + "/100"); s.style.cssText = "font-size:11px;opacity:.8"; top.appendChild(s); }
+    const sel = el("select"); J.leads.STATUSES.forEach(s => { const o = el("option", "", s); o.value = s; if (s === x.status) o.selected = true; sel.appendChild(o); });
+    sel.onchange = () => { J.leads.update(x.id, { status: sel.value }); renderLeads(); }; top.appendChild(sel);
+    c.appendChild(top);
+    if (x.website) { const a = el("a", "", x.website); a.href = /^https?:/i.test(x.website) ? x.website : "https://" + x.website; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
+    if (x.problems && x.problems.length) { const p = el("small", "", "Verified problems: " + x.problems.join("; ")); c.appendChild(p); }
+    if (x.opportunities && x.opportunities.length) { const p = el("small", "", "Chances: " + x.opportunities.join("; ")); c.appendChild(p); }
+    if (x.draft) {
+      const t = el("textarea"); t.value = x.draft; t.style.cssText = "min-height:90px;font-size:12px"; t.onchange = () => J.leads.update(x.id, { draft: t.value }); c.appendChild(t);
+      const row = el("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
+      const cp = el("button", "", "Copy message"); cp.type = "button"; cp.onclick = async () => { try { await navigator.clipboard.writeText(t.value); cp.textContent = "Copied"; } catch (e) { cp.textContent = "Select the text and copy it"; } };
+      row.appendChild(cp);
+      const ig = J.leads.handle(x.instagram);
+      if (ig) { const o = el("a", "", "Open Instagram"); o.href = "https://instagram.com/" + ig; o.target = "_blank"; o.rel = "noopener noreferrer"; o.style.cssText = "align-self:center;font-size:12px"; row.appendChild(o); }
+      if (x.status === "drafted") { const m = el("button", "primary", "I sent it"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { status: "pitched" }); logActivity("Marked " + x.name + " as pitched", S.agent); renderLeads(); }; row.appendChild(m); }
+      c.appendChild(row);
+    }
+    if (!batch) { const rm = el("button", "", "Remove"); rm.type = "button"; rm.style.alignSelf = "flex-start"; rm.onclick = () => { if (confirm("Remove " + x.name + " from the list?")) { J.leads.remove(x.id); renderLeads(); } }; c.appendChild(rm); }
+    return c;
+  }
+  function renderLeads() {
+    const box = $("leadsList"); box.innerHTML = "";
+    const cnt = J.leads.counts(), f = $("leadsFilter").value;
+    $("leadsCounts").textContent = leadsMode === "batch" ? "Today's batch: leads with a checked message, worst websites first. Read each one, copy it, send it yourself, then press \"I sent it\"."
+      : cnt.total + " cafes: " + J.leads.STATUSES.map(s => cnt[s] + " " + s).join(", ");
+    $("leadsFilter").style.display = leadsMode === "batch" ? "none" : "";
+    const rows = leadsMode === "batch" ? J.leads.batch(20) : J.leads.list(f);
+    if (!rows.length) { box.appendChild(el("small", "", leadsMode === "batch" ? "No messages are ready. Ask VISION to find cafes, then FRIDAY to draft messages for them." : "No cafes here yet. Ask VISION: find cafes in <your city> whose website needs an upgrade.")); return; }
+    rows.forEach(x => box.appendChild(leadCard(x, leadsMode === "batch")));
+  }
+  function showLeads(mode) { leadsMode = mode || "all"; $("leadsTitle").textContent = leadsMode === "batch" ? "Today's batch" : "Leads"; renderLeads(); $("leadsDlg").showModal(); }
+  $("leadsFilter").onchange = renderLeads;
+  $("leadsClose").onclick = () => $("leadsDlg").close();
+  $("leadsCsv").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([J.leads.csv()], { type: "text/csv" })); a.download = "leads.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };

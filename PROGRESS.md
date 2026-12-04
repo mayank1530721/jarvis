@@ -18,7 +18,11 @@ Later / not now: sellable product with no API keys for buyers; clip-finder from 
 - [x] JARVIS does quick jobs himself: now has web_search/web_read/site_audit and a prompt to handle lookups, plans, drafts directly and hand off only when another agent is better; prompt also tells him to vary openings and avoid stock phrases (livelier). Not heard live yet.
 - [x] Mistral free provider (key in Settings, `jarvis.mistralKey`, console.mistral.ai Experiment plan: ~1 req/s, 1B tokens/month): primary for JARVIS, FRIDAY, VISION with Gemini then OpenRouter as backups. ULTRON stays Groq, KHONSHU stays Gemini. Never used in private chat (free Mistral usage may train their models). `J.model.mistralSafe` fixes tool-call ids (Mistral needs 9 alphanumerics). Cerebras checked and skipped: only $5 trial credits for 30 days, no permanent free tier. Not tested against the live Mistral API.
 
-Next up (not started): leads list (CRM) + cafe finder + daily pitch batch. Branch `claude/jarvis-apis` (build S) awaits the user's "merge it".
+## Phase 2: outreach machine (branch `claude/leads`, build T, awaits "merge it")
+- [x] Leads list `js/leads.js` (+ panel `js/app-leads.js`): stored in `jarvis.leads`, deduped by website/Instagram/name+city, statuses found > audited > drafted > pitched > replied > sold / dead, CSV export. `/leads` opens it, `/batch` shows today's batch (drafted leads, worst site first, max 20) with Copy message, Open Instagram, "I sent it".
+- [x] Tools: VISION `leads_list`, `leads_add` (cafe finder; prompt tells him to search several ways, only record cafes he really read, then `site_audit`); `site_audit` auto-saves score/problems to the matching lead; FRIDAY `leads_list`, `leads_update` (a draft is saved ONLY if that exact text passed `outreach_check`); JARVIS `leads_list`. Only the user marks pitched/replied/sold.
+- [ ] Not yet: follow-up/reply drafts for replied leads, a "build sample site for this lead" button, daily scheduler (needs new laptop), Uplika DM sending (deliberately NOT automatic: Instagram bans bulk cold DMs).
+Next up (not started): follow-up replies and sample-site-per-lead. Branch `claude/jarvis-apis` (build S) awaits the user's "merge it".
 
 ## Done and on main
 - Build P (2026-12-03): undo/history for GitHub changes (`/undo`, `/history`), photos for sites (`/photos`, uploaded as real images).
