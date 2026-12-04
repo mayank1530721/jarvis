@@ -135,6 +135,10 @@
   <small id="sGroqMsg">Paste the key, press Test, then Save. Only ULTRON uses Groq (it has tight free limits); JARVIS and everyone else use the Gemini key. Your key is sent only to api.groq.com.</small>
   <label>Gemini API key (JARVIS, FRIDAY, KHONSHU and VISION use it, and it is ULTRON's backup; free from aistudio.google.com/apikey)</label>
   <input type="password" id="sKey" placeholder="AIza...">
+  <label>Mistral API key (optional; free "Experiment" plan from console.mistral.ai; carries JARVIS, FRIDAY and VISION so Gemini's limit is spread out)</label>
+  <input type="password" id="sMistral" placeholder="Mistral key">
+  <div style="margin-top:6px"><button id="sMistralTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Mistral key</button></div>
+  <small id="sMistralMsg">Free Mistral usage may be used by Mistral to improve its models, so Jarvis never uses it in private chat. Your key is sent only to mistral.ai.</small>
   <label>OpenRouter API key (optional backup for everyone; free models only; from openrouter.ai/keys)</label>
   <input type="password" id="sOr" placeholder="sk-or-...">
   <div style="margin-top:6px"><button id="sOrTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test OpenRouter key</button></div>

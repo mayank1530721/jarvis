@@ -1261,5 +1261,14 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     test("verify: a listed owner photo is fine", () => assert.ok(!/do not exist/.test(J.build.verify(ok.replace("<h1>", '<img src="images/a.jpg" alt="x"><h1>'), facts, ["images/a.jpg"]).join(" "))));
   })();
 
+  // ---- mistral compatibility ----
+  test("mistral: tool-call ids become 9 alphanumeric characters, matched between call and result, extras dropped", () => {
+    const out = J.model.mistralSafe([{ role: "user", content: "x" }, { role: "assistant", content: "", tool_calls: [{ id: "call_abc-123_long", type: "function", function: { name: "a", arguments: "{}" }, extra_content: { google: { thought_signature: "s" } } }, { id: "", type: "function", function: { name: "b", arguments: "{}" } }] }, { role: "tool", tool_call_id: "call_abc-123_long", content: "ok" }]);
+    const a = out[1].tool_calls[0].id, b = out[1].tool_calls[1].id;
+    assert.match(a, /^[A-Za-z0-9]{9}$/); assert.match(b, /^[A-Za-z0-9]{9}$/); assert.notEqual(a, b);
+    assert.equal(out[2].tool_call_id, a); assert.equal(out[1].tool_calls[0].extra_content, undefined);
+    assert.equal(J.model.mistralSafe([{ role: "tool", tool_call_id: "abcDEF123", content: "x" }])[0].tool_call_id, "abcDEF123");
+  });
+
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

@@ -122,6 +122,7 @@
   // second choice except OpenRouter. OpenRouter is last for everyone, and only if a key is saved.
   function altFor(id) {
     const p = J.prefs.get(id), shared = cfg(), list = [];
+    if (usesMistral(id) && shared.key) list.push({ cfg: shared, label: "Gemini" });
     if (GROQ_AGENTS.includes(id)) {
       if (usesGroq(id)) { if (shared.key) list.push({ cfg: shared, label: "Gemini" }); }
       else if (!p.base && !p.key && groqKey()) list.push({ cfg: groqCfg(), label: "Groq" });
@@ -175,7 +176,7 @@
     { type: "function", function: { name: "outreach_check", description: "REQUIRED before you show the user any sales message to a cafe. Pass the draft, the cafe name, the cafe's website (if you are talking about it) and any prices or terms the USER gave you. It returns PASS or a list of reasons to fix. Rewrite and check again until it passes. It never sends anything.",
         parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." } }, required: ["draft", "cafe"] } } }
   ];
-  const toolsFor = id => TOOLS.concat((id === "jarvis" && switchTargets().length) ? [SWITCH_TOOL()] : [], ((id === "jarvis" || id === "friday") && uplikaKey()) ? UPLIKA_TOOLS : [], (id === "friday" && uplikaKey() && handsToken()) ? [CLIPS_TOOL, VIDEO_TOOL] : [], (id === "ultron" && ghToken()) ? GH_TOOLS : [], (id === "ultron" && handsToken()) ? HANDS_TOOLS : [], ((id === "vision" || id === "ultron") && handsToken()) ? CLIP_TOOLS : [], id === "vision" ? RESEARCH_TOOLS : [], id === "friday" ? OUTREACH_TOOLS : [],
+  const toolsFor = id => TOOLS.concat((id === "jarvis" && switchTargets().length) ? [SWITCH_TOOL()] : [], ((id === "jarvis" || id === "friday") && uplikaKey()) ? UPLIKA_TOOLS : [], (id === "friday" && uplikaKey() && handsToken()) ? [CLIPS_TOOL, VIDEO_TOOL] : [], (id === "ultron" && ghToken()) ? GH_TOOLS : [], (id === "ultron" && handsToken()) ? HANDS_TOOLS : [], ((id === "vision" || id === "ultron") && handsToken()) ? CLIP_TOOLS : [], (id === "vision" || id === "jarvis") ? RESEARCH_TOOLS : [], id === "friday" ? OUTREACH_TOOLS : [],
     consultTargets(id).length ? [consultTool(id)] : []);
   // Ask before a file write or command. "Allow for this task" approves the rest of this one request (S.autoTask).
   function askHands(title, summary) {

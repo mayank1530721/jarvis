@@ -89,6 +89,23 @@
 
   // One attempt with one model. Errors are tagged: e.retry = worth trying the same model again,
   // e.next = worth trying the next backup model, e.parse = streaming itself broke (try without it).
+  // Mistral only accepts tool-call ids of exactly 9 letters/digits and no extra provider fields (Gemini/Groq ids and
+  // thought signatures would be rejected, e.g. after a fallback). Ids are rewritten the same way everywhere so each result still matches its call.
+  function mistralSafe(messages) {
+    var map = {}, n = 0;
+    function id9(id) {
+      id = String(id == null ? "" : id);
+      if (/^[A-Za-z0-9]{9}$/.test(id)) return id;
+      if (!map[id]) { var h = 5381; for (var i = 0; i < id.length; i++) h = ((h * 33) ^ id.charCodeAt(i)) >>> 0; map[id] = ("m" + (h.toString(36) + (n++).toString(36)) + "000000000").replace(/[^A-Za-z0-9]/g, "0").slice(0, 9); }
+      return map[id];
+    }
+    return messages.map(function (m) {
+      if (!m) return m;
+      if (m.role === "assistant" && m.tool_calls && m.tool_calls.length) return Object.assign({}, m, { tool_calls: m.tool_calls.map(function (tc) { return { id: id9(tc.id), type: "function", function: tc.function }; }) });
+      if (m.role === "tool") return Object.assign({}, m, { tool_call_id: id9(m.tool_call_id) });
+      return m;
+    });
+  }
   async function callOnce(c, model, messages, tools, onToken, stream) {
     var ctl = new AbortController();
     var T = c.timeout || 25000, timer = setTimeout(function () { ctl.abort(); }, T);   // never hang forever on "..."
@@ -96,7 +113,7 @@
     var timeoutErr = function () { var e = new Error("Timed out waiting for the model"); e.retry = e.next = true; return e; };
     var res;
     try {
-      var body = { model: model, messages: /generativelanguage\.googleapis\.com/i.test(c.base) ? withSignatures(messages) : messages, stream: stream };
+      var body = { model: model, messages: /generativelanguage\.googleapis\.com/i.test(c.base) ? withSignatures(messages) : /api\.mistral\.ai/i.test(c.base) ? mistralSafe(messages) : messages, stream: stream };
       if (tools && tools.length) { body.tools = tools; body.tool_choice = "auto"; }
       if (c.maxTokens) body.max_tokens = c.maxTokens;   // long outputs such as a whole website
       if (c.reasoning && /gpt-oss/i.test(model)) body.reasoning_effort = c.reasoning;   // think harder on code (Groq gpt-oss)
@@ -240,6 +257,6 @@
     return { ok: true, models: models, message: "The key works." + (has ? "" : " But the model \"" + wantModel + "\" is not on your account's list, so pick another one (for example " + models.slice(0, 3).join(", ") + ").") };
   }
 
-  J.model = { flattenToolHistory: flattenToolHistory, shrinkMessages: shrinkMessages, withSignatures: withSignatures, noTools: noTools, testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
+  J.model = { mistralSafe: mistralSafe, flattenToolHistory: flattenToolHistory, shrinkMessages: shrinkMessages, withSignatures: withSignatures, noTools: noTools, testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

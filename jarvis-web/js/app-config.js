@@ -70,8 +70,16 @@
   // Groq is the main brain whenever a Groq key is saved (unless the agent has its own endpoint). Gemini is the backup.
   const GROQ_AGENTS = ["ultron"];   // Groq has tight free limits, so only ULTRON (the heavy coder) uses it; everyone else runs on Gemini
   const usesGroq = id => { if (!GROQ_AGENTS.includes(id)) return false; const p = J.prefs.get(id); return p.provider === "groq" || (!!groqKey() && !p.base && !p.key && !p.model); };
+  // Mistral's free "Experiment" plan is generous (about 1 request a second, 1 billion tokens a month, all models), so it carries
+  // JARVIS, FRIDAY and VISION. Gemini then keeps KHONSHU, and Groq keeps ULTRON, so no single free limit is shared by everyone.
+  // Note: free Mistral usage may be used by Mistral to improve its models, so private chat mode never uses it.
+  const MISTRAL_BASE = "https://api.mistral.ai/v1", MISTRAL_AGENTS = ["jarvis", "friday", "vision"];
+  const mistralKey = () => String(store.get("jarvis.mistralKey", "") || "");
+  const mistralCfg = () => ({ ...cfg(), model: "mistral-large-latest", base: MISTRAL_BASE, key: mistralKey(), fallbacks: "mistral-small-latest", reasoning: "" });
+  const usesMistral = id => { if (!MISTRAL_AGENTS.includes(id) || !mistralKey() || S.privateChat) return false; const p = J.prefs.get(id); return !p.base && !p.key && !p.model; };
   function cfgFor(id) {
     const c = cfg(), p0 = J.prefs.get(id);
+    if (usesMistral(id)) return mistralCfg();
     if (usesGroq(id)) return groqCfg(p0.model && !/^gemini/i.test(p0.model) ? p0.model : "", id === "ultron" ? "high" : "");
     // An agent that used to be set to Groq (a Groq model name saved in its settings) but no longer may use it goes back to the shared Gemini setup.
     const p = p0.provider === "groq" ? { ...p0, model: /^gemini/i.test(p0.model || "") ? p0.model : "" } : p0;
