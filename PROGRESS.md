@@ -9,7 +9,7 @@ Free multi-agent business automation. Businesses: Roblox game (on hold), Roblox 
 Outreach plan: VISION finds cafes with NO website or a DULL website; FRIDAY drafts a message (never wrong; user approves; sends in small daily batches because fully automatic cold DMs risk an Instagram ban); ULTRON builds a sample site. Full scheduler waits for the new laptop.
 Later / not now: sellable product with no API keys for buyers; clip-finder from video audio spikes; leads list (CRM); more free API providers spread across agents (ULTRON=Groq, KHONSHU=Gemini, find better free ones for JARVIS/FRIDAY/VISION).
 
-## Phase 1: reliability (builds Q, R merged to main; S on branch `claude/jarvis-apis`)
+## Phase 1: reliability (builds Q, R, S merged to main)
 - [x] ULTRON never says "live" without proof: `J.github.verifyLive` + `J.github.publish` (turn on Pages, then fetch the real URL). Tool result says CONFIRMED LIVE or tells him not to claim it. Save-to-GitHub asks public/private, and for public repos publishes and checks the link. (Cause of the earlier 404: Pages off / private repo, never checked.)
 - [x] VISION search/reading: 5 search routes (DDG html/lite via jina+allorigins, Mojeek, Brave) and 4 page readers in turn (`J.build.webSearch/readUrl/fetchHtml`). Still UNTESTED live (sandbox cannot reach them): check on the real laptop.
 - [x] VISION site scorer `js/sitecheck.js` + tool `site_audit`: 0-100 score, VERIFIED problems (not mobile, dated code, old footer year, few pictures, no https...) and separate sales opportunities (no ordering, no maps/reviews link, no Instagram, no menu). No AI call; deterministic.
@@ -22,7 +22,7 @@ Later / not now: sellable product with no API keys for buyers; clip-finder from 
 - [x] Leads list `js/leads.js` (+ panel `js/app-leads.js`): stored in `jarvis.leads`, deduped by website/Instagram/name+city, statuses found > audited > drafted > pitched > replied > sold / dead, CSV export. `/leads` opens it, `/batch` shows today's batch (drafted leads, worst site first, max 20) with Copy message, Open Instagram, "I sent it".
 - [x] Tools: VISION `leads_list`, `leads_add` (cafe finder; prompt tells him to search several ways, only record cafes he really read, then `site_audit`); `site_audit` auto-saves score/problems to the matching lead; FRIDAY `leads_list`, `leads_update` (a draft is saved ONLY if that exact text passed `outreach_check`); JARVIS `leads_list`. Only the user marks pitched/replied/sold.
 - [ ] Not yet: follow-up/reply drafts for replied leads, a "build sample site for this lead" button, daily scheduler (needs new laptop), Uplika DM sending (deliberately NOT automatic: Instagram bans bulk cold DMs).
-Next up (not started): follow-up replies and sample-site-per-lead. Branch `claude/jarvis-apis` (build S) awaits the user's "merge it".
+Next up (not started): follow-up replies and sample-site-per-lead.
 
 ## Done and on main
 - Build P (2026-12-03): undo/history for GitHub changes (`/undo`, `/history`), photos for sites (`/photos`, uploaded as real images).
