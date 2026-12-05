@@ -57,3 +57,7 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Tests: 182 checks.
 
 - Build AE addition: after ULTRON opens a pull request his tool result now says NOTHING IS LIVE until the user presses Merge on the PR page (he had listed the site link as live while the PR was unmerged). Note: the Test Cafe PR #1 (test-site) holds a complete 6 KB page; main still has the old 1 KB stub until the user merges it.
+
+## Build AF (branch claude/truncation, on top of AE): ULTRON can merge his own pull requests
+- New tool `github_merge_pr` (repo, number): only for a PR in the change history (opened by this app), user approves in the normal dialog, squash-merge, branch deleted, then Pages publish + verifyLive; says CONFIRMED LIVE only if the page loads. Refuses closed/draft/conflicted PRs and PRs not opened by the app. Still never pushes to a repo's main by himself.
+- Tests: 183 checks.

@@ -185,6 +185,19 @@
 
   // Reverse a change from its undo record. Never forces anything: it adds an ordinary "Undo" commit, and it leaves alone any file
   // that was changed again after this change (so later work is never wiped out).
+  // Merges a pull request, after the caller has asked the user. Checks it is open and mergeable first; deletes its branch afterwards.
+  async function mergePr(token, repo, number) {
+    var r = need(repo), base = "/repos/" + r.owner + "/" + r.repo, n = Number(number);
+    if (!(n > 0)) throw new Error("A pull request number is needed.");
+    var pr = await call(token, "GET", base + "/pulls/" + n);
+    if (pr.merged) return { merged: true, already: true, title: pr.title, base: pr.base && pr.base.ref };
+    if (pr.state !== "open") throw new Error("That pull request is closed, so it cannot be merged.");
+    if (pr.draft) throw new Error("That pull request is a draft.");
+    if (pr.mergeable === false) throw new Error("GitHub says this pull request has a conflict, so it cannot be merged automatically.");
+    await call(token, "PUT", base + "/pulls/" + n + "/merge", { merge_method: "squash", commit_title: String(pr.title || "Merge").slice(0, 200) });
+    if (pr.head && pr.head.ref && pr.head.repo && pr.head.repo.full_name === r.owner + "/" + r.repo) { try { await call(token, "DELETE", base + "/git/refs/heads/" + encodeURIComponent(pr.head.ref).replace(/%2F/g, "/")); } catch (e) { /* branch already gone */ } }
+    return { merged: true, title: pr.title, base: pr.base && pr.base.ref };
+  }
   async function undo(token, rec) {
     if (!rec || !rec.repo) throw new Error("There is no record of that change to undo.");
     var base = "/repos/" + rec.repo, notes = [], done = 0;
@@ -262,6 +275,6 @@
   }
   // Turn Pages on, then confirm the address really loads.
   async function publish(token, repo, o) { var r = await enablePages(token, repo), v = await verifyLive(r.url, o); return { url: r.url, already: r.already, live: v.ok, why: v.why || "" }; }
-  J.github = { verifyLive: verifyLive, publish: publish, undo: undo, enablePages: enablePages, createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
+  J.github = { mergePr: mergePr, verifyLive: verifyLive, publish: publish, undo: undo, enablePages: enablePages, createRepo: createRepo, tree: tree, search: search, check: check, parseRepo: parseRepo, safePath: safePath, slug: slug, b64enc: b64enc, b64dec: b64dec, explain: explain, repos: repos, read: read, plan: plan, describe: describe, apply: apply };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

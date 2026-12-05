@@ -105,6 +105,8 @@
         parameters: { type: "object", properties: { name: { type: "string", description: "Repository name, e.g. my-cafe-site" }, description: { type: "string" }, private: { type: "boolean", description: "Default true." } }, required: ["name"] } } },
     { type: "function", function: { name: "github_enable_pages", description: "Turn on GitHub Pages for a PUBLIC repository whose files are already on its main branch, so the website gets a free live address. The user approves first. It can take a minute or two for the site to appear.",
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" } }, required: ["repo"] } } },
+    { type: "function", function: { name: "github_merge_pr", description: "Merge a pull request that YOU opened in this app (it must be in the change history) after the user approves in a dialog. Use it when the user says to merge it or make it live. Afterwards the site is checked and you learn whether it really loads.",
+        parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, number: { type: "integer", description: "Pull request number" } }, required: ["repo", "number"] } } },
     { type: "function", function: { name: "github_tree", description: "List every file in a repository (path and size) in one call. Do this FIRST on an unfamiliar repository to learn its layout.",
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." } }, required: ["repo"] } } },
     { type: "function", function: { name: "github_search", description: "Search the code of a repository for a word, function or phrase and get the file paths that contain it. Use it to find where something is defined or used before changing it.",
@@ -320,6 +322,20 @@
     github_repos: async () => {
       const list = await J.github.repos(ghToken());
       return list.length ? list.map(r => r.name + " (" + (r.private ? "private" : "public") + ", default " + r.branch + ")").join("\n") : "The token can see no repositories. Give it access to some on GitHub.";
+    },
+    github_merge_pr: async ({ repo, number }) => {
+      const mine = J.history.list(60).find(e => e && e.mode === "pr" && String(e.repo).toLowerCase() === String(repo).toLowerCase() && Number(e.prNumber) === Number(number) && !e.undone);
+      if (!mine) return "I will not merge that: pull request #" + number + " on " + repo + " is not one I opened in this app (or it was already undone). The user can merge it on GitHub themselves.";
+      if (!(await askChange("Merge pull request #" + number + " into the main branch of " + repo + "?\n\n" + (mine.message || "") + "\n\nThe change goes onto the main branch and a public site will update."))) return "The user declined, so nothing was merged.";
+      let m;
+      try { m = await J.github.mergePr(ghToken(), repo, number); } catch (e) { return "Not merged: " + e.message + ". Do NOT say it is live."; }
+      logActivity("Merged pull request #" + number + " on " + repo, S.acting || S.agent);
+      try { J.history.markUndone(mine.id); } catch (e) { /* history is best effort */ }
+      rememberWork(repo, mine.message || "changes");
+      try {
+        const r = await J.github.publish(ghToken(), repo, { onTry: k => { if (k === 1) add("sys", "Merged. Waiting for GitHub to update the site (a minute or two)..."); } });
+        return r.live ? "Merged. CONFIRMED LIVE: I opened " + r.url + " and it loads. Give the user this link." : "Merged, but " + r.url + " does not load yet (" + r.why + "). Do NOT say it is live; tell the user it can take a few minutes and to open the link themselves.";
+      } catch (e) { return "Merged into the main branch. I could not check the site (" + e.message + "), so do NOT say it is live."; }
     },
     github_enable_pages: async ({ repo }) => {
       if (!(await askChange("Publish " + repo + " with GitHub Pages (free)?\n\nIts main branch becomes a public website."))) return "The user declined, so Pages was not turned on.";

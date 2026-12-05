@@ -1030,6 +1030,19 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal((await J.model.call({ ...base, cfg: PRIMARY })).content, "the whole reply");
     assert.equal(calls, 2);
   });
+  await testAsync("merging a pull request checks it first, squash-merges it and removes its branch", async () => {
+    const seen = [];
+    globalThis.fetch = async (u, o) => { const m = (o && o.method) || "GET"; seen.push(m + " " + u.replace("https://api.github.com", ""));
+      const body = m === "GET" ? { state: "open", draft: false, mergeable: true, title: "Add site", base: { ref: "main" }, head: { ref: "ultron/x", repo: { full_name: "me/site" } } } : {};
+      return { ok: true, status: 200, json: async () => body }; };
+    const r = await J.github.mergePr("tok", "me/site", 1);
+    assert.ok(r.merged);
+    assert.deepEqual(seen, ["GET /repos/me/site/pulls/1", "PUT /repos/me/site/pulls/1/merge", "DELETE /repos/me/site/git/refs/heads/ultron/x"]);
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ state: "closed", merged: false }) });
+    await assert.rejects(() => J.github.mergePr("tok", "me/site", 2), /closed/);
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ state: "open", mergeable: false }) });
+    await assert.rejects(() => J.github.mergePr("tok", "me/site", 3), /conflict/);
+  });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)
     assert.equal((await J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP })).content, "primary");
