@@ -354,6 +354,12 @@
     },
     github_propose_change: async a => {
       let p;
+      if (Array.isArray(a.files)) for (const f of a.files) {   // never put a cut-off web page on the user's site
+        if (f && /\.html?$/i.test(String(f.path || "")) && typeof f.content === "string" && /<html|<!doctype/i.test(f.content)) {
+          const bad = J.build.check(f.content).filter(x => /cut off|doctype|not closed/.test(x));
+          if (bad.length) return "The change was NOT made: " + f.path + " is not a complete page (" + bad.join("; ") + "). Write the whole file again, shorter if needed, ending with </html>.";
+        }
+      }
       if (Array.isArray(a.files)) {
         for (const f of a.files) {
           if (!f || !f.photo) continue;

@@ -112,7 +112,8 @@
   function showBuild(b) {
     lastBuild = b || lastBuild; if (!lastBuild) { add("sys", "Nothing has been built yet. Say: build a website for <name or link>."); return; }
     $("bTitle").textContent = "Website ready" + (lastBuild.name ? ": " + lastBuild.name : "");
-    $("bNote").textContent = lastBuild.issues && lastBuild.issues.length ? "Heads up: ULTRON's self-check still sees " + lastBuild.issues.join("; ") + "." : "ULTRON's self-check passed.";
+    const brk = J.build.fatal(lastBuild.html); $("bGit").disabled = brk.length > 0;
+    $("bNote").textContent = brk.length ? "This page is NOT usable and cannot be saved: " + brk.join("; ") + ". Say \"build it again\"." : lastBuild.issues && lastBuild.issues.length ? "Heads up: ULTRON's self-check still sees " + lastBuild.issues.join("; ") + "." : "ULTRON's self-check passed.";
     $("bPreview").srcdoc = J.photos.inline(lastBuild.html);
     $("bSources").textContent = lastBuild.sources && lastBuild.sources.length ? "Facts came from: " + lastBuild.sources.join(", ") : lastBuild.skipped ? "Nothing real needed looking up, so real-world details are shown as clearly marked samples. Edit them before publishing." : "No web page could be read, so anything missing is shown as a clearly marked sample.";
     $("bMsg").textContent = ""; if (!$("buildDlg").open) $("buildDlg").showModal();
@@ -123,6 +124,7 @@
   $("bCopy").onclick = async () => { try { await navigator.clipboard.writeText(lastBuild ? lastBuild.html : ""); $("bMsg").textContent = "Code copied."; } catch (e) { $("bMsg").textContent = "Could not copy. Use Download instead."; } };
   $("bGit").onclick = async () => {
     if (!lastBuild) return;
+    if (J.build.fatal(lastBuild.html).length) { $("bMsg").textContent = "This page is cut off or too short, so I will not put it on GitHub. Say \"build it again\"."; return; }
     if (!ghToken()) { $("bMsg").textContent = "Add a GitHub token in Settings first."; return; }
     let repo = prompt("Where should the site be saved?\n\nType a NEW name (for example my-cafe-site) to create a new private repository for it,\nor owner/name to add it to a repository you already have.", String(store.get("jarvis.siteRepo", "") || J.build.slug(lastBuild.name)));
     if (!repo || !repo.trim()) return;
@@ -188,7 +190,7 @@
       else {
         let name = ((/^\s*NAME:\s*(.+)$/im.exec(f.facts) || [])[1] || "").replace(/\*+/g, "").slice(0, 60).trim();
         if (!name || /^(not found|none|unknown|n\/a|-)/i.test(name)) name = f.subject || "your site";
-        const b = { leadId: leadId || "", name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, sources: f.sources, skipped: !!f.skipped, date: new Date().toISOString().slice(0, 10) };
+        const b = { leadId: leadId || "", name, goal: goal.slice(0, 200), html: r.html, issues: r.issues, broken: r.broken || [], sources: f.sources, skipped: !!f.skipped, date: new Date().toISOString().slice(0, 10) };
         store.set("jarvis.lastBuild", b);
         step("ULTRON \u2192 JARVIS", "the website is built (" + Math.round(r.html.length / 1024) + " KB" + (r.repaired ? ", fixed after his own check" : "") + ").");
         const out = "Done, " + (cfg().name || "Boss") + ". The website for " + name + " is built" + (f.foundWeb ? " from the real details VISION found." : f.skipped ? ", with marked sample content where real details would go." : ", but VISION could not find pages clearly about it" + (f.skippedPages ? " (" + f.skippedPages + " it read were about something else)" : "") + ", so anything missing is a marked sample. Send me the cafe's link or paste its menu text and I'll rebuild it with the real details.") + " Opening the preview now. Say /preview to open it again.";

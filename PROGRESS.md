@@ -50,3 +50,8 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build AD (branch claude/speed2): slow replies after adding Mistral
 - Cause (likely): a slow or rate-limited provider cost 25s x 2 tries x 2 models before the backup was tried (minutes). Now: Mistral first-byte timeout 15s; timeout/429/5xx with a backup goes to the backup at once (no same-provider retries); the struggling provider is skipped for 45-120s (`J.model.isCooling`); chat shows "Using <backup> (the main one is slow right now)".
 - Still unknown: why "get ULTRON" took 3-4 minutes (summon speaks a line and waits for voice; if the words did not match the summon phrase it went to JARVIS as a normal model call). Need the status text the user saw.
+
+## Build AE (branch claude/truncation): blank test-site
+- Found: the user's Test Cafe page was a 1 KB file cut off mid-CSS ("overflow-x: 1"), so it showed blank. ULTRON's self-check had seen "cut off" but Save to GitHub still pushed it.
+- Fixes: (1) a model stream that ends with no finish marker is now retried in full instead of accepted; (2) build self-repair gets one more compact attempt when the page is incomplete; (3) Save to GitHub is disabled and refused for cut-off/too-short pages (`J.build.fatal`); (4) github_propose_change refuses a half-written .html file.
+- Tests: 182 checks.

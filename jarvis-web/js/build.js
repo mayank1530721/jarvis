@@ -252,6 +252,8 @@
     if (!/\b(contact|call|phone|address|visit us|find us|directions|whatsapp)\b/i.test(text)) bad.push("there is no contact or location section");
     return bad;
   }
+  // Problems that make the page unusable: never save or publish a file with these.
+  function fatal(html) { return check(html).filter(function (x) { return /cut off|too short|doctype/.test(x); }); }
   async function buildSite(o) {
     var base = "REQUEST: " + o.goal + "\n\nFACTS FROM VISION (the only facts you may use):\n" + o.facts + (o.photos ? "\n\n" + o.photos : "");
     var reply = String(await o.ask(SITE_SYS, base) || ""), html = extractHtml(reply), pf = o.photoFiles || [], issues = html ? check(html).concat(verify(html, o.facts, pf)) : check(html), style = html ? slop(html) : [], repaired = false;
@@ -262,10 +264,15 @@
       var html2 = extractHtml(fixed), issues2 = html2 ? check(html2).concat(verify(html2, o.facts, pf)) : check(html2), style2 = html2 ? slop(html2) : [];
       if (html2 && issues2.length <= issues.length && (issues2.length < issues.length || style2.length <= style.length)) { html = html2; issues = issues2; style = style2; repaired = true; }
     }
-    return { html: html, issues: issues, style: style, repaired: repaired, note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
+    if (html && fatal(html).length) {   // still broken: one more full attempt, told to keep it compact so it fits
+      if (o.onStep) o.onStep("the file came back incomplete, building it again in a more compact form");
+      var again = extractHtml(String(await o.ask(SITE_SYS, base + "\n\nIMPORTANT: your last answer was cut off. Write the COMPLETE page again, compact: under 14 KB, short CSS, no long comments, and finish with </html>.") || ""));
+      if (again && fatal(again).length < fatal(html).length) { html = again; issues = check(html).concat(verify(html, o.facts, pf)); style = slop(html); repaired = true; }
+    }
+    return { html: html, issues: issues, style: style, repaired: repaired, broken: html ? fatal(html) : [], note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

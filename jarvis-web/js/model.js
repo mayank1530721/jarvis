@@ -8,7 +8,7 @@
   // Read a streamed (server-sent events) reply, calling onToken with the text so far.
   async function readStream(res, onToken, bump) {
     var reader = res.body.getReader(), dec = new TextDecoder();
-    var buf = "", content = "", calls = [];
+    var buf = "", content = "", calls = [], finished = false, cutShort = false;
     while (true) {
       var r = await reader.read();
       if (r.done) break;
@@ -19,8 +19,9 @@
         var line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
         if (!line.startsWith("data:")) continue;
         var data = line.slice(5).trim();
-        if (data === "[DONE]") continue;
+        if (data === "[DONE]") { finished = true; continue; }
         var j; try { j = JSON.parse(data); } catch (e) { continue; }
+        var fr = j.choices && j.choices[0] && j.choices[0].finish_reason; if (fr) { finished = true; if (fr === "length") cutShort = true; }
         var d = j.choices && j.choices[0] && j.choices[0].delta;
         if (!d) continue;
         if (d.content) { content += d.content; if (onToken) onToken(content); }
@@ -47,8 +48,11 @@
     calls = calls.filter(Boolean);
     calls.forEach(function (c, n) { if (!c.id) c.id = "call_" + Date.now() + "_" + n; });
     if (!content && !calls.length) { var e = new Error("Empty reply from the model"); e.parse = true; throw e; }
+    // A stream that just stops (no finish marker) lost its ending: a half page or half a tool call. Treat it as a failure so it is retried.
+    if (!finished && (content.length > 200 || calls.length)) { var ce = new Error("The reply was cut off before it finished"); ce.parse = true; throw ce; }
     var msg = { role: "assistant", content: content || null };
     if (calls.length) msg.tool_calls = calls;
+    if (cutShort) msg.cutShort = true;
     return msg;
   }
 

@@ -170,9 +170,10 @@ test("history window never starts with a tool call", () => {
 });
 
 // ---------- streamed tool calls ----------
-function fakeStream(events) {
+function fakeStream(events, opts) {
+  opts = opts || {};
   const enc = new TextEncoder();
-  const text = events.map(e => "data: " + (typeof e === "string" ? e : JSON.stringify(e)) + "\n\n").join("");
+  const text = events.map(e => "data: " + (typeof e === "string" ? e : JSON.stringify(e)) + "\n\n").join("") + (events.includes("[DONE]") || opts.cut ? "" : "data: [DONE]\n\n");
   let sent = false;
   return { body: { getReader: () => ({ read: async () => sent ? { done: true } : (sent = true, { done: false, value: enc.encode(text) }) }) } };
 }
@@ -1022,6 +1023,12 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal((await J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP })).content, "from backup");
     assert.equal(groqCalls, 1, "the struggling provider is skipped while it cools down");
     J.model.resetHealth();
+  });
+  await testAsync("a stream that stops with no finish marker is retried in full, not accepted half done", async () => {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return { ok: true, ...fakeStream([chunk({ content: "x".repeat(300) })], { cut: true }), json: async () => ({ choices: [{ message: { role: "assistant", content: "the whole reply" } }] }) }; };
+    assert.equal((await J.model.call({ ...base, cfg: PRIMARY })).content, "the whole reply");
+    assert.equal(calls, 2);
   });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)
