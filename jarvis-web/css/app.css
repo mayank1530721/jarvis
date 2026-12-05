@@ -526,3 +526,4 @@ body[data-agent="jarvis"] .msg[data-from] { border-left: 2px solid rgba(var(--c-
 .quick button.wide { grid-column: 1 / -1; color: var(--c); border-color: var(--c); }
 
 .top { z-index: 60; }
+.toolmenu { max-height: calc(100vh - 80px); overflow-y: auto; }

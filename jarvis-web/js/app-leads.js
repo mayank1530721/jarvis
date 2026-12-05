@@ -93,7 +93,7 @@
         box.appendChild(b);
       });
     });
-    $("toolsBtn").onclick = e => { e.stopPropagation(); const m = $("toolMenu"); m.hidden = !m.hidden; $("toolsBtn").setAttribute("aria-expanded", String(!m.hidden)); };
+    $("toolsBtn").onclick = e => { e.stopPropagation(); const m = $("toolMenu"); m.hidden = !m.hidden; if (!m.hidden) { const r = $("toolsBtn").getBoundingClientRect(), o = m.offsetParent ? m.offsetParent.getBoundingClientRect() : { left: 0, top: 0 }; m.style.position = "absolute"; m.style.right = "auto"; m.style.top = Math.round(r.bottom + 6 - o.top) + "px"; m.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - 226)) - o.left) + "px"; } $("toolsBtn").setAttribute("aria-expanded", String(!m.hidden)); };
     document.addEventListener("click", e => { if (!e.target.closest(".toolwrap")) $("toolMenu").hidden = true; });
     document.addEventListener("keydown", e => { if (e.key === "Escape") $("toolMenu").hidden = true; });
     $("huntNo").onclick = () => $("huntDlg").close();

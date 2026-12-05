@@ -40,3 +40,6 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Buttons replace slash commands (slash commands still work): header "Tools" menu + "Quick actions" panel on JARVIS screen: Find cafes (opens a description box), Leads, Today's batch, My offer, NFC card page, Photos, History, Undo last.
 - Hunt speed: research tool calls run in parallel; leads_add audits the website itself; FRIDAY saves all drafts with one leads_save_drafts call; VISION told to be quick (3 searches, 4 pages) and to save every cafe and never stop to ask.
 - Test feedback: hunt in Amravati returned 2 cafes and VISION asked "want me to dig deeper?" instead of saving them: prompt fixed.
+
+## Build AB (branch claude/menu-fix)
+- Tools menu now always opens fully on screen (it was off-screen on narrow windows); scripts load with ?v=AB so the browser cannot mix old and new files. Bump the ?v= in index.html each build.
