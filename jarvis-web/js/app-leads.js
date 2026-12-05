@@ -32,6 +32,7 @@
       if (x.status === "drafted") { const m = el("button", "primary", "I sent it"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { status: "pitched" }); logActivity("Marked " + x.name + " as pitched", S.agent); renderLeads(); }; row.appendChild(m); }
       c.appendChild(row);
     }
+    if (!batch && x.status !== "dead") { const lb = el("button", "", "Make NFC tag link"); lb.type = "button"; lb.style.alignSelf = "flex-start"; lb.onclick = () => { $("leadsDlg").close(); showNlink(x); }; c.appendChild(lb); }
     if (!batch && x.status !== "dead") { const nb = el("button", "", "Build NFC card page"); nb.type = "button"; nb.style.alignSelf = "flex-start"; nb.onclick = () => { $("leadsDlg").close(); openNfc(x); }; c.appendChild(nb); }
     if (!batch) { const rm = el("button", "", "Remove"); rm.type = "button"; rm.style.alignSelf = "flex-start"; rm.onclick = () => { if (confirm("Remove " + x.name + " from the list?")) { J.leads.remove(x.id); renderLeads(); } }; c.appendChild(rm); }
     return c;
@@ -53,6 +54,22 @@
 
   // ---------- NFC card page ----------
   let nfcLead = "";
+  // ---- NFC tag link for the friend's hosted template ----
+  const lf = ["lName", "lCity", "lWa", "lReview", "lInsta", "lFb"];
+  function showNlink(lead) {
+    $("lBase").value = store.get("jarvis.nfcBase", "") || "";
+    $("lName").value = lead ? lead.name || "" : ""; $("lCity").value = lead ? lead.city || "" : ""; $("lWa").value = lead && lead.phone ? String(lead.phone).replace(/\D/g, "") : ""; $("lReview").value = ""; $("lInsta").value = lead ? lead.instagram || "" : ""; $("lFb").value = ""; $("lType").value = "cafe";
+    updateNlink(); $("nlinkDlg").showModal();
+  }
+  function updateNlink() {
+    const r = J.nfc.linkFor($("lBase").value, { name: $("lName").value, type: $("lType").value, city: $("lCity").value, wa: $("lWa").value, review: $("lReview").value, insta: $("lInsta").value, fb: $("lFb").value });
+    $("lOut").value = r.url; $("lWarn").textContent = r.warn.join(" ");
+    return r;
+  }
+  ["lBase", "lType"].concat(lf).forEach(id => { $(id).addEventListener("input", () => { if (id === "lBase") store.set("jarvis.nfcBase", $("lBase").value.trim()); updateNlink(); }); });
+  $("lClose").onclick = () => $("nlinkDlg").close();
+  $("lCopy").onclick = async () => { const r = updateNlink(); if (!r.url) return; try { await navigator.clipboard.writeText(r.url); $("lWarn").textContent = "Copied. " + r.warn.join(" "); } catch (e) { $("lOut").select(); $("lWarn").textContent = "Select the link and copy it yourself."; } };
+  $("lOpen").onclick = () => { const r = updateNlink(); if (r.url) window.open(r.url, "_blank", "noopener"); };
   function openNfc(lead) {
     nfcLead = lead ? lead.id : "";
     const v = (id, x) => { $(id).value = x || ""; };
@@ -81,7 +98,7 @@
     ["Find cafes", () => { $("huntDlg").showModal(); $("huntDesc").focus(); }, "wide"],
     ["Leads", () => showLeads("all")], ["Today's batch", () => showLeads("batch")],
     ["Roblox Shorts", () => showShorts()],
-    ["My offer", () => showOffer()], ["NFC card page", () => openNfc(null)],
+    ["My offer", () => showOffer()], ["NFC card page", () => openNfc(null)], ["NFC tag link", () => showNlink(null)],
     ["Photos", () => showPhotos()], ["History", () => showHistory()],
     ["Undo last", () => undoLatest()]
   ];

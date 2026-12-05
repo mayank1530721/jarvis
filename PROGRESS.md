@@ -82,3 +82,8 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 
 ## Build AJ: video length choice (30/45/60 s, default 30)
 - Studio now has a Length selector; writer rules and the script check use ~2.6 words/s (30 s = 70-86 words). Everything from AE to AJ merged to main at once.
+
+## Build AK (branch claude/nfc-link): NFC tag link for the friend's hosted template
+- Friend's `link_generator_v2.html` builds `<template>?name=&type=&city=&wa=&review=&insta=&fb=`. Jarvis now has Tools > "NFC tag link" and a "Make NFC tag link" button on each lead (prefilled name/city/Instagram/phone). `J.nfc.linkFor(base, fields)`: base must be https; review must be a Google link; WhatsApp 10-15 digits; Instagram/Facebook must be real profile links; bad values are left out with a warning. Template address saved in `jarvis.nfcBase`.
+- WAITING: the friend's hosted template address (field was blank in the file) and whether the template escapes/validates link values (only https, Google-only review links, no raw HTML).
+- Tests: 187 checks.

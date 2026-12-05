@@ -249,6 +249,21 @@
   <label>Timing, terms, answers to common questions (for example: ready in 5 days; you pay after you approve the design)</label><textarea id="oFaq" style="min-height:80px" maxlength="2000"></textarea>
   <div class="drow"><button id="oCancel" type="button">Cancel</button><button class="primary" id="oSave" type="button">Save</button></div>
 </dialog>
+<dialog id="nlinkDlg">
+  <h3>NFC tag link</h3>
+  <small>Builds the link you write onto a cafe's NFC tag, for your friend's hosted template page. Only checked values go in. The cafe owner gives you the WhatsApp number and the Google review link.</small>
+  <label>Hosted template address (saved on this computer)</label><input id="lBase" placeholder="https://...">
+  <label>Business name</label><input id="lName" maxlength="60">
+  <label>Type</label><select id="lType"><option value="cafe">Cafe / restaurant</option><option value="clinic">Clinic</option><option value="default">Other</option></select>
+  <label>City (optional)</label><input id="lCity" maxlength="40">
+  <label>WhatsApp number with country code, digits only</label><input id="lWa" placeholder="919876543210">
+  <label>Google review link</label><input id="lReview" placeholder="https://g.page/r/.../review">
+  <label>Instagram (link or @name, optional)</label><input id="lInsta">
+  <label>Facebook link (optional)</label><input id="lFb">
+  <small id="lWarn" style="display:block;margin-top:8px"></small>
+  <label>Link to write on the tag</label><textarea id="lOut" readonly style="min-height:70px;font:12px var(--mono)"></textarea>
+  <div class="drow"><button id="lClose" type="button">Close</button><button id="lOpen" type="button">Preview</button><button class="primary" id="lCopy" type="button">Copy link</button></div>
+</dialog>
 <dialog id="nfcDlg">
   <h3>NFC / QR card page</h3>
   <small>One mobile page for the cafe's tap card: review, Instagram, WhatsApp, call, directions and an optional menu with table ordering that goes to the cafe on WhatsApp. Everything you type is used as written; nothing is guessed.</small>
@@ -358,7 +373,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "shorts.js", "scenes.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AJ";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "shorts.js", "scenes.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AK";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

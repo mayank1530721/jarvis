@@ -67,6 +67,21 @@
       "})();<\/script></body></html>";
     return { html: html, warnings: warn, items: items.length, ordering: order };
   }
-  J.nfc = { page: page, parseMenu: parseMenu, esc: esc };
+  // The link written onto a tag for the friend's hosted template page (it reads ?name=&type=&city=&wa=&review=&insta=&fb=).
+  // Only checked values go in: a review link must be a Google link, WhatsApp digits only, Instagram/Facebook must be real profile links.
+  var FB = /(^|\.)(facebook\.com|fb\.com|fb\.me)$/i;
+  function linkFor(base, f) {
+    var warn = [], b = url(base); if (!b || !/^https:\/\//i.test(b)) return { url: "", warn: ["Put the hosted template address first (it must start with https://)."] };
+    var name = String(f.name || "").trim().slice(0, 60); if (!name) return { url: "", warn: ["The business needs a name."] };
+    var p = new URLSearchParams(), type = ["cafe", "clinic", "default"].indexOf(f.type) >= 0 ? f.type : "cafe";
+    p.set("name", name); p.set("type", type); if (String(f.city || "").trim()) p.set("city", String(f.city).trim().slice(0, 40));
+    var wa = digits(f.wa); if (wa) { if (wa.length < 10 || wa.length > 15) warn.push("The WhatsApp number looks wrong (use country code and digits only, like 919876543210)."); else p.set("wa", wa); }
+    if (String(f.review || "").trim()) { var r = url(f.review, GOOGLE); if (r) p.set("review", r); else warn.push("The review link is not a Google link, so it was left out."); }
+    if (String(f.insta || "").trim()) { var i = insta(f.insta); if (i) p.set("insta", i); else warn.push("The Instagram link was not understood, so it was left out."); }
+    if (String(f.fb || "").trim()) { var q = url(f.fb, FB); if (q) p.set("fb", q); else warn.push("The Facebook link is not a Facebook link, so it was left out."); }
+    if (!p.get("review")) warn.push("No Google review link yet: the review button will be missing on the card.");
+    return { url: b + (b.indexOf("?") >= 0 ? "&" : "?") + p.toString(), warn: warn };
+  }
+  J.nfc = { linkFor: linkFor, page: page, parseMenu: parseMenu, esc: esc };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

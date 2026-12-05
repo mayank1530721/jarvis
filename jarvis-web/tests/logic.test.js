@@ -1076,6 +1076,13 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const st = J.shorts.parseStory(JSON.stringify({ title: "T", tags: ["a"], characters: [], scenes: [{ text: "Hello there.", bg: "room", chars: [] }, { text: "Bye now.", bg: "beach", chars: [] }] }));
     assert.equal(st.script, "Hello there. Bye now."); assert.equal(st.story.scenes.length, 2);
   });
+  test("nfc tag link: only checked values go into the template link", () => {
+    const base = "https://nfc.example/t/", ok = J.nfc.linkFor(base, { name: "Cafe X & Co", type: "cafe", city: "Nagpur", wa: "+91 98765 43210", review: "https://g.page/r/abc/review", insta: "@cafex", fb: "https://facebook.com/cafex" });
+    const u = new URL(ok.url); assert.equal(u.searchParams.get("name"), "Cafe X & Co"); assert.equal(u.searchParams.get("wa"), "919876543210"); assert.equal(u.searchParams.get("insta"), "https://instagram.com/cafex"); assert.equal(u.searchParams.get("review"), "https://g.page/r/abc/review"); assert.deepEqual(ok.warn, []);
+    const bad = J.nfc.linkFor(base + "?x=1", { name: "X", type: "weird", wa: "123", review: "https://evil.example/r", fb: "https://evil.example/f" }), q = new URL(bad.url).searchParams;
+    assert.equal(q.get("x"), "1"); assert.equal(q.get("type"), "cafe"); assert.equal(q.get("wa"), null); assert.equal(q.get("review"), null); assert.equal(q.get("fb"), null); assert.ok(bad.warn.length >= 3);
+    assert.equal(J.nfc.linkFor("http://insecure.example", { name: "X" }).url, ""); assert.equal(J.nfc.linkFor(base, { name: " " }).url, "");
+  });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)
     assert.equal((await J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP })).content, "primary");
