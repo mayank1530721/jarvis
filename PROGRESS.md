@@ -73,3 +73,9 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - NOT yet: posting/scheduling (Uplika needs a hosted media URL), daily auto-run (new laptop), word-exact caption timing (estimated from length), music/sfx, auto background footage (user must supply own Roblox footage; no downloading).
 - Keep the tab visible while recording (browsers pause hidden tabs).
 - Tests: 185 checks.
+
+## Build AI (branch claude/animated, on top of claude/shorts AH, which was NOT merged: merging claude/animated merges everything at once, builds AE..AI)
+- Animated cartoon mode for the Shorts studio (user showed a flat stickman reel and a Roblox gameplay reel; Instagram links cannot be read, user sent screenshots). `js/scenes.js`: library of 8 backgrounds, 12 actions, 10 props, 2 looks (stickman, blocky Roblox-style), skeleton-pose figures; the story writer returns characters + 5-8 scenes (text, bg, per-character act/pos/prop) using ONLY library names (unknown names are replaced); `rescene` re-cuts edited narration over the scenes; scenes timed by narration length. Captions: white with yellow key word, or plain; cartoon captions at 86% height.
+- Verified in headless Chromium with mocked AI/voice: both looks render 720x1280 videos with moving characters; frames checked by eye.
+- NOT real 3D Roblox gameplay (needs the new laptop: Roblox Studio / recording). Characters are original, not Roblox assets.
+- Tests: 186 checks.

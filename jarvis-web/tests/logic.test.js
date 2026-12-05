@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1061,6 +1061,17 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const f = async (u) => { calls.push(u); return u.includes("interactions") ? { ok: false, status: 404, json: async () => ({ error: { message: "no model" } }) } : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: pcm, mimeType: "audio/L16;rate=24000" } }] } }] }) }; };
     const w = await J.shorts.speak("k", "hello", "Puck", "", f); assert.equal(calls.length, 2); assert.equal(w.length, 444);
     await assert.rejects(() => J.shorts.speak("", "x"), /Gemini key/);
+  });
+  test("scenes: unknown names are replaced, text is re-cut across scenes, timing adds up", () => {
+    const sc = J.scenes, n = sc.normalize({ characters: [{ id: "a", color: "RED" }], scenes: [{ text: "One two. Three four.", bg: "weird", chars: [{ id: "zzz", act: "dance", pos: "left" }] }, { text: "Five.", bg: "night", chars: [] }, { text: "" }] });
+    assert.equal(n.scenes.length, 2); assert.equal(n.scenes[0].bg, "street"); assert.equal(n.scenes[0].chars[0].act, "stand"); assert.equal(n.scenes[0].chars[0].id, "a"); assert.equal(n.scenes[1].chars.length, 1);
+    assert.equal(sc.normalize({}), null); assert.equal(sc.normalize({ scenes: [{ text: "" }] }), null);
+    const re = sc.rescene("A one. B two. C three. D four.", [{ text: "x y", bg: "night", chars: [] }, { text: "z w q r", bg: "room", chars: [] }]);
+    assert.equal(re.map(s => s.text).join(" "), "A one. B two. C three. D four."); assert.equal(re[1].bg, "room");
+    assert.equal(sc.rescene("x y", [{ text: "x y", bg: "night", chars: [] }]).length, 1);
+    const tm = sc.timeScenes(n.scenes, 10); assert.ok(Math.abs(tm[1].end - 10) < 1e-9); assert.equal(tm[0].start, 0);
+    const st = J.shorts.parseStory(JSON.stringify({ title: "T", tags: ["a"], characters: [], scenes: [{ text: "Hello there.", bg: "room", chars: [] }, { text: "Bye now.", bg: "beach", chars: [] }] }));
+    assert.equal(st.script, "Hello there. Bye now."); assert.equal(st.story.scenes.length, 2);
   });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)

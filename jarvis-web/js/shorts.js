@@ -13,6 +13,20 @@
       "RULES: 95 to 125 words, about 40 seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
       "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
   }
+  function animatedRules(style) {
+    return "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.story) + "\n" +
+      "The story is a narrator talking while cartoon characters act. Split it into 5 to 8 SCENES. Together the scene texts are 95 to 125 words (about 40 seconds). The FIRST sentence of scene 1 is the hook: 12 words or fewer. Short spoken sentences, simple words, tension, then a twist or a punchy ending that makes people comment. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
+      "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
+      "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap}. For every scene choose a background and what each character on screen does (an action, a position, and optionally a prop they hold or stand next to) so the picture matches the words.\n" +
+      "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
+  }
+  function parseStory(text) {
+    var j = jsonOf(text); if (!j || Array.isArray(j) || !root.J.scenes) return null;
+    var n = root.J.scenes.normalize(j); if (!n) return null;
+    var tags = Array.isArray(j.tags) ? j.tags : String(j.tags || "").split(/[,\s]+/);
+    return { title: String(j.title || "").trim().slice(0, 100), script: n.scenes.map(function (x) { return x.text; }).join(" "), description: String(j.description || "").trim().slice(0, 400),
+      tags: tags.map(function (x) { return String(x).replace(/^#/, "").trim(); }).filter(Boolean).slice(0, 10), scenes: [], story: n };
+  }
   function ideaRules() {
     return "You suggest ideas for faceless Roblox story Shorts. From the notes below (what is trending in Roblox) and your own sense of what works, give 8 DIFFERENT fictional story ideas. Never state facts or numbers about real games that are not in the notes. Reply with ONLY a JSON array of 8 objects: {\"idea\": \"one sentence story premise\", \"game\": \"the Roblox game or genre it happens in, or empty\"}.";
   }
@@ -104,6 +118,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
