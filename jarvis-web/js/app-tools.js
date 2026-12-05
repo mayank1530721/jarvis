@@ -174,11 +174,13 @@
       task: { type: "string", description: "What the user wants done, in their words. Empty if they only asked for the agent." } }, required: ["agent"] } } });
   const LEAD_READ = { type: "function", function: { name: "leads_list", description: "List the cafes on the leads list (id, name, city, status, site score, verified problems, whether a draft exists). Use it before adding, so you never add a cafe twice.",
       parameters: { type: "object", properties: { status: { type: "string", description: "Optional: found, audited, drafted, pitched, replied, sold or dead" } } } } };
-  const LEAD_ADD = { type: "function", function: { name: "leads_add", description: "Save a REAL cafe you found (from a page you read) to the leads list. Only facts you saw: never guess a website, Instagram or phone. Already-listed cafes are not duplicated. Run site_audit on its website afterwards.",
+  const LEAD_ADD = { type: "function", function: { name: "leads_add", description: "Save a REAL cafe you found (from a page you read) to the leads list. Only facts you saw: never guess a website, Instagram or phone. Already-listed cafes are not duplicated. If you give its website it is audited automatically (score and verified problems come back in the result).",
       parameters: { type: "object", properties: { name: { type: "string" }, city: { type: "string" }, website: { type: "string" }, instagram: { type: "string", description: "Instagram link or @handle" }, phone: { type: "string" }, source_url: { type: "string", description: "The page where you found it" }, segment: { type: "string", description: "new (newly opened, with evidence), no_website, weak_website, busy_premium (well-reviewed/popular/pricey, with evidence) or other" }, signals: { type: "string", description: "The evidence you actually read, with where: e.g. 'opened in October 2026 (instagram.com/x post)', '4.5 stars, 800 Google reviews, Rs 600 for two (zomato.com/...)'. Empty if you saw none." }, reviews: { type: "string", description: "Number of reviews, only if you read it" }, rating: { type: "string", description: "Star rating, only if you read it" }, notes: { type: "string" } }, required: ["name", "city"] } } };
   const LEAD_UPDATE = { type: "function", function: { name: "leads_update", description: "Update one lead: save a message draft (only a draft that PASSED outreach_check is accepted; the lead then moves to drafted), add notes, or mark it dead. Only the user marks leads pitched, replied or sold.",
       parameters: { type: "object", properties: { id: { type: "string" }, draft: { type: "string" }, notes: { type: "string" }, status: { type: "string", description: "found, audited, drafted or dead" } }, required: ["id"] } } };
-  const LEAD_TOOLS = { read: [LEAD_READ], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, LEAD_UPDATE] };
+  const LEAD_DRAFTS = { type: "function", function: { name: "leads_save_drafts", description: "Save SEVERAL pitch drafts at once, one per lead. Each draft is safety-checked and saved only if it passes; the result lists which passed and, for the others, exactly what to fix (call again with just the fixed ones). Write all the messages first, then call this once.",
+      parameters: { type: "object", properties: { drafts: { type: "array", items: { type: "object", properties: { id: { type: "string", description: "Lead id" }, draft: { type: "string" } }, required: ["id", "draft"] } }, offer: { type: "string", description: "Prices or terms the user gave you in this chat, if any" } }, required: ["drafts"] } } };
+  const LEAD_TOOLS = { read: [LEAD_READ], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, LEAD_UPDATE, LEAD_DRAFTS] };
   const OUTREACH_TOOLS = [
     { type: "function", function: { name: "outreach_check", description: "REQUIRED before you show the user any sales message to a cafe. Pass the draft, the cafe name, the cafe's website (if you are talking about it) and any prices or terms the USER gave you. It returns PASS or a list of reasons to fix. Rewrite and check again until it passes. It never sends anything.",
         parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." }, lead_id: { type: "string", description: "The lead id, so its saved sample-site link is allowed in the message" } }, required: ["draft", "cafe"] } } }
@@ -253,8 +255,26 @@
       try {
         const r = J.leads.add({ name: a.name, city: a.city, website: a.website, instagram: a.instagram, phone: a.phone, source: a.source_url, notes: a.notes, segment: J.leads.SEGMENTS.includes(a.segment) ? a.segment : "", signals: a.signals, reviews: a.reviews, rating: a.rating });
         logActivity((r.created ? "Added lead: " : "Already listed: ") + r.lead.name, S.acting || S.agent);
-        return (r.created ? "Added " : "Already on the list (details merged): ") + r.lead.name + " (id " + r.lead.id + ")." + (r.lead.website ? " Next: run site_audit on " + r.lead.website + "." : " It has no website on record, which is itself a sales opening.");
+        let audit = "";
+        if (r.lead.website && r.lead.score == null) {
+          try { const au = await J.sitecheck.audit(r.lead.website, u => J.build.fetchHtml(u)); if (au.reachable) { J.leads.update(r.lead.id, { audit: au }); audit = "\n" + J.sitecheck.summary(au); } else audit = "\nThe website could not be opened, so nothing is known about its quality."; } catch (e) { audit = "\nThe website could not be checked."; }
+        }
+        return (r.created ? "Added " : "Already on the list (details merged): ") + r.lead.name + " (id " + r.lead.id + ")." + (r.lead.website ? " Its website was checked automatically; you do not need site_audit." + audit : " It has no website on record, which is itself a sales opening.");
       } catch (e) { return "Not added: " + e.message; }
+    },
+    leads_save_drafts: async ({ drafts, offer }) => {
+      const out = []; let ok = 0;
+      for (const d of (Array.isArray(drafts) ? drafts : []).slice(0, 12)) {
+        const x = J.leads.get(String((d && d.id) || ""));
+        if (!x) { out.push("? (unknown lead id " + String(d && d.id).slice(0, 20) + "): not saved"); continue; }
+        let audit = null; if (x.website) { audit = x.score != null ? { reachable: true, score: x.score, verdict: "", problems: x.problems || [], opportunities: x.opportunities || [], facts: { years: [] }, url: x.website } : null; }
+        const text = String(d.draft || "").trim();
+        const r = J.outreach.check(text, { cafe: x.name, audit, offer: (offer || "") + "\n" + J.offer.text(), lead: x, links: [x.website, x.sample].filter(Boolean) });
+        if (!r.ok) { out.push(x.name + " (" + x.id + "): FIX: " + r.why.join(" | ")); continue; }
+        J.leads.update(x.id, { draft: text, status: "drafted" }); ok++; out.push(x.name + ": saved");
+      }
+      logActivity("Saved " + ok + " draft(s)", S.acting || S.agent);
+      return ok + " saved.\n" + out.join("\n") + (ok ? "\nThe user reviews them in Today's batch." : "");
     },
     leads_update: async a => {
       const x = J.leads.get(String(a.id || "")); if (!x) return "No lead has that id. Use leads_list to see the ids.";

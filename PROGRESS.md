@@ -35,3 +35,8 @@ Next up (not started), aimed at REACH: clip-finder (audio spikes, cut clips), ho
 
 ## Waiting on the user
 Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Settings, live MoCafe build and site-edit results, hard reload (Ctrl+Shift+R) to get new builds.
+
+## Build AA (branch claude/buttons-speed): speed + buttons
+- Buttons replace slash commands (slash commands still work): header "Tools" menu + "Quick actions" panel on JARVIS screen: Find cafes (opens a description box), Leads, Today's batch, My offer, NFC card page, Photos, History, Undo last.
+- Hunt speed: research tool calls run in parallel; leads_add audits the website itself; FRIDAY saves all drafts with one leads_save_drafts call; VISION told to be quick (3 searches, 4 pages) and to save every cafe and never stop to ask.
+- Test feedback: hunt in Amravati returned 2 cafes and VISION asked "want me to dig deeper?" instead of saving them: prompt fixed.

@@ -19,6 +19,7 @@
     <div id="clock">--:--:--</div>
     <div class="system-chip" id="sysChip" data-s="warn">NO KEY</div>
     <div class="actions">
+      <span class="toolwrap"><button id="toolsBtn" aria-haspopup="true" aria-expanded="false">Tools ▾</button><div class="toolmenu" id="toolMenu" hidden data-render="quick"></div></span>
       <button id="agentsBtn">Agents</button>
       <button id="speakBtn" title="Speak replies aloud">Voice: off</button>
       <button id="memBtn">Memory</button>
@@ -32,6 +33,7 @@
 
   <!-- JARVIS workspace: command centre -->
   <aside class="col left" data-only="jarvis">
+    <section class="panel"><div class="ph">Quick actions</div><div class="quick" data-render="quick"></div></section>
     <section class="panel"><div class="ph">Agents</div><div class="rows" data-render="agents"></div></section>
     <section class="panel grow"><div class="ph">Timers</div><div class="rows" id="timers"></div></section>
   </aside>
@@ -208,6 +210,13 @@
   <div class="drow"><button id="postNo" type="button">Cancel</button><button class="primary" id="postYes" type="button">Post now</button></div>
 </dialog>
 
+<dialog id="huntDlg">
+  <h3>Find cafes to pitch</h3>
+  <small>VISION searches and ranks cafes, FRIDAY drafts a different message for each. Nothing is sent: you review and send from Today's batch. Takes about one to two minutes.</small>
+  <label>What kind of cafes? (city, newly opened, boring website, busy...)</label>
+  <textarea id="huntDesc" style="min-height:90px" maxlength="500" placeholder="Newly opened cafes in Pune with a plain website or none"></textarea>
+  <div class="drow"><button id="huntNo" type="button">Cancel</button><button class="primary" id="huntGo" type="button">Start</button></div>
+</dialog>
 <dialog id="offerDlg">
   <h3>Your offer sheet</h3>
   <small>FRIDAY answers cafes only from this. Anything not written here, she asks you. Write it the way you would say it to a cafe owner.</small>

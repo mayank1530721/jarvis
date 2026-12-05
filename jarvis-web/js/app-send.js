@@ -84,7 +84,7 @@
         if (!(msg.tool_calls && msg.tool_calls.length) && !String(msg.content || "").trim()) msg.content = "I didn't get an answer back from the model that time. Please send that again.";
         h.push(msg);
         if (msg.tool_calls && msg.tool_calls.length) {
-          for (const call of msg.tool_calls) {
+          const runCall = async call => {
             let out;
             try {
               const args = JSON.parse(call.function.arguments || "{}");
@@ -93,8 +93,12 @@
               const repeats = recentCalls.filter(x => x === sig).length; recentCalls.push(sig);
               out = repeats >= 2 ? "You have already made this exact call " + repeats + " times with the same result. Do not repeat it. Use what you have, try a different approach, or tell the user what is blocking you." : String(toolImpl[call.function.name] ? await toolImpl[call.function.name](args) : "Unknown tool.");
             } catch (e) { out = "Tool failed: " + e.message; }
-            h.push({ role: "tool", tool_call_id: call.id, content: out });
-          }
+            return { role: "tool", tool_call_id: call.id, content: out };
+          };
+          // Read-only research calls made together run at the same time (a hunt reads many pages); anything that can ask for approval runs one by one.
+          const PARALLEL_OK = ["web_search", "web_read", "site_audit", "leads_add", "leads_list"], calls = msg.tool_calls;
+          if (calls.length > 1 && calls.every(c => PARALLEL_OK.includes(c.function.name))) (await Promise.all(calls.map(runCall))).forEach(r => h.push(r));
+          else for (const c of calls) h.push(await runCall(c));
           if (S.endTurn) { S.endTurn = false; thinking.remove(); finished = true; break; }
           continue;
         }

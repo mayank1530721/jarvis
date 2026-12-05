@@ -77,14 +77,37 @@
   $("oSave").onclick = () => { J.offer.set({ product: $("oProduct").value, sender: $("oSender").value, prices: $("oPrices").value, included: $("oIncluded").value, faq: $("oFaq").value }); $("offerDlg").close(); add("sys", J.offer.filled() ? "Offer sheet saved. FRIDAY will answer cafes from it and ask you only about what it does not cover." : "Offer sheet is empty, so FRIDAY will ask you about every price or terms question."); };
 
   // ---------- hunt: find cafes -> rank -> draft a different pitch for each ----------
+  const QUICK = [
+    ["Find cafes", () => { $("huntDlg").showModal(); $("huntDesc").focus(); }, "wide"],
+    ["Leads", () => showLeads("all")], ["Today's batch", () => showLeads("batch")],
+    ["My offer", () => showOffer()], ["NFC card page", () => openNfc(null)],
+    ["Photos", () => showPhotos()], ["History", () => showHistory()],
+    ["Undo last", () => undoLatest()]
+  ];
+  function renderQuick() {
+    document.querySelectorAll('[data-render="quick"]').forEach(box => {
+      box.innerHTML = "";
+      QUICK.forEach(([label, fn, cls]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (cls) b.className = cls;
+        b.onclick = () => { $("toolMenu").hidden = true; $("toolsBtn").setAttribute("aria-expanded", "false"); Promise.resolve(fn()).catch(e => add("sys", "That did not work: " + (e && e.message || e))); };
+        box.appendChild(b);
+      });
+    });
+    $("toolsBtn").onclick = e => { e.stopPropagation(); const m = $("toolMenu"); m.hidden = !m.hidden; $("toolsBtn").setAttribute("aria-expanded", String(!m.hidden)); };
+    document.addEventListener("click", e => { if (!e.target.closest(".toolwrap")) $("toolMenu").hidden = true; });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") $("toolMenu").hidden = true; });
+    $("huntNo").onclick = () => $("huntDlg").close();
+    $("huntGo").onclick = () => { const d = $("huntDesc").value.trim(); if (!d) { $("huntDesc").focus(); return; } $("huntDlg").close(); (async () => { if (S.agent !== "jarvis") await switchAgent("jarvis"); runHunt(d); })(); };
+  }
+  renderQuick();
   async function runHunt(desc) {
     if (S.busy) { add("sys", "Jarvis is busy right now. Try again in a moment."); return; }
     const before = new Set(J.leads.list().map(x => x.id));
-    add("sys", "On it. VISION will search and rank cafes, then FRIDAY drafts a different pitch for each. You review and send them yourself from /batch.");
-    await send("Find cafes for me to pitch. My description: " + String(desc).slice(0, 300) + ". Follow your FINDING CAFES rules. Aim for about 8 to 10 real cafes. Save each with leads_add (segment and evidence only if you actually read it), run site_audit on each website, then give a short ranked list, best targets first, with the one-line reason for each.", "vision");
+    add("sys", "On it. VISION searches and ranks cafes, then FRIDAY drafts a different pitch for each. This usually takes one to two minutes. You review and send them yourself from Today's batch.");
+    await send("Find cafes for me to pitch. My description: " + String(desc).slice(0, 300) + ". Follow your FINDING CAFES rules. Aim for about 6 to 8 real cafes and be quick: at most 3 searches and 4 pages read, called together. Save each with leads_add including its website (it audits the site by itself; segment and evidence only if you actually read it), then give a short ranked list, best targets first, one line each.", "vision");
     const fresh = J.leads.list().filter(x => !before.has(x.id) && !x.draft && x.status !== "dead").slice(0, 8);
     if (!fresh.length) { add("sys", "No new cafes were saved, so there is nothing for FRIDAY to draft yet. Try describing the city and the kind of cafe again."); return; }
-    await send("Draft a pitch for each of these new leads, one at a time, each message different and built from that lead's own data (use leads_list): " + fresh.map(x => x.name + " (lead id " + x.id + ")").join("; ") + ". Follow your PITCH STRATEGY. For each one: outreach_check with its lead_id until it passes, then leads_update to save it. Do not send anything.", "friday");
+    await send("Draft a pitch for each of these new leads, one at a time, each message different and built from that lead's own data (use leads_list): " + fresh.map(x => x.name + " (lead id " + x.id + ")").join("; ") + ". Follow your PITCH STRATEGY. Write all the messages first, then save them with ONE call to leads_save_drafts, fixing only the ones that come back with FIX notes. Do not send anything.", "friday");
     const ready = J.leads.batch(20).length;
-    add("sys", ready ? ready + " message(s) are ready. Type /batch to review, copy and send them yourself." : "FRIDAY did not save any drafts. Open /leads to see what is missing.");
+    add("sys", ready ? ready + " message(s) are ready. Open Today's batch to review, copy and send them yourself." : "FRIDAY did not save any drafts. Open /leads to see what is missing.");
   }
