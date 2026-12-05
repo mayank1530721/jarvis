@@ -79,3 +79,6 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Verified in headless Chromium with mocked AI/voice: both looks render 720x1280 videos with moving characters; frames checked by eye.
 - NOT real 3D Roblox gameplay (needs the new laptop: Roblox Studio / recording). Characters are original, not Roblox assets.
 - Tests: 186 checks.
+
+## Build AJ: video length choice (30/45/60 s, default 30)
+- Studio now has a Length selector; writer rules and the script check use ~2.6 words/s (30 s = 70-86 words). Everything from AE to AJ merged to main at once.

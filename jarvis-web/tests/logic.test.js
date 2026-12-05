@@ -1045,9 +1045,12 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   });
   test("shorts: script parsing, checks, captions and audio helpers", () => {
     const S = J.shorts, body = "I joined a server and every player was frozen. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(9) + "Would you stay?";
+    const p30 = S.check({ title: "x", script: body }, 30); assert.ok(p30.some(x => /too long/.test(x)), "a 40-second script is too long for 30 seconds");
+    assert.deepEqual(S.check({ title: "x", script: "I joined a server and every player was frozen. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(5) + "Would you stay?" }, 30), []);
+    assert.equal(S.plan(30).lo, 70); assert.equal(S.plan(999).sec, 30);
     const s = S.parseScript("```json\n" + JSON.stringify({ title: "Frozen", script: body, tags: ["#roblox", "story"] }) + "\n```");
-    assert.equal(s.tags[0], "roblox"); assert.deepEqual(S.check(s), []);
-    assert.ok(S.check({ title: "x", script: "too short" }).some(x => /too short/.test(x)));
+    assert.equal(s.tags[0], "roblox"); assert.deepEqual(S.check(s, 45), []);
+    assert.ok(S.check({ title: "x", script: "too short" }, 30).some(x => /too short/.test(x)));
     assert.ok(S.check({ title: "x", script: body + " #fyp [insert]" }).length >= 2);
     assert.ok(S.check({ title: "x", script: body + " This is a true story." }).some(x => /real or official/.test(x)));
     const caps = S.timeCaptions(S.splitCaptions(body), 40);

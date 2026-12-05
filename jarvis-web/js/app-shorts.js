@@ -39,9 +39,9 @@
     if (shortBusy) return; const topic = $("shTopic").value.trim(); if (!topic) { shMsg("Type or pick a story idea first."); return; }
     shortBusy = true; shMsg("FRIDAY is writing the script...");
     try {
-      const anim = $("shLook").value !== "footage", rules = anim ? J.shorts.animatedRules($("shStyle").value) : J.shorts.writerRules($("shStyle").value), parse = anim ? J.shorts.parseStory : J.shorts.parseScript;
-      let s = parse(await agentAsk("friday", rules, "Story idea: " + topic)), bad = s ? J.shorts.check(s) : ["the reply was not valid"];
-      if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, "Story idea: " + topic + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2).length <= bad.length) { s = s2; bad = J.shorts.check(s2); } }
+      const anim = $("shLook").value !== "footage", rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value) : J.shorts.writerRules($("shStyle").value, $("shLen").value), parse = anim ? J.shorts.parseStory : J.shorts.parseScript;
+      let s = parse(await agentAsk("friday", rules, "Story idea: " + topic)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, "Story idea: " + topic + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2, $("shLen").value).length <= bad.length) { s = s2; bad = J.shorts.check(s2, $("shLen").value); } }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
       fillScript(s); store.set("jarvis.shortsDraft", s);
       shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + ". You can edit it below." : "Script ready. Edit anything you like, then press Make video.");

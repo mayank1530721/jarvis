@@ -8,14 +8,16 @@
     mystery: "a short mystery or creepy-pasta style Roblox story with a twist at the end. It is clearly fiction.",
     funny: "a funny first-person story about a Roblox moment (a noob mistake, a troll, a lucky escape). It is clearly fiction."
   };
-  function writerRules(style) {
+  // Words for a target length: about 2.6 spoken words a second.
+  function plan(sec) { sec = [30, 45, 60].indexOf(Number(sec)) >= 0 ? Number(sec) : 30; var t = Math.round(sec * 2.6); return { sec: sec, lo: t - 8, hi: t + 8, min: Math.round(t * 0.75), max: Math.round(t * 1.25) }; }
+  function writerRules(style, sec) {
     return "You write voice-over scripts for faceless YouTube Shorts about Roblox. Write " + (STYLES[style] || STYLES.story) + "\n" +
-      "RULES: 95 to 125 words, about 40 seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
+      "RULES: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
       "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
   }
-  function animatedRules(style) {
+  function animatedRules(style, sec) {
     return "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.story) + "\n" +
-      "The story is a narrator talking while cartoon characters act. Split it into 5 to 8 SCENES. Together the scene texts are 95 to 125 words (about 40 seconds). The FIRST sentence of scene 1 is the hook: 12 words or fewer. Short spoken sentences, simple words, tension, then a twist or a punchy ending that makes people comment. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
+      "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "4 to 6" : "5 to 8") + " SCENES. Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). The FIRST sentence of scene 1 is the hook: 12 words or fewer. Short spoken sentences, simple words, tension, then a twist or a punchy ending that makes people comment. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
       "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
       "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap}. For every scene choose a background and what each character on screen does (an action, a position, and optionally a prop they hold or stand next to) so the picture matches the words.\n" +
       "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
@@ -49,10 +51,10 @@
   }
   function words(s) { return (String(s || "").match(/\S+/g) || []); }
   // Plain-English problems with a script (empty list = fine to voice).
-  function check(s) {
-    var bad = [], t = String((s && s.script) || ""), n = words(t).length, first = (t.split(/(?<=[.!?])\s+/)[0] || "");
-    if (n < 70) bad.push("too short (" + n + " words; it should be about 95 to 125)");
-    if (n > 150) bad.push("too long (" + n + " words; over about 55 seconds)");
+  function check(s, sec) {
+    var P = plan(sec), bad = [], t = String((s && s.script) || ""), n = words(t).length, first = (t.split(/(?<=[.!?])\s+/)[0] || "");
+    if (n < P.min) bad.push("too short (" + n + " words; it should be about " + P.lo + " to " + P.hi + " for " + P.sec + " seconds)");
+    if (n > P.max) bad.push("too long (" + n + " words; over about " + Math.round(n / 2.6) + " seconds, the target is " + P.sec + ")");
     if (words(first).length > 16) bad.push("the opening line is too long to work as a hook");
     if (/#\w/.test(t)) bad.push("hashtags inside the script");
     if (/[\u{1F300}-\u{1FAFF}]/u.test(t)) bad.push("emojis inside the script");
@@ -118,6 +120,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
