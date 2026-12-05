@@ -66,3 +66,10 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Trusted website repos (`jarvis.trustedRepos`; repos Jarvis made are trusted automatically): ULTRON edits website files straight to main without asking, then publishes, then calls the new `site_check` tool (opens the LIVE page: loads, complete, placeholder/slop/design checks, expected words) and fixes problems for up to 4 rounds, then gives ONE final message. First change to a new repo shows the normal dialog with an extra button "Yes, and trust ULTRON with this website".
 - Never autopilot: repos named jarvis*, clipcore*, desktop-agent*; any file outside web file types; anything under .github/. Merging his own PRs in trusted repos needs no dialog.
 - To revoke trust: clear `jarvis.trustedRepos` (no button yet).
+
+## Build AH (branch claude/shorts): Roblox Shorts studio (faceless story + AI voice-over)
+- User chose: faceless story/voice-over Shorts, automate everything. First slice built, all in the browser, free: Quick actions > "Roblox Shorts" (`js/shorts.js` pure logic, `js/app-shorts.js` UI + recorder).
+- Flow: VISION finds trending ideas (web search) > FRIDAY writes a 95-125 word fiction script with hook, title, description, tags, scene notes (checked: length, hook, no hashtags/emojis/placeholders, no "true story"/official claims; one auto-fix retry) > voice from Gemini speech (Interactions API `gemini-3.8-flash-tts`, fallback `gemini-2.5-flash-preview-tts`; uses the Gemini key in Settings; UNTESTED against the live API) > canvas+MediaRecorder renders 720x1280 captioned video (optional user footage, else moving gradient) > Download + Copy title/tags. Verified in headless Chromium with mocked APIs: 8 s clip, vp9+opus, captions visible.
+- NOT yet: posting/scheduling (Uplika needs a hosted media URL), daily auto-run (new laptop), word-exact caption timing (estimated from length), music/sfx, auto background footage (user must supply own Roblox footage; no downloading).
+- Keep the tab visible while recording (browsers pause hidden tabs).
+- Tests: 185 checks.

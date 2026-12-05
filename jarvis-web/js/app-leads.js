@@ -80,6 +80,7 @@
   const QUICK = [
     ["Find cafes", () => { $("huntDlg").showModal(); $("huntDesc").focus(); }, "wide"],
     ["Leads", () => showLeads("all")], ["Today's batch", () => showLeads("batch")],
+    ["Roblox Shorts", () => showShorts()],
     ["My offer", () => showOffer()], ["NFC card page", () => openNfc(null)],
     ["Photos", () => showPhotos()], ["History", () => showHistory()],
     ["Undo last", () => undoLatest()]

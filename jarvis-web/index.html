@@ -217,6 +217,25 @@
   <textarea id="huntDesc" style="min-height:90px" maxlength="500" placeholder="Newly opened cafes in Pune with a plain website or none"></textarea>
   <div class="drow"><button id="huntNo" type="button">Cancel</button><button class="primary" id="huntGo" type="button">Start</button></div>
 </dialog>
+<dialog id="shortsDlg">
+  <h3>Roblox Shorts studio</h3>
+  <small>Faceless story Shorts: idea, script, AI voice and a captioned video, all made in this browser. The stories are fiction. Use your own gameplay footage (or none for a plain moving background). Keep the tab open and visible while it records.</small>
+  <label>Story idea</label><textarea id="shTopic" style="min-height:60px" maxlength="400" placeholder="I joined a server where every player was frozen and one of them turned to look at me"></textarea>
+  <div class="drow" style="justify-content:flex-start;gap:8px"><button id="shIdeasBtn" type="button">Find trending ideas</button><select id="shStyle" style="width:auto"></select><button class="primary" id="shWrite" type="button">Write script</button></div>
+  <div id="shIdeas" class="quick" style="grid-template-columns:1fr;margin-top:8px"></div>
+  <label>Title</label><input id="shTitle" maxlength="100">
+  <label>Script (you can edit it) <span id="shCount" style="text-transform:none;letter-spacing:0"></span></label><textarea id="shScript" style="min-height:150px" maxlength="1200"></textarea>
+  <small id="shScenes"></small>
+  <label>Description</label><textarea id="shDesc" style="min-height:50px" maxlength="400"></textarea>
+  <label>Tags (separated by spaces)</label><input id="shTags" maxlength="200">
+  <label>Voice</label><select id="shVoice"></select>
+  <label>Voice style (optional, for example: spooky whisper, excited)</label><input id="shVoiceStyle" maxlength="60">
+  <label>Background gameplay video (optional, your own footage)</label><input id="shFootage" type="file" accept="video/*">
+  <small id="shMsg" style="display:block;margin-top:10px"></small>
+  <div id="shResult" hidden><video id="shVideo" controls playsinline style="width:100%;max-height:420px;margin-top:8px;background:#000"></video>
+    <div class="drow"><button id="shCopy" type="button">Copy title + tags</button><button class="primary" id="shDownload" type="button">Download video</button></div></div>
+  <div class="drow"><button id="shClose" type="button">Close</button><button class="primary" id="shMake" type="button">Make video</button></div>
+</dialog>
 <dialog id="offerDlg">
   <h3>Your offer sheet</h3>
   <small>FRIDAY answers cafes only from this. Anything not written here, she asks you. Write it the way you would say it to a cafe owner.</small>
@@ -336,7 +355,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AG";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "shorts.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AH";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

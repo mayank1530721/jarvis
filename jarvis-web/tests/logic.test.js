@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1042,6 +1042,25 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     await assert.rejects(() => J.github.mergePr("tok", "me/site", 2), /closed/);
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ state: "open", mergeable: false }) });
     await assert.rejects(() => J.github.mergePr("tok", "me/site", 3), /conflict/);
+  });
+  test("shorts: script parsing, checks, captions and audio helpers", () => {
+    const S = J.shorts, body = "I joined a server and every player was frozen. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(9) + "Would you stay?";
+    const s = S.parseScript("```json\n" + JSON.stringify({ title: "Frozen", script: body, tags: ["#roblox", "story"] }) + "\n```");
+    assert.equal(s.tags[0], "roblox"); assert.deepEqual(S.check(s), []);
+    assert.ok(S.check({ title: "x", script: "too short" }).some(x => /too short/.test(x)));
+    assert.ok(S.check({ title: "x", script: body + " #fyp [insert]" }).length >= 2);
+    assert.ok(S.check({ title: "x", script: body + " This is a true story." }).some(x => /real or official/.test(x)));
+    const caps = S.timeCaptions(S.splitCaptions(body), 40);
+    assert.ok(caps.every(c => c.text.split(" ").length <= 4)); assert.ok(Math.abs(caps[caps.length - 1].end - 40) < 0.001); assert.equal(caps[0].start, 0);
+    assert.equal(S.parseIdeas('[{"idea":"a","game":"b"},"c"]').length, 2); assert.deepEqual(S.parseIdeas("nope"), []);
+    const w = S.pcmToWav(new Uint8Array(10)); assert.equal(w.length, 54); assert.equal(String.fromCharCode(w[0], w[1], w[2], w[3]), "RIFF");
+    assert.ok(S.findAudio({ steps: [{ type: "model_output", content: [{ type: "audio", data: "A".repeat(300) }] }] }));
+  });
+  await testAsync("shorts voice tries the second request style when the first is refused", async () => {
+    const calls = []; const pcm = Buffer.alloc(400).toString("base64");
+    const f = async (u) => { calls.push(u); return u.includes("interactions") ? { ok: false, status: 404, json: async () => ({ error: { message: "no model" } }) } : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: pcm, mimeType: "audio/L16;rate=24000" } }] } }] }) }; };
+    const w = await J.shorts.speak("k", "hello", "Puck", "", f); assert.equal(calls.length, 2); assert.equal(w.length, 444);
+    await assert.rejects(() => J.shorts.speak("", "x"), /Gemini key/);
   });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)
