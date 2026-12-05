@@ -55,3 +55,5 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Found: the user's Test Cafe page was a 1 KB file cut off mid-CSS ("overflow-x: 1"), so it showed blank. ULTRON's self-check had seen "cut off" but Save to GitHub still pushed it.
 - Fixes: (1) a model stream that ends with no finish marker is now retried in full instead of accepted; (2) build self-repair gets one more compact attempt when the page is incomplete; (3) Save to GitHub is disabled and refused for cut-off/too-short pages (`J.build.fatal`); (4) github_propose_change refuses a half-written .html file.
 - Tests: 182 checks.
+
+- Build AE addition: after ULTRON opens a pull request his tool result now says NOTHING IS LIVE until the user presses Merge on the PR page (he had listed the site link as live while the PR was unmerged). Note: the Test Cafe PR #1 (test-site) holds a complete 6 KB page; main still has the old 1 KB stub until the user merges it.

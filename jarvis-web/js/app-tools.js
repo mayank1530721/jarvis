@@ -374,7 +374,7 @@
       rememberWork(p.owner + "/" + p.repo, (a.message || "changes") + (r.pr ? " (open pull request)" : ""), { change: r.url });
       recordChange(r);
       logActivity("Opened " + (r.pr ? "pull request" : "branch") + " on " + p.owner + "/" + p.repo, S.acting || S.agent);
-      return r.branch === p.base ? "Done. " + r.files + " file(s) were committed straight to " + p.base + " of the new repository: " + r.url + ". Tell the user, and that GitHub Pages (Settings, Pages, main branch) can publish it free." : "Done. " + (r.pr ? "Pull request opened: " : "Branch created: ") + r.url + " (" + r.files + " file(s) on branch " + r.branch + "). The default branch was not changed; the user must review and merge it.";
+      return r.branch === p.base ? "Done. " + r.files + " file(s) were committed straight to " + p.base + " of the new repository: " + r.url + ". Tell the user, and that GitHub Pages (Settings, Pages, main branch) can publish it free." : "Done. " + (r.pr ? "Pull request opened: " : "Branch created: ") + r.url + " (" + r.files + " file(s) on branch " + r.branch + "). The default branch was not changed, so NOTHING IS LIVE YET: the site shows the old version until the user opens this link and presses the green \"Merge pull request\" button (then \"Confirm merge\"). Tell them exactly that. You cannot merge it yourself. Do NOT call any site link live or working; at most say it will update about a minute after they merge. If they later say \"merge it\", explain that the merge button is on the pull request page.";
     },
     fs_list: async ({ path }) => {
       const r = await J.hands.list(handsBase(), handsToken(), path || "");
