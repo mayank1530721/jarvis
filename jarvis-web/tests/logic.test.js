@@ -1013,6 +1013,16 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     globalThis.fetch = async u => badReply(401, u.includes("groq") ? "Invalid groq key" : "Invalid gemini key");
     await assert.rejects(() => J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP }), /Invalid groq key.*the shared provider also failed: .*Invalid gemini key/);
   });
+  J.model.resetHealth();
+  await testAsync("a rate-limited provider goes straight to the backup and is skipped next time", async () => {
+    J.model.resetHealth(); let groqCalls = 0;
+    globalThis.fetch = async u => { if (u.includes("groq")) { groqCalls++; return badReply(429, "rate limit"); } return goodReply("from backup"); };
+    assert.equal((await J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP })).content, "from backup");
+    assert.equal(groqCalls, 1, "no same-provider retries when a backup exists");
+    assert.equal((await J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP })).content, "from backup");
+    assert.equal(groqCalls, 1, "the struggling provider is skipped while it cools down");
+    J.model.resetHealth();
+  });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)
     assert.equal((await J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP })).content, "primary");

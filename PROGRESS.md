@@ -46,3 +46,7 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 
 ## Build AC (branch claude/scroll)
 - Side columns now scroll when the window is short (Quick actions pushed Agents/Timers out of reach).
+
+## Build AD (branch claude/speed2): slow replies after adding Mistral
+- Cause (likely): a slow or rate-limited provider cost 25s x 2 tries x 2 models before the backup was tried (minutes). Now: Mistral first-byte timeout 15s; timeout/429/5xx with a backup goes to the backup at once (no same-provider retries); the struggling provider is skipped for 45-120s (`J.model.isCooling`); chat shows "Using <backup> (the main one is slow right now)".
+- Still unknown: why "get ULTRON" took 3-4 minutes (summon speaks a line and waits for voice; if the words did not match the summon phrase it went to JARVIS as a normal model call). Need the status text the user saw.

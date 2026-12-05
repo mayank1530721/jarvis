@@ -75,7 +75,7 @@
   // Note: free Mistral usage may be used by Mistral to improve its models, so private chat mode never uses it.
   const MISTRAL_BASE = "https://api.mistral.ai/v1", MISTRAL_AGENTS = ["jarvis", "friday", "vision"];
   const mistralKey = () => String(store.get("jarvis.mistralKey", "") || "");
-  const mistralCfg = () => ({ ...cfg(), model: "mistral-large-latest", base: MISTRAL_BASE, key: mistralKey(), fallbacks: "mistral-small-latest", reasoning: "" });
+  const mistralCfg = () => ({ ...cfg(), model: "mistral-large-latest", base: MISTRAL_BASE, key: mistralKey(), fallbacks: "mistral-small-latest", reasoning: "", timeout: 15000 });
   const usesMistral = id => { if (!MISTRAL_AGENTS.includes(id) || !mistralKey() || S.privateChat) return false; const p = J.prefs.get(id); return !p.base && !p.key && !p.model; };
   function cfgFor(id) {
     const c = cfg(), p0 = J.prefs.get(id);

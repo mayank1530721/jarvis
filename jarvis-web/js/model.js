@@ -190,6 +190,13 @@
   }
 
   // opts: { cfg, system, history, tools, status(text), onToken(text) }
+  // A provider that just timed out or rate-limited us is skipped for a while, so one slow service cannot add
+  // minutes to every message: the request goes straight to the backup instead.
+  var cooling = {};
+  function hostOf(c) { return String((c && c.base) || "").replace(/^https?:\/\//, "").split("/")[0]; }
+  function isCooling(c) { var t = cooling[hostOf(c)]; return !!(t && t > Date.now()); }
+  function cool(c, e) { var secs = e && e.status === 429 ? 45 : (e && /Timed out/.test(e.message || "")) ? 120 : 60; cooling[hostOf(c)] = Date.now() + secs * 1000; }
+  function warm(c) { delete cooling[hostOf(c)]; }
   async function callProvider(opts) {
     var c = opts.cfg;
     var models = [c.model].concat(String(c.fallbacks || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean))
@@ -199,9 +206,10 @@
     for (var i = 0; i < models.length; i++) {
       if (opts.tools && opts.tools.length && noTools[models[i]] && i < models.length - 1) continue;   // already known not to support tools
       for (var attempt = 0; attempt < 2; attempt++) {
-        try { return await callOnce(c, models[i], messages, opts.tools, opts.onToken, stream); }
+        try { var out = await callOnce(c, models[i], messages, opts.tools, opts.onToken, stream); warm(c); return out; }
         catch (e) {
           lastErr = e;
+          if (/Timed out|Network problem/.test(e.message || "") && opts.hasBackup) { cool(c, e); throw e; }   // slow or unreachable: go to the backup now, do not wait through retries
           if (e.parse && stream) { stream = false; attempt--; continue; }   // streaming broke: retry plainly
           if (e.tooBig && !shrunk) {            // free tiers cap tokens per minute: send a much smaller request to the SAME model first
             shrunk = true; messages = shrinkMessages(messages); attempt--;
@@ -209,10 +217,10 @@
             continue;
           }
           if (!e.next) throw e;                 // e.g. wrong key: retrying will not help
-          if (e.retry && attempt === 0) {
+          if (e.retry && attempt === 0 && !(e.status === 429 && opts.hasBackup)) {
             if (opts.status) opts.status("Model busy, retrying...");
-            await sleep(2000);
-          } else break;
+            await sleep(1200);
+          } else { if (e.status === 429 || e.status >= 500) cool(c, e); if (opts.hasBackup && (e.status === 429 || e.status >= 500)) throw e; break; }
         }
       }
       if (i < models.length - 1 && opts.status) opts.status("Switching to backup model " + models[i + 1] + "...");
@@ -224,15 +232,20 @@
   // any provider reason (rate limit, outage, network, wrong key or model), the same request goes to the second, so
   // Groq and Gemini back each other up. If both fail, the error says so.
   async function call(opts) {
-    try { return await callProvider(opts); }
+    var alts = (Array.isArray(opts.alt) ? opts.alt : [opts.alt]).filter(function (a) { return a && a.cfg && a.cfg.key; });
+    var live = alts.filter(function (a) { return !isCooling(a.cfg); });
+    if (alts.length && isCooling(opts.cfg) && live.length) {   // main provider is struggling: use a healthy backup straight away
+      if (opts.status) opts.status("Using " + (live[0].label || "the backup provider") + " (the main one is slow right now)...");
+      try { return await callProvider(Object.assign({}, opts, { cfg: live[0].cfg, alt: null, hasBackup: live.length > 1 })); } catch (e0) { /* fall through to the normal order */ }
+    }
+    try { return await callProvider(Object.assign({}, opts, { hasBackup: alts.length > 0 })); }
     catch (e) {
       // opts.alt is one backup { cfg, label } or a list of them, tried in order.
-      var alts = (Array.isArray(opts.alt) ? opts.alt : [opts.alt]).filter(function (a) { return a && a.cfg && a.cfg.key; });
       if (!alts.length || !(e.next || e.status)) throw e;
       for (var k = 0; k < alts.length; k++) {
         var alt = alts[k];
         if (opts.status) opts.status("That provider failed, trying " + (alt.label || "the backup provider") + "...");
-        try { return await callProvider(Object.assign({}, opts, { cfg: alt.cfg, alt: null })); }
+        try { return await callProvider(Object.assign({}, opts, { cfg: alt.cfg, alt: null, hasBackup: k < alts.length - 1 })); }
         catch (e2) { e.message = e.message + " | " + (alt.label || "Backup provider") + " also failed: " + e2.message; if (!(e2.next || e2.status)) break; }
       }
       throw e;
@@ -257,6 +270,6 @@
     return { ok: true, models: models, message: "The key works." + (has ? "" : " But the model \"" + wantModel + "\" is not on your account's list, so pick another one (for example " + models.slice(0, 3).join(", ") + ").") };
   }
 
-  J.model = { mistralSafe: mistralSafe, flattenToolHistory: flattenToolHistory, shrinkMessages: shrinkMessages, withSignatures: withSignatures, noTools: noTools, testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
+  J.model = { resetHealth: function () { cooling = {}; }, isCooling: isCooling, cool: cool, mistralSafe: mistralSafe, flattenToolHistory: flattenToolHistory, shrinkMessages: shrinkMessages, withSignatures: withSignatures, noTools: noTools, testKey: testKey, call: call, callProvider: callProvider, readStream: readStream, recentHistory: recentHistory, compactToolResults: compactToolResults };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
