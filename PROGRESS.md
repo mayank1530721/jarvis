@@ -61,3 +61,8 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build AF (branch claude/truncation, on top of AE): ULTRON can merge his own pull requests
 - New tool `github_merge_pr` (repo, number): only for a PR in the change history (opened by this app), user approves in the normal dialog, squash-merge, branch deleted, then Pages publish + verifyLive; says CONFIRMED LIVE only if the page loads. Refuses closed/draft/conflicted PRs and PRs not opened by the app. Still never pushes to a repo's main by himself.
 - Tests: 183 checks.
+
+## Build AG (branch claude/autopilot, on top of AF): website autopilot
+- Trusted website repos (`jarvis.trustedRepos`; repos Jarvis made are trusted automatically): ULTRON edits website files straight to main without asking, then publishes, then calls the new `site_check` tool (opens the LIVE page: loads, complete, placeholder/slop/design checks, expected words) and fixes problems for up to 4 rounds, then gives ONE final message. First change to a new repo shows the normal dialog with an extra button "Yes, and trust ULTRON with this website".
+- Never autopilot: repos named jarvis*, clipcore*, desktop-agent*; any file outside web file types; anything under .github/. Merging his own PRs in trusted repos needs no dialog.
+- To revoke trust: clear `jarvis.trustedRepos` (no button yet).

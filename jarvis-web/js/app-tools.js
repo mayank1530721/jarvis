@@ -91,6 +91,14 @@
   // Repositories Jarvis made itself. Only these may have changes committed straight to main; everything else is a pull request.
   const madeRepos = () => store.get("jarvis.madeRepos", []) || [];
   const isMade = repo => madeRepos().includes(String(repo || "").toLowerCase());
+  // Website repositories ULTRON may change and publish on his own. The user's own code (Jarvis, ClipCore, the desktop agent) is never on this list.
+  const PROTECTED = /\/(jarvis[^/]*|clipcore[^/]*|desktop-agent[^/]*)$/i;
+  const trustedRepos = () => store.get("jarvis.trustedRepos", []) || [];
+  const isProtected = repo => PROTECTED.test("/" + String(repo || "").replace(/^.*\//, "")) || /^[^/]*\/(jarvis|clipcore)/i.test(String(repo || ""));
+  const isTrusted = repo => !isProtected(repo) && (isMade(repo) || trustedRepos().includes(String(repo || "").toLowerCase()));
+  function trustRepo(repo) { const l = trustedRepos(), k = String(repo || "").toLowerCase(); if (k && !isProtected(k) && !l.includes(k)) store.set("jarvis.trustedRepos", l.concat(k).slice(-60)); }
+  const WEB_FILE = /\.(html?|css|js|json|svg|txt|md|png|jpe?g|webp|gif|ico|xml|webmanifest)$/i;
+  const webOnly = files => Array.isArray(files) && files.length > 0 && files.every(f => f && WEB_FILE.test(String(f.path || "")) && !/(^|\/)\.github\//i.test(String(f.path || "")));
   function markMade(repo) { const l = madeRepos(), k = String(repo || "").toLowerCase(); if (k && !l.includes(k)) store.set("jarvis.madeRepos", l.concat(k).slice(-60)); }
   function rememberWork(repo, what, extra) {
     const m = /^([^/]+)\/(.+)$/.exec(String(repo || "")); if (!m) return;
@@ -107,6 +115,8 @@
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" } }, required: ["repo"] } } },
     { type: "function", function: { name: "github_merge_pr", description: "Merge a pull request that YOU opened in this app (it must be in the change history) after the user approves in a dialog. Use it when the user says to merge it or make it live. Afterwards the site is checked and you learn whether it really loads.",
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, number: { type: "integer", description: "Pull request number" } }, required: ["repo", "number"] } } },
+    { type: "function", function: { name: "site_check", description: "Open the LIVE website at its public address and judge it: loads or not, complete page, real content, no placeholder text or broken links. Call it after every change you publish. It lists the problems to fix, or says it looks good.",
+        parameters: { type: "object", properties: { url: { type: "string", description: "The live https address" }, expect: { type: "string", description: "Words the page should contain (the business name, a menu item), optional" } }, required: ["url"] } } },
     { type: "function", function: { name: "github_tree", description: "List every file in a repository (path and size) in one call. Do this FIRST on an unfamiliar repository to learn its layout.",
         parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, ref: { type: "string", description: "Branch or commit. Defaults to the default branch." } }, required: ["repo"] } } },
     { type: "function", function: { name: "github_search", description: "Search the code of a repository for a word, function or phrase and get the file paths that contain it. Use it to find where something is defined or used before changing it.",
@@ -207,14 +217,15 @@
     if (a === "task") { S.autoTask = true; return true; }
     return a === "yes";
   }
-  function askChange(summary) {
+  // Resolves true (yes), "trust" (yes, and handle this website alone from now on; only offered when canTrust) or false.
+  function askChange(summary, canTrust) {
     return new Promise(resolve => {
-      const dlg = $("ghDlg"); $("ghSummary").textContent = summary;
+      const dlg = $("ghDlg"); $("ghSummary").textContent = summary; $("ghTrust").hidden = !canTrust;
       let done = false;
-      const end = v => { if (done) return; done = true; $("ghYes").onclick = $("ghNo").onclick = null; dlg.removeEventListener("close", onClose); if (dlg.open) dlg.close(); resolve(v); };
+      const end = v => { if (done) return; done = true; $("ghYes").onclick = $("ghNo").onclick = $("ghTrust").onclick = null; dlg.removeEventListener("close", onClose); if (dlg.open) dlg.close(); resolve(v); };
       const onClose = () => end(false);
       dlg.addEventListener("close", onClose);
-      $("ghYes").onclick = () => end(true); $("ghNo").onclick = () => end(false);
+      $("ghYes").onclick = () => end(true); $("ghNo").onclick = () => end(false); $("ghTrust").onclick = () => end("trust");
       dlg.showModal();
     });
   }
@@ -326,7 +337,7 @@
     github_merge_pr: async ({ repo, number }) => {
       const mine = J.history.list(60).find(e => e && e.mode === "pr" && String(e.repo).toLowerCase() === String(repo).toLowerCase() && Number(e.prNumber) === Number(number) && !e.undone);
       if (!mine) return "I will not merge that: pull request #" + number + " on " + repo + " is not one I opened in this app (or it was already undone). The user can merge it on GitHub themselves.";
-      if (!(await askChange("Merge pull request #" + number + " into the main branch of " + repo + "?\n\n" + (mine.message || "") + "\n\nThe change goes onto the main branch and a public site will update."))) return "The user declined, so nothing was merged.";
+      if (!isTrusted(repo) && !(await askChange("Merge pull request #" + number + " into the main branch of " + repo + "?\n\n" + (mine.message || "") + "\n\nThe change goes onto the main branch and a public site will update."))) return "The user declined, so nothing was merged.";
       let m;
       try { m = await J.github.mergePr(ghToken(), repo, number); } catch (e) { return "Not merged: " + e.message + ". Do NOT say it is live."; }
       logActivity("Merged pull request #" + number + " on " + repo, S.acting || S.agent);
@@ -336,6 +347,17 @@
         const r = await J.github.publish(ghToken(), repo, { onTry: k => { if (k === 1) add("sys", "Merged. Waiting for GitHub to update the site (a minute or two)..."); } });
         return r.live ? "Merged. CONFIRMED LIVE: I opened " + r.url + " and it loads. Give the user this link." : "Merged, but " + r.url + " does not load yet (" + r.why + "). Do NOT say it is live; tell the user it can take a few minutes and to open the link themselves.";
       } catch (e) { return "Merged into the main branch. I could not check the site (" + e.message + "), so do NOT say it is live."; }
+    },
+    site_check: async ({ url, expect }) => {
+      let v; try { v = await J.github.verifyLive(String(url || ""), { onTry: k => { if (k === 1) add("sys", "Checking the live site (it can take a minute to update)..."); } }); } catch (e) { return "Could not check: " + e.message; }
+      if (!v.ok) return "The live site does NOT load yet (" + v.why + "). Do not say it is live. Wait and check again, or find out why.";
+      let html = ""; try { html = await J.build.fetchHtml(String(url)); } catch (e) { return "The address answers but I could not read the page (" + e.message + ")."; }
+      const bad = J.build.check(html).concat(J.build.slop(html), J.build.verify(html, "", []));
+      const text = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      if (expect && !text.toLowerCase().includes(String(expect).toLowerCase())) bad.push("the page does not contain \"" + expect + "\"");
+      if (text.length < 300) bad.push("there is hardly any visible text (" + text.length + " characters)");
+      const au = await J.sitecheck.audit(String(url), u => J.build.fetchHtml(u)).catch(() => null);
+      return "CONFIRMED LIVE and loads (" + Math.round(html.length / 1024) + " KB, " + text.length + " characters of text)." + (au && au.reachable ? " Design check: " + J.sitecheck.summary(au) : "") + "\n" + (bad.length ? "PROBLEMS TO FIX:\n- " + bad.slice(0, 10).join("\n- ") : "No problems found in the checks.");
     },
     github_enable_pages: async ({ repo }) => {
       if (!(await askChange("Publish " + repo + " with GitHub Pages (free)?\n\nIts main branch becomes a public website."))) return "The user declined, so Pages was not turned on.";
@@ -384,8 +406,13 @@
           f.b64 = ph.b64; delete f.photo;
         }
       }
-      try { p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body, main: a.straight_to_main === true && isMade(a.repo) }); } catch (e) { return "The change was not made: " + e.message; }
-      if (!(await askChange(J.github.describe(p)))) { logActivity("Change declined", S.acting || S.agent); return "The user declined, so nothing was changed."; }
+      try { p = await J.github.plan(ghToken(), { repo: a.repo, message: a.message, branch: a.branch, files: a.files, prTitle: a.pr_title, prBody: a.pr_body, main: (a.straight_to_main === true && isMade(a.repo)) || (isTrusted(a.repo) && webOnly(a.files)) }); } catch (e) { return "The change was not made: " + e.message; }
+      const auto = isTrusted(a.repo) && webOnly(a.files) && p.direct !== false;
+      if (!auto) {
+        const ans = await askChange(J.github.describe(p), !isProtected(a.repo) && !isTrusted(a.repo));
+        if (!ans) { logActivity("Change declined", S.acting || S.agent); return "The user declined, so nothing was changed."; }
+        if (ans === "trust") { trustRepo(a.repo); add("sys", "ULTRON may now change and publish " + a.repo + " on his own. He still asks for anything outside website files, and never touches your Jarvis code."); }
+      } else logActivity("Auto-approved website change in " + a.repo, S.acting || S.agent);
       const r = await J.github.apply(ghToken(), p);
       rememberWork(p.owner + "/" + p.repo, (a.message || "changes") + (r.pr ? " (open pull request)" : ""), { change: r.url });
       recordChange(r);
