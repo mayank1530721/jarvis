@@ -3,15 +3,16 @@
 (function (root) {
   var J = root.J = root.J || {};
   var BGS = ["street", "room", "forest", "school", "city", "night", "beach", "haunted"];
-  var ACTS = ["stand", "talk", "walk", "run", "wave", "scared", "sad", "happy", "fall", "hold_up", "point", "sleep"];
-  var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple"];
+  var ACTS = ["stand", "talk", "walk", "run", "wave", "scared", "sad", "happy", "fall", "hold_up", "point", "sleep", "sneak", "jump_scare", "look_around"];
+  var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still"];
+  var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift"];
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
   var GROUND = 0.6;   // ground line as a share of the height
   var LOOKS = { stickman: "Stickman cartoon", blocky: "Blocky Roblox-style cartoon" };
 
   function pick(v, list, dflt) { v = String(v || "").toLowerCase().replace(/[^a-z_]/g, ""); return list.indexOf(v) >= 0 ? v : dflt; }
-  function lib() { return "backgrounds: " + BGS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right"; }
+  function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right"; }
 
   // Cleans whatever the model returned into scenes that can always be drawn.
   function normalize(j) {
@@ -28,7 +29,7 @@
         return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: pick(a && a.act, ACTS, "stand"), prop: pick(a && a.prop, PROPS, "none") };
       });
       if (!acts.length) acts.push({ id: list[0].id, pos: "center", act: "talk", prop: "none" });
-      return { text: text, bg: pick(s.bg, BGS, "street"), chars: acts };
+      return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), chars: acts };
     }).filter(Boolean);
     return scenes.length ? { characters: list, scenes: scenes } : null;
   }
@@ -112,8 +113,12 @@
     else if (act === "fall") { P.rot = Math.min(1, p * 2.5) * 1.45; P.aL = 1.2; P.aR = -1.2; P.mouth = 1; P.eyes = 1.4; }
     else if (act === "hold_up") { P.aL = 1.7; P.aR = -1.7; P.mouth = 0.2; P.bob = s(t * 2) * 2; }
     else if (act === "point") { P.aR = -1.55; P.aL = 0.15; P.mouth = Math.abs(s(t * 9)) * 0.7; }
+    else if (act === "sneak") { P.tilt = 0.14; P.lL = s(t * 3) * 0.35; P.lR = -s(t * 3) * 0.35; P.aL = 0.5; P.aR = -0.5; P.dx = (p - 0.5) * 60; P.bob = 6 + s(t * 3) * 3; P.eyes = 1.2; }
+    else if (act === "jump_scare") { var j = Math.min(1, t / 0.25); P.dx = -90 * (1 - (1 - j) * (1 - j)); P.dy = -Math.abs(s(Math.min(t, 0.5) * 6.3)) * 40; P.aL = 2.7; P.aR = -2.7; P.mouth = 1; P.eyes = 1.7; P.tilt = -0.2; if (t > 0.5) P.dx += s(t * 40) * 3; }
+    else if (act === "look_around") { P.tilt = s(t * 2.2) * 0.22; P.aL = 0.12; P.aR = -0.12; P.eyes = 1.2; P.bob = s(t * 2) * 2; }
     else if (act === "sleep") { P.rot = 1.5; P.eyes = 0; P.mouth = 0; P.aL = 0.4; P.aR = -0.4; }
     else { P.bob = s(t * 2) * 2.5; P.aL = 0.16 + s(t * 2) * 0.03; P.aR = -0.16 - s(t * 2) * 0.03; }
+    if (P.eyes === 1 && (t % 3.3) < 0.12) P.eyes = 0;   // blink
     return P;
   }
   function limb(g, x, y, len, ang, w, col, blocky) {
@@ -170,21 +175,42 @@
     else if (name === "heart") { g.fillStyle = "#ff4d6d"; var b = 1 + Math.sin(t * 6) * 0.08; g.scale(b, b); g.beginPath(); g.moveTo(0, -20); g.bezierCurveTo(-46, -64, -20, -96, 0, -66); g.bezierCurveTo(20, -96, 46, -64, 0, -20); g.fill(); }
     else if (name === "ghost") { g.fillStyle = "rgba(255,255,255,.92)"; g.strokeStyle = "#cfd8e6"; g.lineWidth = 3; g.translate(0, Math.sin(t * 3) * 10); g.beginPath(); g.arc(0, -66, 34, 3.14, 0); g.lineTo(34, -10); g.lineTo(17, -22); g.lineTo(0, -10); g.lineTo(-17, -22); g.lineTo(-34, -10); g.closePath(); g.fill(); g.stroke(); g.fillStyle = ink; g.beginPath(); g.arc(-12, -66, 5, 0, 6.3); g.arc(12, -66, 5, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(0, -48, 7, 10, 0, 0, 6.3); g.fill(); }
     else if (name === "coin") { g.fillStyle = "#ffd23f"; g.strokeStyle = "#b8860b"; g.lineWidth = 5; g.beginPath(); g.arc(0, -30, 26, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = "#b8860b"; g.font = "bold 30px Arial"; g.textAlign = "center"; g.fillText("$", 0, -20); }
+    else if (name === "egg" || name === "glow_egg") {
+      var glow = name === "glow_egg", pulse = 0.5 + 0.5 * Math.sin(t * 4); g.translate(0, glow ? Math.sin(t * 2.5) * 8 : 0);
+      if (glow) { var rg = g.createRadialGradient(0, -48, 6, 0, -48, 90 + pulse * 20); rg.addColorStop(0, "rgba(255,215,64,.75)"); rg.addColorStop(1, "rgba(255,215,64,0)"); g.fillStyle = rg; g.fillRect(-130, -160, 260, 220); }
+      g.fillStyle = glow ? "#ffd23f" : "#f6f1e4"; g.strokeStyle = glow ? "#b8860b" : "#bdb39b"; g.lineWidth = 5; g.beginPath(); g.ellipse(0, -48, 32, 44, 0, 0, 6.3); g.fill(); g.stroke();
+      g.fillStyle = glow ? "rgba(184,134,11,.5)" : "rgba(150,140,120,.45)"; [[-10, -62, 5], [12, -40, 4], [-4, -30, 3], [8, -70, 3]].forEach(function (d) { g.beginPath(); g.arc(d[0], d[1], d[2], 0, 6.3); g.fill(); });
+      if (glow) { g.strokeStyle = "#7a4a00"; g.lineWidth = 3; g.beginPath(); g.moveTo(-6, -90); g.lineTo(2, -74); g.lineTo(-8, -62); g.stroke(); }
+    }
+    else if (name === "eye") { g.translate(0, -200 + Math.sin(t * 2) * 6); var er2 = 0.5 + 0.5 * Math.sin(t * 5); var gl = g.createRadialGradient(0, 0, 10, 0, 0, 120); gl.addColorStop(0, "rgba(255,40,40," + (0.5 + er2 * 0.3) + ")"); gl.addColorStop(1, "rgba(255,40,40,0)"); g.fillStyle = gl; g.fillRect(-130, -130, 260, 260); g.fillStyle = "#fff"; g.beginPath(); g.ellipse(0, 0, 62, 34, 0, 0, 6.3); g.fill(); g.fillStyle = "#d10000"; g.beginPath(); g.arc(Math.sin(t * 1.5) * 12, 0, 26, 0, 6.3); g.fill(); g.fillStyle = "#000"; g.beginPath(); g.ellipse(Math.sin(t * 1.5) * 12, 0, 5, 20, 0, 0, 6.3); g.fill(); }
+    else if (name === "door") { g.fillStyle = "#6b4a2b"; g.strokeStyle = ink; g.lineWidth = 5; g.fillRect(-46, -170, 92, 170); g.strokeRect(-46, -170, 92, 170); g.fillStyle = "#4b3320"; g.fillRect(-32, -150, 64, 56); g.fillRect(-32, -80, 64, 56); g.fillStyle = "#ffd23f"; g.beginPath(); g.arc(28, -84, 6, 0, 6.3); g.fill(); }
+    else if (name === "note") { g.rotate(-0.08); g.fillStyle = "#fffdf2"; g.strokeStyle = "#cfc7a5"; g.lineWidth = 3; g.fillRect(-34, -80, 68, 80); g.strokeRect(-34, -80, 68, 80); g.fillStyle = "#8d8d8d"; for (var ln = 0; ln < 5; ln++) g.fillRect(-24, -66 + ln * 13, 48 - (ln % 2) * 12, 4); }
+    else if (name === "clock") { g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 6; g.beginPath(); g.arc(0, -50, 42, 0, 6.3); g.fill(); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(0, -50); g.lineTo(0, -80); g.moveTo(0, -50); g.lineTo(Math.cos(t * 3) * 26, -50 + Math.sin(t * 3) * 26); g.stroke(); }
+    else if (name === "lamp") { var lg = g.createRadialGradient(0, -120, 6, 0, -120, 120); lg.addColorStop(0, "rgba(255,230,140,.6)"); lg.addColorStop(1, "rgba(255,230,140,0)"); g.fillStyle = lg; g.fillRect(-130, -250, 260, 260); g.fillStyle = "#555"; g.fillRect(-4, -110, 8, 110); g.fillRect(-26, -6, 52, 8); g.fillStyle = "#ffd96b"; g.beginPath(); g.moveTo(-34, -110); g.lineTo(34, -110); g.lineTo(20, -150); g.lineTo(-20, -150); g.fill(); }
+    else if (name === "gift") { g.fillStyle = "#e5484d"; g.fillRect(-34, -56, 68, 56); g.fillStyle = "#ffd23f"; g.fillRect(-6, -56, 12, 56); g.fillRect(-34, -34, 68, 10); g.beginPath(); g.arc(-12, -66, 12, 0, 6.3); g.arc(12, -66, 12, 0, 6.3); g.fill(); }
     else if (name === "apple") { g.fillStyle = "#e5484d"; g.beginPath(); g.arc(0, -28, 24, 0, 6.3); g.fill(); g.strokeStyle = "#5a3a22"; g.lineWidth = 5; g.beginPath(); g.moveTo(0, -52); g.lineTo(4, -64); g.stroke(); g.fillStyle = "#3a9d63"; g.fillRect(6, -62, 16, 8); }
     g.restore();
   }
 
-  // One frame of a scene. `p` is progress through the scene (0..1), `t` is time in seconds since the scene began.
-  function drawScene(g, W, H, look, story, scene, t, p) {
+  // One frame of a scene. `p` is progress through the scene (0..1), `t` is the video time, `lt` is time since this scene began.
+  function drawScene(g, W, H, look, story, scene, t, p, lt) {
+    lt = lt == null ? t : lt;
+    var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0;
+    if (cam === "push_in") z = 1 + 0.06 * p; else if (cam === "zoom_in") z = 1 + 0.16 * Math.min(1, lt / 1.2); else if (cam === "zoom_out") z = 1.16 - 0.16 * Math.min(1, lt / 1.2);
+    else if (cam === "shake") { z = 1.04; sx = Math.sin(t * 61) * 7; sy = Math.cos(t * 53) * 7; }
+    g.save(); g.translate(W / 2 + sx, H * 0.45 + sy); g.scale(z, z); g.translate(-W / 2, -H * 0.45);
     background(g, W, H, scene.bg, t);
-    var gy = H * GROUND, n = scene.chars.length;
+    var gy = H * GROUND, n = scene.chars.length, ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
     scene.chars.forEach(function (a, i) {
-      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = W * (n === 1 ? POS[a.pos] || 0.5 : POS[a.pos] || 0.5), flip = x > W / 2 && n > 1;
-      var f = figure(g, { look: look, x: x, y: gy + 150, s: n > 2 ? 1.0 : 1.3, act: a.act, t: t + i * 0.37, p: p, color: c.color, accessory: c.accessory, flip: flip });
-      if (a.prop && a.prop !== "none") { if (a.act === "hold_up") prop(g, a.prop, f.handX, f.handY - 10, 0.8, t); else prop(g, a.prop, x + (flip ? -170 : 170) + (a.act === "walk" || a.act === "run" ? 0 : 0), gy + 150, 1.3, t); }
+      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = W * (POS[a.pos] || 0.5), flip = x > W / 2 && n > 1;
+      var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * -80 : 0;
+      var f = figure(g, { look: look, x: x + slide, y: gy + 150 + drop, s: n > 2 ? 1.0 : 1.3, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: c.color, accessory: c.accessory, flip: flip });
+      if (a.prop && a.prop !== "none") { if (a.act === "hold_up") prop(g, a.prop, f.handX, f.handY - 10, 0.8, t); else prop(g, a.prop, a.prop === "eye" ? W / 2 : x + (flip ? -170 : 170), a.prop === "eye" ? gy : gy + 150, a.prop === "eye" ? 1.6 : 1.3, t); }
     });
+    g.restore();
+    if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
 
-  J.scenes = { BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop };
+  J.scenes = { CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

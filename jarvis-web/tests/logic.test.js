@@ -1047,7 +1047,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const S = J.shorts, body = "I joined a server and every player was frozen. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(9) + "Would you stay?";
     const p30 = S.check({ title: "x", script: body }, 30); assert.ok(p30.some(x => /too long/.test(x)), "a 40-second script is too long for 30 seconds");
     assert.deepEqual(S.check({ title: "x", script: "I joined a server and every player was frozen. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(5) + "Would you stay?" }, 30), []);
-    assert.equal(S.plan(30).lo, 70); assert.equal(S.plan(999).sec, 30);
+    assert.equal(S.plan(30).lo, 82); assert.equal(S.plan(999).sec, 30);
     const s = S.parseScript("```json\n" + JSON.stringify({ title: "Frozen", script: body, tags: ["#roblox", "story"] }) + "\n```");
     assert.equal(s.tags[0], "roblox"); assert.deepEqual(S.check(s, 45), []);
     assert.ok(S.check({ title: "x", script: "too short" }, 30).some(x => /too short/.test(x)));
@@ -1082,6 +1082,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const bad = J.nfc.linkFor(base + "?x=1", { name: "X", type: "weird", wa: "123", review: "https://evil.example/r", fb: "https://evil.example/f" }), q = new URL(bad.url).searchParams;
     assert.equal(q.get("x"), "1"); assert.equal(q.get("type"), "cafe"); assert.equal(q.get("wa"), null); assert.equal(q.get("review"), null); assert.equal(q.get("fb"), null); assert.ok(bad.warn.length >= 3);
     assert.equal(J.nfc.linkFor("http://insecure.example", { name: "X" }).url, ""); assert.equal(J.nfc.linkFor(base, { name: " " }).url, "");
+  });
+  test("shorts v2: hooks, judge, filler words and captions that do not end on a dangling word", () => {
+    const S = J.shorts;
+    assert.deepEqual(S.parseHooks('["a","b",{"hook":"c"}]'), ["a", "b", "c"]); assert.deepEqual(S.parseHooks("nope"), []);
+    assert.equal(S.parseJudge('{"best": 2, "hook": ""}', ["x", "y"]), "y"); assert.equal(S.parseJudge('{"best":1,"hook":"Sharper"}', ["x"]), "Sharper"); assert.equal(S.parseJudge("zzz", []), "");
+    const body = "The egg had my name on it. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(7) + "Would you open it?";
+    assert.ok(S.check({ title: "x", script: body + " Suddenly it vanished into thin air." }, 30).some(x => /weak filler/.test(x)));
+    assert.ok(S.check({ title: "x", script: "So one day I was playing a game with my friends on a quiet evening. " + body }, 30).some(x => /hook/.test(x)));
+    const caps = S.splitCaptions("It pointed at a glowing red eye and then the door opened.");
+    assert.ok(caps.every(c => !/\b(a|an|the|at|of|to|and|but)$/i.test(c.replace(/[.,]/g, ""))), caps.join("|"));
+    assert.equal(S.plan(30).hi, 98); assert.ok(J.scenes.PROPS.includes("glow_egg") && J.scenes.ACTS.includes("jump_scare") && J.scenes.CAMS.includes("shake"));
+    assert.equal(J.scenes.normalize({ scenes: [{ text: "Hi.", cam: "bogus", chars: [{ prop: "eye" }] }] }).scenes[0].cam, "push_in");
   });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)

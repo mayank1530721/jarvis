@@ -40,8 +40,17 @@
     shortBusy = true; shMsg("FRIDAY is writing the script...");
     try {
       const anim = $("shLook").value !== "footage", rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value) : J.shorts.writerRules($("shStyle").value, $("shLen").value), parse = anim ? J.shorts.parseStory : J.shorts.parseScript;
-      let s = parse(await agentAsk("friday", rules, "Story idea: " + topic)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
-      if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, "Story idea: " + topic + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2, $("shLen").value).length <= bad.length) { s = s2; bad = J.shorts.check(s2, $("shLen").value); } }
+      // Step 1: six different hooks, step 2: KHONSHU (the critic) picks the one that stops a scroll, step 3: the story is written around it.
+      let hook = ""; const sec = $("shLen").value;
+      try {
+        shMsg("FRIDAY is writing 6 different hooks...");
+        const hooks = J.shorts.parseHooks(await agentAsk("friday", J.shorts.hookRules(sec), "Story idea: " + topic));
+        if (hooks.length >= 3) { shMsg("KHONSHU is picking the strongest hook..."); hook = J.shorts.parseJudge(await agentAsk("khonshu", J.shorts.judgeRules(), "Story idea: " + topic + "\n\nHooks:\n" + hooks.map((h, i) => (i + 1) + ". " + h).join("\n")), hooks); }
+      } catch (e) { hook = ""; }
+      shMsg(hook ? "Hook chosen: \"" + hook + "\". FRIDAY is writing the story..." : "FRIDAY is writing the script...");
+      const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
+      let s = parse(await agentAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, brief + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2, $("shLen").value).length <= bad.length) { s = s2; bad = J.shorts.check(s2, $("shLen").value); } }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
       fillScript(s); store.set("jarvis.shortsDraft", s);
       shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + ". You can edit it below." : "Script ready. Edit anything you like, then press Make video.");
@@ -51,6 +60,20 @@
   // ---- recording the video in the browser ----
   function pickMime() { const l = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]; return l.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || ""; }
   function wrapText(ctx, text, maxW) { const w = text.split(" "), lines = []; let cur = ""; w.forEach(x => { const t = cur ? cur + " " + x : x; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = x; } else cur = t; }); if (cur) lines.push(cur); return lines; }
+  // Synthesised sound under the voice: a low tension drone and a thump at every scene cut (bigger on scary scenes). No files needed.
+  function addSound(ac, dest, timeline, dur, t0, dark) {
+    const mix = ac.createGain(); mix.gain.value = 1; mix.connect(dest);
+    const o1 = ac.createOscillator(), o2 = ac.createOscillator(), lp = ac.createBiquadFilter(), dg = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o1.type = "sawtooth"; o2.type = "sawtooth"; o1.frequency.value = dark ? 55 : 110; o2.frequency.value = dark ? 58.5 : 110 * 1.006; lp.type = "lowpass"; lp.frequency.value = 220; dg.gain.value = 0.0001;
+    lfo.frequency.value = 0.25; lg.gain.value = 0.012; lfo.connect(lg); lg.connect(dg.gain); dg.gain.setValueAtTime(0.0001, t0); dg.gain.linearRampToValueAtTime(dark ? 0.04 : 0.02, t0 + 1.5);
+    o1.connect(lp); o2.connect(lp); lp.connect(dg); dg.connect(mix); [o1, o2, lfo].forEach(o => { o.start(t0); o.stop(t0 + dur + 0.6); });
+    const len = Math.floor(ac.sampleRate * 0.3), nb = ac.createBuffer(1, len, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < len; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    timeline.forEach((k, i) => {
+      const big = k.scene.chars.some(c => c.act === "scared" || c.act === "jump_scare" || c.act === "fall") || k.scene.cam === "shake", at = t0 + k.start, v = big ? 0.32 : (i ? 0.1 : 0.2);
+      const th = ac.createOscillator(), tg = ac.createGain(); th.type = "sine"; th.frequency.setValueAtTime(big ? 110 : 85, at); th.frequency.exponentialRampToValueAtTime(38, at + 0.4); tg.gain.setValueAtTime(v, at); tg.gain.exponentialRampToValueAtTime(0.001, at + 0.45); th.connect(tg); tg.connect(mix); th.start(at); th.stop(at + 0.5);
+      if (big) { const ns = ac.createBufferSource(), ng = ac.createGain(), hp = ac.createBiquadFilter(); ns.buffer = nb; hp.type = "highpass"; hp.frequency.value = 1500; ng.gain.setValueAtTime(0.18, at); ng.gain.exponentialRampToValueAtTime(0.001, at + 0.25); ns.connect(hp); hp.connect(ng); ng.connect(mix); ns.start(at); }
+    });
+  }
   async function renderShort(wav, script, footage, onProgress, opt) {
     opt = opt || {}; const story = opt.story || null;
     const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
@@ -62,21 +85,22 @@
     if (footage) { vid = document.createElement("video"); vurl = URL.createObjectURL(footage); vid.src = vurl; vid.muted = true; vid.loop = true; vid.playsInline = true; await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error("That video file could not be opened.")); }); try { await vid.play(); } catch (e) { /* drawn anyway */ } }
     const stream = cv.captureStream(30), dest = ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]);
     const src = ac.createBufferSource(); src.buffer = buf; src.connect(dest);
+    let t0 = 0;
     const mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     const done = new Promise(res => { rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType || "video/webm" })); });
-    let t0 = 0, stop = false;
+    let stop = false;
     const frame = () => {
-      if (stop) return; const t = ac.currentTime - t0;
+      if (stop) return; const t = Math.max(0, ac.currentTime - t0);
       if (timeline) {
         const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
-        J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p);
+        J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p, lt);
         const fade = Math.max(0, 0.15 - lt) / 0.15; if (fade > 0) { g.fillStyle = "rgba(0,0,0," + (fade * 0.5) + ")"; g.fillRect(0, 0, W, H); }
       } else if (vid && vid.videoWidth) { const s = Math.max(W / vid.videoWidth, H / vid.videoHeight), w = vid.videoWidth * s, h = vid.videoHeight * s; g.drawImage(vid, (W - w) / 2, (H - h) / 2, w, h); g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, 0, W, H); }
       else { const hue = (t * 12) % 360, gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, "hsl(" + hue + ",60%,22%)"); gr.addColorStop(1, "hsl(" + ((hue + 70) % 360) + ",65%,12%)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
       const c = caps.find(x => t >= x.start && t < x.end) || caps[caps.length - 1];
       if (c && t < dur) {
-        const pop = Math.min(1, (t - c.start) / 0.12), sz = Math.round(78 * (0.9 + 0.1 * pop));
+        const pop = Math.min(1, (t - c.start) / 0.12), hookBig = story && t < 2.4, sz = Math.round((hookBig ? 98 : 78) * (0.9 + 0.1 * pop));
         g.font = "900 " + sz + "px Impact, 'Arial Black', system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
         const lines = wrapText(g, c.text.toUpperCase(), W - 100), lh = sz * 1.15, y0 = H * capY - (lines.length - 1) * lh / 2, key = opt.caps === "highlight" ? c.text.toUpperCase().split(" ").reduce((m, w) => w.replace(/\W/g, "").length > m.replace(/\W/g, "").length ? w : m, "") : "";
         lines.forEach((ln, i) => {
@@ -85,11 +109,12 @@
           g.textAlign = "center";
         });
       }
+      if (story && t < 0.14) { g.fillStyle = "rgba(255,255,255," + (0.8 * (1 - t / 0.14)) + ")"; g.fillRect(0, 0, W, H); }   // opening flash
       g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, H - 10, W * Math.min(1, t / dur), 10);
       if (onProgress) onProgress(Math.min(1, t / dur));
       requestAnimationFrame(frame);
     };
-    await ac.resume(); rec.start(250); t0 = ac.currentTime; src.start(); requestAnimationFrame(frame);
+    await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addSound(ac, dest, timeline, dur, t0, true); requestAnimationFrame(frame);
     await new Promise(res => { src.onended = res; });
     await sleep(500); stop = true; rec.stop(); const blob = await done;
     if (vid) { vid.pause(); URL.revokeObjectURL(vurl); } try { await ac.close(); } catch (e) { /* fine */ }
@@ -107,7 +132,7 @@
       shMsg("Making the voice (about 10 to 20 seconds)...");
       const wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim());
       shMsg("Recording the video. Keep this tab open and visible until it finishes...");
-      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, p => { $("shMsg").textContent = "Recording the video: " + Math.round(p * 100) + "%. Keep this tab open and visible."; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value });
+      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, p => { $("shMsg").textContent = "Recording the video: " + Math.round(p * 100) + "%. Keep this tab open and visible."; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
       $("shVideo").src = shortUrl; $("shResult").hidden = false; shMsg("Done (" + (blob.size / 1048576).toFixed(1) + " MB). Watch it, then download.");
     } catch (e) { shMsg("Could not make the video: " + e.message); } finally { shortBusy = false; $("shMake").disabled = false; }

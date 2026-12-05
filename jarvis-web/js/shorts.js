@@ -8,19 +8,26 @@
     mystery: "a short mystery or creepy-pasta style Roblox story with a twist at the end. It is clearly fiction.",
     funny: "a funny first-person story about a Roblox moment (a noob mistake, a troll, a lucky escape). It is clearly fiction."
   };
-  // Words for a target length: about 2.6 spoken words a second.
-  function plan(sec) { sec = [30, 45, 60].indexOf(Number(sec)) >= 0 ? Number(sec) : 30; var t = Math.round(sec * 2.6); return { sec: sec, lo: t - 8, hi: t + 8, min: Math.round(t * 0.75), max: Math.round(t * 1.25) }; }
+  // Words for a target length: about 3 spoken words a second (the AI voice reads fast).
+  function plan(sec) { sec = [30, 45, 60].indexOf(Number(sec)) >= 0 ? Number(sec) : 30; var t = Math.round(sec * 3.0); return { sec: sec, lo: t - 8, hi: t + 8, min: Math.round(t * 0.75), max: Math.round(t * 1.25) }; }
+  // What makes a short story hold people: a hook with a stake, escalating specific beats, a twist, and an ending that loops back.
+  var CRAFT = "CRAFT (follow strictly):\n" +
+    "1. HOOK = sentence 1, 8 words or fewer, makes a stranger stop scrolling at once. It states something specific and wrong or impossible with a stake, never a calm setup. Good: \"My pet started typing in chat. Only I could see it.\" / \"The egg had my name on it.\" / \"I had 30 seconds before the server closed.\" Bad: \"So one day I was playing.\" / \"I stole the golden egg.\" (no tension).\n" +
+    "2. STRUCTURE: hook, then ONE short line of setup (where, what you wanted), then THREE escalating beats where each is worse than the last and adds a NEW concrete detail (a sound, a color, a number, a word someone typed), then a TWIST that changes what the hook meant, then a last line that loops back to the hook or leaves a cliffhanger question.\n" +
+    "3. Be specific and sensory: exact numbers, colors, what the chat said. Never vague filler. BANNED words and phrases: suddenly, thin air, strange sound, little did I know, I don't know why, creepy feeling, it was a dark night.\n" +
+    "4. Spoken style: 4 to 9 words per sentence, simple words, present tense is fine, contractions, no explaining the moral.\n" +
+    "5. Every beat must be something you could SHOW: an object, a person, a place or an action.\n";
   function writerRules(style, sec) {
     return "You write voice-over scripts for faceless YouTube Shorts about Roblox. Write " + (STYLES[style] || STYLES.story) + "\n" +
-      "RULES: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
+      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
       "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
   }
   function animatedRules(style, sec) {
     return "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.story) + "\n" +
-      "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "4 to 6" : "5 to 8") + " SCENES. Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). The FIRST sentence of scene 1 is the hook: 12 words or fewer. Short spoken sentences, simple words, tension, then a twist or a punchy ending that makes people comment. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
+      CRAFT + "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "4 to 6" : "5 to 8") + " SCENES. Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
       "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
-      "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap}. For every scene choose a background and what each character on screen does (an action, a position, and optionally a prop they hold or stand next to) so the picture matches the words.\n" +
-      "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
+      "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap}. For every scene choose a background, a camera (use shake or zoom_in for scary or shocking moments, push_in otherwise) and what each character on screen does (an action, a position, and a prop that SHOWS the key object of that scene's words: if the words say egg use egg or glow_egg, a red eye use eye, a note use note). Use a different action in consecutive scenes and use jump_scare for the biggest shock.\n" +
+      "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"cam\":\"push_in\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
   }
   function parseStory(text) {
     var j = jsonOf(text); if (!j || Array.isArray(j) || !root.J.scenes) return null;
@@ -29,6 +36,14 @@
     return { title: String(j.title || "").trim().slice(0, 100), script: n.scenes.map(function (x) { return x.text; }).join(" "), description: String(j.description || "").trim().slice(0, 400),
       tags: tags.map(function (x) { return String(x).replace(/^#/, "").trim(); }).filter(Boolean).slice(0, 10), scenes: [], story: n };
   }
+  function hookRules(sec) {
+    return CRAFT + "TASK: for the story idea given, write 6 DIFFERENT possible hook lines (sentence 1 only, 8 words or fewer, each a different angle). Reply with ONLY a JSON array of 6 strings.";
+  }
+  function judgeRules() {
+    return "You are a harsh short-video editor. Pick the ONE hook most likely to stop a stranger scrolling: it must be specific, create a question the viewer needs answered, carry a stake or something impossible, and be 8 words or fewer. Reject calm setups. Reply with ONLY JSON: {\"best\": the number (1 to 6) of the winner, \"hook\": \"the winner, lightly sharpened if it helps\"}.";
+  }
+  function parseHooks(text) { var j = jsonOf(text); return Array.isArray(j) ? j.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean).slice(0, 8) : []; }
+  function parseJudge(text, hooks) { var j = jsonOf(text); if (!j || Array.isArray(j)) return ""; var h = String(j.hook || "").trim(); return h || (hooks && hooks[(Number(j.best) || 0) - 1]) || ""; }
   function ideaRules() {
     return "You suggest ideas for faceless Roblox story Shorts. From the notes below (what is trending in Roblox) and your own sense of what works, give 8 DIFFERENT fictional story ideas. Never state facts or numbers about real games that are not in the notes. Reply with ONLY a JSON array of 8 objects: {\"idea\": \"one sentence story premise\", \"game\": \"the Roblox game or genre it happens in, or empty\"}.";
   }
@@ -55,7 +70,8 @@
     var P = plan(sec), bad = [], t = String((s && s.script) || ""), n = words(t).length, first = (t.split(/(?<=[.!?])\s+/)[0] || "");
     if (n < P.min) bad.push("too short (" + n + " words; it should be about " + P.lo + " to " + P.hi + " for " + P.sec + " seconds)");
     if (n > P.max) bad.push("too long (" + n + " words; over about " + Math.round(n / 2.6) + " seconds, the target is " + P.sec + ")");
-    if (words(first).length > 16) bad.push("the opening line is too long to work as a hook");
+    if (words(first).length > 12) bad.push("the opening line is too long to work as a hook (12 words at most)");
+    if (/\b(suddenly|thin air|little did i know|strange sound|creepy feeling)\b/i.test(t)) bad.push("uses weak filler (suddenly, thin air, strange sound...)");
     if (/#\w/.test(t)) bad.push("hashtags inside the script");
     if (/[\u{1F300}-\u{1FAFF}]/u.test(t)) bad.push("emojis inside the script");
     if (/\[[^\]]*\]|\{[^}]*\}|lorem|TODO|\bINSERT\b/i.test(t)) bad.push("placeholder text");
@@ -66,8 +82,15 @@
   // Caption chunks of at most 4 words, breaking at punctuation first.
   function splitCaptions(script) {
     var out = [], parts = String(script || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?,;:])\s+/);
+    var DANGLE = /^(a|an|the|at|of|to|in|on|and|but|or|is|it|its|my|his|her|their|your|our|for|with|that|this|was|were|I|i|me|he|she|we|they)$/i;
     parts.forEach(function (p) {
-      var w = words(p); for (var i = 0; i < w.length; i += 4) out.push(w.slice(i, i + 4).join(" "));
+      var w = words(p), i = 0;
+      while (i < w.length) {
+        var take = Math.min(4, w.length - i), rest = w.length - i - take;
+        if (rest > 0 && rest < 2) take = Math.min(w.length - i, take + (rest ? 0 : 0));   // do not leave a lone word behind
+        while (take > 1 && rest > 0 && DANGLE.test(w[i + take - 1].replace(/\W/g, ""))) { take--; rest++; }   // keep "at a" with what follows
+        out.push(w.slice(i, i + take).join(" ")); i += take;
+      }
     });
     return out.filter(Boolean);
   }
@@ -120,6 +143,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -87,3 +87,11 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Friend's `link_generator_v2.html` builds `<template>?name=&type=&city=&wa=&review=&insta=&fb=`. Jarvis now has Tools > "NFC tag link" and a "Make NFC tag link" button on each lead (prefilled name/city/Instagram/phone). `J.nfc.linkFor(base, fields)`: base must be https; review must be a Google link; WhatsApp 10-15 digits; Instagram/Facebook must be real profile links; bad values are left out with a warning. Template address saved in `jarvis.nfcBase`.
 - WAITING: the friend's hosted template address (field was blank in the file) and whether the template escapes/validates link values (only https, Google-only review links, no raw HTML).
 - Tests: 187 checks.
+
+## Build AL (branch claude/shorts-v2): better stories and visuals (user feedback on a real 24 s video "The Golden Egg Horror in Roblox")
+- Feedback: boring script, weak hook, pictures did not match words (ghost for "pet", no egg), stiff characters, captions broke mid-phrase, 24 s not 30.
+- Writing: craft rules (hook <=8 words with a stake, setup, 3 escalating beats each with a new concrete detail, twist, loop-back ending, banned filler like "suddenly"/"thin air", every beat must be showable). Pipeline: FRIDAY writes 6 hooks > KHONSHU (critic) picks one > FRIDAY writes the story around it > auto-fix retry. Words per second now 3.0 (30 s = 82-98 words).
+- Visuals: per-scene camera (push_in, zoom_in, zoom_out, shake), characters slide/drop in, blinking, new acts (sneak, jump_scare, look_around), new props (egg, glow_egg, red eye, door, note, clock, lamp, gift) and the writer must pick the prop that shows each scene's key noun; vignette on dark scenes; big hook caption + white flash in the first 2.4 s; captions no longer end on a dangling word.
+- Sound: synthesised tension drone + thump on scene cuts (bigger on scary scenes), checkbox on by default.
+- Verified in headless Chromium with mocked AI: 7-scene egg story renders; frames checked by eye. Tests: 188.
+- Still not: real 3D gameplay, character voices/dialogue, posting.
