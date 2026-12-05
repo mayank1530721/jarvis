@@ -43,3 +43,6 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 
 ## Build AB (branch claude/menu-fix)
 - Tools menu now always opens fully on screen (it was off-screen on narrow windows); scripts load with ?v=AB so the browser cannot mix old and new files. Bump the ?v= in index.html each build.
+
+## Build AC (branch claude/scroll)
+- Side columns now scroll when the window is short (Quick actions pushed Agents/Timers out of reach).

@@ -527,3 +527,9 @@ body[data-agent="jarvis"] .msg[data-from] { border-left: 2px solid rgba(var(--c-
 
 .top { z-index: 60; }
 .toolmenu { max-height: calc(100vh - 80px); overflow-y: auto; }
+
+/* side columns scroll when the window is short */
+.col { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-right: 2px; }
+.col > .panel { flex-shrink: 0; }
+.col > .panel.grow { flex: 1 0 auto; }
+.col > .panel .rows { max-height: none; }
