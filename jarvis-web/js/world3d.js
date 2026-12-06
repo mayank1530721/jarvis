@@ -149,6 +149,11 @@
     else if (cam0 === "zoom_in") { dist = 880 - 300 * Math.min(1, lt / 1.2); theta = dir * 0.18; hgt = 160; }
     else if (cam0 === "zoom_out") { dist = 560 + 260 * Math.min(1, lt / 1.2); theta = -dir * 0.22; }
     else if (cam0 === "shake") { dist = 700; theta = dir * 0.12; shx = Math.sin(t * 61) * 5; shy = Math.cos(t * 53) * 5; }
+    else if (cam0 === "orbit") { dist = 760; theta = dir * (0.12 + 0.62 * p); hgt = 190 + 24 * Math.sin(p * Math.PI); }
+    else if (cam0 === "pan_left") { dist = 820; theta = dir * (0.58 - 0.72 * p); }
+    else if (cam0 === "pan_right") { dist = 820; theta = dir * (-0.14 + 0.72 * p); }
+    else if (cam0 === "over_shoulder") { dist = 520; theta = dir * 0.48; hgt = 145; }
+    else if (cam0 === "wide") { dist = 1120; theta = dir * 0.12; hgt = 250; }
     else { dist = 800; theta = dir * 0.2 + Math.sin(t * 0.8) * 0.05; }
     if (n > 2) dist += 140;
     theta += Math.sin(t * 0.9) * 0.012;
