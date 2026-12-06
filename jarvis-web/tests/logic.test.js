@@ -1076,6 +1076,11 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const st = J.shorts.parseStory(JSON.stringify({ title: "T", tags: ["a"], characters: [], scenes: [{ text: "Hello there.", bg: "room", chars: [] }, { text: "Bye now.", bg: "beach", chars: [] }] }));
     assert.equal(st.script, "Hello there. Bye now."); assert.equal(st.story.scenes.length, 2);
   });
+  test("2D/blocky renderer shares the atmosphere and cinematic finish pass", () => {
+    const source = J.scenes.drawScene.toString();
+    assert.match(source, /world3d\.atmosphere/);
+    assert.match(source, /world3d\.cinematicGrade/);
+  });
   test("world3d exposes deterministic atmosphere and cinematic grade passes", () => {
     assert.equal(typeof J.world3d.atmosphere, "function");
     assert.equal(typeof J.world3d.cinematicGrade, "function");
