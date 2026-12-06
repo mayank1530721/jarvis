@@ -29,11 +29,24 @@
       var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny"], "none") }; list.push(chars[id]);
     });
     if (!list.length) { chars.c1 = { id: "c1", name: "Hero", color: "blue", accessory: "none" }; list.push(chars.c1); }
-    var scenes = j.scenes.slice(0, 22).map(function (s) {
+    var scenes = j.scenes.slice(0, 22).map(function (s, sceneIndex) {
       var text = String(s && s.text || "").replace(/\s+/g, " ").trim(); if (!text) return null;
+      var line = text.toLowerCase();
       var acts = (Array.isArray(s.chars) ? s.chars : []).slice(0, 3).map(function (a, i) {
         var id = chars[a && a.id] ? a.id : list[Math.min(i, list.length - 1)].id;
-        return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: pick(a && a.act, ACTS, "stand"), prop: pick(a && a.prop, PROPS, "none"), move: pick(a && a.move, MOVES, "none") };
+        var act = pick(a && a.act, ACTS, "stand"), move = pick(a && a.move, MOVES, "none");
+        // Models often omit movement even when a scene describes an action. Infer
+        // a safe physical beat; otherwise add a travelling shot every few scenes
+        // so a long story cannot become a row of stationary talking portraits.
+        if (move === "none") {
+          if (/\b(run|chase|race|escape|rush|sprint)\b/.test(line)) move = "cross_right";
+          else if (/\b(jump|leap|hop)\b/.test(line)) move = "jump";
+          else if (/\b(leave|exit|walk away)\b/.test(line)) move = "exit_right";
+          else if (/\b(enter|arrive|approach)\b/.test(line)) move = "enter_left";
+          else if (sceneIndex % 3 === 1) move = Math.floor(sceneIndex / 3) % 2 ? "cross_left" : "cross_right";
+          if (move !== "none" && (act === "stand" || act === "talk")) act = move === "jump" ? "happy" : (/\b(run|chase|race|escape|rush|sprint)\b/.test(line) ? "run" : "walk");
+        }
+        return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: act, prop: pick(a && a.prop, PROPS, "none"), move: move };
       });
       if (!acts.length) acts.push({ id: list[0].id, pos: "center", act: "talk", prop: "none" });
       return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), chars: acts };
