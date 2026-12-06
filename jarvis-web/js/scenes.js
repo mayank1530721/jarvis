@@ -319,7 +319,8 @@
       if (a.prop && a.prop !== "none") { if (a.act === "hold_up") prop(g, a.prop, f.handX, f.handY - 10, 0.8, t); else prop(g, a.prop, a.prop === "eye" ? W / 2 : x + (flip ? -170 : 170), a.prop === "eye" ? gy : gy + 150, a.prop === "eye" ? 1.6 : 1.7, t); }
     });
     g.restore();
-    if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
+    if (J.world3d && J.world3d.atmosphere) { J.world3d.atmosphere(g, W, H, scene.bg, t, 0.8); J.world3d.cinematicGrade(g, W, H, scene.bg, t); }
+    else if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
 
   J.scenes = { chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
