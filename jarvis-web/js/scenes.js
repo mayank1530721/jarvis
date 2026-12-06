@@ -186,7 +186,18 @@
     else if (act === "dance") { P.dy = -Math.abs(s(t * 6)) * 26; P.dx = s(t * 3) * 34; P.aL = 1.2 + s(t * 6) * 1.1; P.aR = -1.2 + s(t * 6 + 3) * 1.1; P.lL = s(t * 6) * 0.4; P.lR = -s(t * 6) * 0.4; P.tilt = s(t * 3) * 0.18; P.mouth = 0.7; }
     else if (act === "facepalm") { P.aR = -2.9; P.aL = 0.1; P.tilt = 0.22; P.mouth = -1; P.eyes = 0; P.bob = s(t * 1.4) * 2; }
     else if (act === "sleep") { P.rot = 1.5; P.eyes = 0; P.mouth = 0; P.aL = 0.4; P.aR = -0.4; }
-    else { P.bob = s(t * 2) * 2.5; P.aL = 0.16 + s(t * 2) * 0.03; P.aR = -0.16 - s(t * 2) * 0.03; }
+    else {
+      // A neutral/standing character must never look like a frozen cut-out.
+      // Small weight shifts, breathing, arm sway and a soft head/torso drift
+      // continue even when FRIDAY chooses a quiet reaction shot.
+      P.dx = s(t * 1.35) * 7;
+      P.bob = s(t * 2.4) * 4;
+      P.tilt = s(t * 1.1) * 0.035;
+      P.aL = 0.18 + s(t * 2.0) * 0.12;
+      P.aR = -0.18 + s(t * 2.0 + 0.9) * 0.12;
+      P.lL = s(t * 1.3) * 0.045;
+      P.lR = -s(t * 1.3) * 0.045;
+    }
     if (P.eyes === 1 && (t % 3.3) < 0.12) P.eyes = 0;   // blink
     return P;
   }
