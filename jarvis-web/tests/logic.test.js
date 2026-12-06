@@ -1083,7 +1083,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(n.scenes[2].chars[0].move, "none");
     const jump = J.scenes.normalize({scenes:[{text:"Jump!",chars:[{move:"jump"}]}]});
     assert.equal(jump.scenes[0].chars[0].move, "jump");
-    assert.match(J.shorts.animatedRules("funny", 30), /movement chosen from none\\|enter_left/);
+    assert.match(J.shorts.animatedRules("funny", 30), /movement chosen from none\|enter_left/);
   });
   test("nfc tag link: only checked values go into the template link", () => {
     const base = "https://nfc.example/t/", ok = J.nfc.linkFor(base, { name: "Cafe X & Co", type: "cafe", city: "Nagpur", wa: "+91 98765 43210", review: "https://g.page/r/abc/review", insta: "@cafex", fb: "https://facebook.com/cafex" });
