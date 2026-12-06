@@ -235,13 +235,22 @@
     const caps = J.shorts.timeCaptions(J.shorts.splitCaptions(script), dur);
     const timeline = story ? J.scenes.timeScenes(J.scenes.rescene(script, story.scenes), dur) : null, capY = story ? 0.86 : 0.62;
     const W = 720, H = 1280, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    // Offscreen scene buffers allow a real cross-dissolve between story shots without fading through black.
+    const sceneA = document.createElement("canvas"), sceneB = document.createElement("canvas");
+    sceneA.width = sceneB.width = W; sceneA.height = sceneB.height = H;
+    const ga = sceneA.getContext("2d"), gb = sceneB.getContext("2d");
     let vid = null, vurl = "";
     if (footage) { vid = document.createElement("video"); vurl = URL.createObjectURL(footage); vid.src = vurl; vid.muted = true; vid.loop = true; vid.playsInline = true; await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error("That video file could not be opened.")); }); try { await vid.play(); } catch (e) { /* drawn anyway */ } }
     const drawAt = t => {
       if (timeline) {
-        const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
-        J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p, lt);
-        const fade = Math.max(0, 0.15 - lt) / 0.15; if (fade > 0) { g.fillStyle = "rgba(0,0,0," + (fade * 0.5) + ")"; g.fillRect(0, 0, W, H); }
+        const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], idx = timeline.indexOf(k), lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
+        if (idx > 0 && lt < 0.24) {
+          const blend = Math.max(0, Math.min(1, lt / 0.24)), prev = timeline[idx - 1], prevDur = Math.max(0.1, prev.end - prev.start);
+          ga.clearRect(0, 0, W, H); gb.clearRect(0, 0, W, H);
+          J.scenes.drawScene(ga, W, H, opt.look, story, prev.scene, t, 1, prevDur);
+          J.scenes.drawScene(gb, W, H, opt.look, story, k.scene, t, p, lt);
+          g.clearRect(0, 0, W, H); g.globalAlpha = 1; g.drawImage(sceneA, 0, 0); g.globalAlpha = blend; g.drawImage(sceneB, 0, 0); g.globalAlpha = 1;
+        } else J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p, lt);
       } else if (vid && vid.videoWidth) { const s = Math.max(W / vid.videoWidth, H / vid.videoHeight), w = vid.videoWidth * s, h = vid.videoHeight * s; g.drawImage(vid, (W - w) / 2, (H - h) / 2, w, h); g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, 0, W, H); }
       else { const hue = (t * 12) % 360, gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, "hsl(" + hue + ",60%,22%)"); gr.addColorStop(1, "hsl(" + ((hue + 70) % 360) + ",65%,12%)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
       const c = caps.find(x => t >= x.start && t < x.end) || caps[caps.length - 1];
