@@ -167,8 +167,15 @@
     drawFloor(g, W, H, cam, scene.bg, camZ);
     var list = [], marks = [];
     scene.chars.forEach(function (a, i) {
-      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = (POSX[a.pos] != null ? POSX[a.pos] : 0) * (n > 2 ? 1.25 : 1), flip = x > 10 && n > 1;
-      var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
+      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = (POSX[a.pos] != null ? POSX[a.pos] : 0) * (n > 2 ? 1.25 : 1);
+      var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease), travel = 0;
+      if (a.move === "enter_left") travel = (1 - ease) * -480;
+      else if (a.move === "enter_right") travel = (1 - ease) * 480;
+      else if (a.move === "exit_left") travel = -ease * 480;
+      else if (a.move === "exit_right") travel = ease * 480;
+      else if (a.move === "cross_left") travel = (0.5 - p) * 420;
+      else if (a.move === "cross_right") travel = (p - 0.5) * 420;
+      x += travel; var flip = x > 10 && n > 1;
       var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * 60 : 0;
       var yaw = n > 1 ? (x < 0 ? 0.5 : x > 0 ? -0.5 : 0) : 0.15, z = (a.pos === "center" ? 20 : 0) - (i % 2) * 20;
       var m = avatar(list, cam, { x: x + slide, z: z, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: S().COLORS[c.color] || "#3b82f6", hairColor: (/pig|long|bunny/.test(c.accessory || "") ? (c.color === "pink" || c.color === "pastelpink" ? "#ffd1e3" : c.color === "lavender" || c.color === "purple" ? "#e9dcff" : "#f3e6ee") : null), name: c.name, accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
