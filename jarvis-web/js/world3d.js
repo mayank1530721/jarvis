@@ -78,7 +78,7 @@
   function avatar(list, cam, o) {
     var P = S()._i.pose(o.act, o.t, o.p), look = o.color, skin = "#f2c94c", pants = (o.accessory === "none" || !o.accessory) ? "#4b974b" : o.accessory === "helmet" ? "#6b6f7a" : "#37507a";
     var yaw = o.yaw, Ry = rotY(yaw), base = [o.x + P.dx * 0.55, P.dy * -0.6 * -1, o.z];
-    base[1] = -P.dy * 0.5;   // P.dy is negative when jumping (screen up)
+    base[1] = -P.dy * 0.5 + (o.jump || 0);   // action pose plus scene-level jump arc
     var lying = P.rot ? P.rot : 0, Rb = lying ? mul(Ry, rotZ(lying * (o.flip ? -1 : 1))) : Ry;
     if (lying) { base[1] += 42; base[0] += 110 * (o.flip ? -1 : 1); }
     var swing = (o.act === "walk" || o.act === "run" || o.act === "sneak"), bob = P.bob * 0.5;
@@ -194,7 +194,10 @@
     else { dist = 800; theta = dir * 0.2 + Math.sin(t * 0.8) * 0.05; }
     if (n > 2) dist += 140;
     theta += Math.sin(t * 0.9) * 0.012;
-    var camZ = Math.cos(theta) * dist, pos = [Math.sin(theta) * dist + shx, hgt + shy, camZ], cam = camera(W, H, pos, [0, 104, 0]);
+    var focusX = 0;
+    scene.chars.forEach(function (a) { focusX += (POSX[a.pos] != null ? POSX[a.pos] : 0); });
+    focusX = scene.chars.length ? focusX / scene.chars.length : 0;
+    var camZ = Math.cos(theta) * dist, pos = [Math.sin(theta) * dist + shx + focusX * 0.12, hgt + shy, camZ], cam = camera(W, H, pos, [focusX * 0.18, 104, 0]);
     // backdrop (the 2D scene painted far away), aligned to the horizon of the 3D floor
     if (!bgCv) { bgCv = document.createElement("canvas"); bgCv.width = W; bgCv.height = H; }
     var bg = bgCv.getContext("2d"); bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, W, H); I.background(bg, W, H, scene.bg, t);
@@ -216,7 +219,8 @@
       var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * 60 : 0;
       var yaw = n > 1 ? (x < 0 ? 0.5 : x > 0 ? -0.5 : 0) : 0.15, z = (a.pos === "center" ? 20 : 0) - (i % 2) * 20;
       var m = avatar(list, cam, { x: x + slide, z: z, jump: a.move === "jump" ? Math.sin(p * Math.PI) * 150 : 0, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: S().COLORS[c.color] || "#3b82f6", hairColor: (/pig|long|bunny/.test(c.accessory || "") ? (c.color === "pink" || c.color === "pastelpink" ? "#ffd1e3" : c.color === "lavender" || c.color === "purple" ? "#e9dcff" : "#f3e6ee") : null), name: c.name, accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
-      var sp = cam.to([x + slide, 0, z]); if (sp) list.push({ z: sp.z + 60, kind: "shadow", x: sp.x, y: sp.y, rx: 62 * sp.k, ry: 15 * sp.k });
+      var jumpHeight = a.move === "jump" ? Math.sin(p * Math.PI) * 150 : Math.max(0, -P.dy);
+      var sp = cam.to([x + slide, 0, z]); if (sp) { var shadowScale = Math.max(0.38, 1 - jumpHeight / 220); list.push({ z: sp.z + 60, kind: "shadow", x: sp.x, y: sp.y, rx: 62 * sp.k * shadowScale, ry: 15 * sp.k * shadowScale }); }
       marks.push({ a: a, m: m, x: x, z: z, flip: flip });
     });
     marks.forEach(function (mk) {
