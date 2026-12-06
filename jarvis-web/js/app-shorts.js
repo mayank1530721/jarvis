@@ -100,7 +100,7 @@
       const research = await researchBrief(false), n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
       let out; try { out = await agentAsk("friday", J.shorts.seriesRules(n, sec, style, research), "Series idea: " + seed, { maxTokens: 6000, timeout: 60000 }); } finally { stop(); }
-      const s = J.shorts.parseSeries(out); if (!s) { shMsg("FRIDAY did not return a usable plan. Press Plan a series again."); return; }
+      const s = J.shorts.parseSeries(out, n); if (!s) { shMsg("FRIDAY did not return a usable plan. Press Plan a series again."); return; }
       s.style = style; s.sec = sec; saveSeries([s].concat(allSeries())); renderSeries(s.id);
       shMsg("Series planned: \"" + s.title + "\" with " + s.episodes.length + " episodes. Pick an episode and press Write this episode.");
     } catch (e) { shMsg("Could not plan the series: " + e.message); } finally { shortBusy = false; }
