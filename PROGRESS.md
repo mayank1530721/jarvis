@@ -142,3 +142,12 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build AM (branch claude/faster-shorts): "not making video / too long"
 - Cause candidates: the voice request had NO timeout (could hang forever); hook step used 2 extra model calls (hooks, then KHONSHU judge). Fixes: voice gives up after 45 s per try with a clear message; hooks + winner in ONE call (2 model calls total for a story); every step shows step N of 2 and a live seconds counter; recording says it runs in real time (takes as long as the video).
 - Still unknown: which step the user saw as too long (needs the on-screen message). Tests: 190.
+
+
+## Build AV (branch claude/vision-search-upgrade): FRIDAY story and animation quality pass
+- FRIDAY's animated-story prompt now treats the output as a miniature film: physical objective, escalating attempts, obstacle pushback, separate reveal/payoff beats, character interaction, purposeful props, varied shot types and visual continuity.
+- Added deterministic story quality scoring for hook length, spoken duration, sentence/phrase repetition, scene count, background/action/camera/prop variety, repeated actions, static talking poses and dialogue. The score compares drafts; it does not claim subjective story quality is solved.
+- FRIDAY now gets up to two bounded editor passes and retains the strongest draft instead of blindly accepting the latest rewrite.
+- Added character movement cues (enter/exit from either side, cross the frame, jump) to both 2D and Roblox-style 3D renderers. Unsupported movement labels safely fall back to none.
+- Added logic tests for scoring and movement normalization. Full Node/browser rendering tests still need to run on a machine with the repo checked out.
+- Open-source renderer review: evaluated MIT-licensed givemotion and browser-based animation editors. Not vendored: givemotion is an HTML-to-video Node/Chrome/ffmpeg pipeline, while this Shorts studio is a self-contained browser canvas/WebCodecs renderer; importing a second rendering stack would add runtime and deployment requirements without solving FRIDAY's story or character-animation gaps. Revisit only if a server/desktop rendering mode is deliberately added.
