@@ -239,7 +239,8 @@
   <label>Voice</label><select id="shVoice"></select>
   <label>Voice style (optional, for example: spooky whisper, excited)</label><input id="shVoiceStyle" maxlength="60">
   <label>Background gameplay video (only for the "own footage" look)</label><input id="shFootage" type="file" accept="video/*">
-  <small id="shMsg" style="display:block;margin-top:10px"></small>
+  <small id="shMsg" role="status" style="display:block;margin-top:10px;font-size:14px"></small>
+  <progress id="shBar" max="100" hidden style="width:100%;height:10px"></progress>
   <div id="shResult" hidden><video id="shVideo" controls playsinline style="width:100%;max-height:420px;margin-top:8px;background:#000"></video>
     <div class="drow" style="justify-content:flex-start;gap:10px;flex-wrap:wrap"><label><input type="checkbox" id="shPostIg" checked> Instagram</label><label><input type="checkbox" id="shPostYt" checked> YouTube</label><label>Post at <input type="datetime-local" id="shPostAt"></label><small>(leave empty = now)</small></div>
     <div class="drow"><button class="primary" id="shPost" type="button">FRIDAY: post via Uplika</button></div>
@@ -380,7 +381,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "shorts.js", "scenes.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AO";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "shorts.js", "mp4.js", "scenes.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AO";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

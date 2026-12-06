@@ -80,8 +80,15 @@
     if (eps.length < 2) return null;
     return { id: "s" + Date.now().toString(36), title: String(j.title || "My series").slice(0, 80), premise: String(j.premise || "").slice(0, 500), world: String(j.world || "").slice(0, 700), characters: chars, episodes: eps };
   }
+  // Random "sparks" so ideas stop repeating the same obvious stories: each idea must be built from one spark.
+  var WANTS = ["to be picked for a team", "to return a lost item to its owner", "to win one round without cheating", "to say sorry before the server closes", "to protect a younger player", "to find who keeps leaving gifts", "to prove they are not a noob", "to save their pet from being traded", "to keep a promise to a friend who left", "to finish a build before the timer ends"];
+  var TWISTS = ["the helper was the one causing the problem", "the rival was secretly helping all along", "the thing they chased was already in their inventory", "the rules of the game changed once, quietly", "the pet understood everything the whole time", "the story is told by the object, not the player", "the ending reverses who was the beginner", "the villain only wanted to be asked to play", "the prize was never the point", "the one who left never actually left"];
+  var TONES = ["warm and funny", "bittersweet", "tense but kind", "silly and fast", "mysterious but wholesome", "proud underdog"];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function shuf(a) { var b = a.slice(), i, j, t; for (i = b.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = b[i]; b[i] = b[j]; b[j] = t; } return b; }
+  function sparks(n) { var w = shuf(WANTS), t = shuf(TWISTS), out = [], i; for (i = 0; i < n; i++) out.push((i + 1) + ". want: " + w[i % w.length] + "; twist: " + t[i % t.length] + "; tone: " + pick(TONES)); return out.join("\n"); }
   function ideaRules(style) {
-    return "You suggest ideas for faceless Roblox story Shorts. The style is: " + (STYLES[style] || STYLES.emotional) + " From the notes below (what is trending in Roblox) and your own sense of what works, give 8 DIFFERENT fictional story ideas, each with a clear WANT, a surprising twist, and NONE of these clichés: ghost, glowing red eye, creepy watcher, haunted place, vanishing, egg or box with something scary inside. Never state facts or numbers about real games that are not in the notes. Reply with ONLY a JSON array of 8 objects: {\"idea\": \"one sentence story premise\", \"game\": \"the Roblox game or genre it happens in, or empty\"}.";
+    return "You suggest ideas for faceless Roblox story Shorts. The style is: " + (STYLES[style] || STYLES.emotional) + " From the notes below (what is trending in Roblox) and your own sense of what works, give 8 DIFFERENT fictional story ideas, idea number N built on spark number N below (bend the spark to fit the style and the notes, never copy it word for word), each with a clear WANT, a surprising twist, and NONE of these clichés: ghost, glowing red eye, creepy watcher, haunted place, vanishing, egg or box with something scary inside. Never state facts or numbers about real games that are not in the notes. SPARKS:\n" + sparks(8) + "\nReply with ONLY a JSON array of 8 objects: {\"idea\": \"one sentence story premise\", \"game\": \"the Roblox game or genre it happens in, or empty\"}.";
   }
 
   function jsonOf(text) {

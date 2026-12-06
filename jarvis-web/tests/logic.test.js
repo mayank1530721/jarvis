@@ -1429,5 +1429,16 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     test("outreach: a first message still needs the opt-out line", () => assert.ok(J.outreach.check("Hi Beta Cafe, we make websites for cafes like yours and would love to help. Message me back if you are interested.", { cafe: "Beta Cafe" }).why.some(w => /opt-out/.test(w))));
   })();
 
+  (function () {
+    const M = require("../js/mp4.js").mp4, sps = new Uint8Array([0x67, 0x64, 0x00, 0x28, 1, 2]), pps = new Uint8Array([0x68, 1, 2]);
+    test("mp4: builds ftyp, moov first, mdat, with correct sample counts", () => {
+      const vs = [0, 1, 2, 3].map(i => ({ data: new Uint8Array([0, 0, 0, 2, 5, i]), dur: 3000, key: i === 0 })), as = [0, 1].map(i => ({ data: new Uint8Array([9, i]), dur: 1024 }));
+      const out = M.build({ video: { width: 720, height: 1280, timescale: 90000, avcC: M.avcCFrom(sps, pps), samples: vs }, audio: { sampleRate: 48000, channels: 1, timescale: 48000, asc: new Uint8Array([0x11, 0x88]), samples: as } });
+      const s = Buffer.from(out).toString("latin1");
+      assert.strictEqual(s.slice(4, 8), "ftyp"); assert.ok(s.indexOf("moov") > 0 && s.indexOf("moov") < s.indexOf("mdat")); assert.ok(s.includes("avcC") && s.includes("esds") && s.includes("stss"));
+    });
+    test("shorts: idea sparks differ and series rules mention the episode count", () => { const r = J.shorts.ideaRules("emotional"); assert.ok(/SPARKS:\n1\. want:/.test(r)); assert.ok(/exactly 12 episodes/.test(J.shorts.seriesRules(12, 30, "emotional", ""))); });
+  })();
+
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

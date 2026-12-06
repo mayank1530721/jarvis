@@ -4,7 +4,8 @@
   let shortBlob = null, shortUrl = "", shortBusy = false, curStory = null, curEp = null;   // curEp = { sid, n } while an episode of a series is being written or shown
   const shMsg = t => { $("shMsg").textContent = t || ""; };
   // Shows "<text> (12 s)" and keeps counting, so a slow step never looks like a frozen one.
-  function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg(text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg(text); return () => clearInterval(id); }
+  const bar = v => { const b = $("shBar"); if (!b) return; if (v === false) { b.hidden = true; return; } b.hidden = false; if (v == null) b.removeAttribute("value"); else b.value = Math.max(0, Math.min(100, v)); };   // v: false = hide, null = working (moving), number = percent
+  function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg("⏳ " + text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg("⏳ " + text); bar(null); return () => { clearInterval(id); bar(false); }; }
   const geminiKey = () => { const c = cfg(); return /generativelanguage\.googleapis\.com/i.test(c.base || "") ? c.key : ""; };
 
   function showShorts() {
@@ -84,7 +85,7 @@
   }
 
   async function findIdeas() {
-    if (shortBusy) return; shortBusy = true; $("shIdeas").innerHTML = ""; shMsg("VISION is working on ideas...");
+    if (shortBusy) return; shortBusy = true; bar(null); $("shIdeas").innerHTML = ""; shMsg("⏳ VISION is working on ideas...");
     try {
       const notes = await researchBrief(false);
       const out = await agentAsk("vision", J.shorts.ideaRules($("shStyle").value), notes ? "RESEARCH BRIEF ON WHAT IS TRENDING AND WORKING:\n" + notes : "No research could be fetched, so give timeless Roblox story ideas and no facts about specific games.");
@@ -92,12 +93,12 @@
       if (!ideas.length) { shMsg("VISION did not return usable ideas. Try again, or type your own idea."); return; }
       ideas.forEach(i => { const b = el("button", "link", i.idea + (i.game ? " (" + i.game + ")" : "")); b.type = "button"; b.onclick = () => { $("shTopic").value = i.idea + (i.game ? " Set in " + i.game + "." : ""); }; $("shIdeas").appendChild(b); });
       shMsg("Pick an idea (or type your own), then press Write script.");
-    } catch (e) { shMsg("Could not get ideas: " + e.message); } finally { shortBusy = false; }
+    } catch (e) { shMsg("Could not get ideas: " + e.message); } finally { shortBusy = false; bar(false); }
   }
   async function writeScript(extra) {
     extra = extra && extra.series ? extra : null; if (!extra) curEp = null;
     if (shortBusy) return; const topic = $("shTopic").value.trim(); if (!topic) { shMsg("Type or pick a story idea first."); return; }
-    shortBusy = true; shMsg("FRIDAY is writing the script...");
+    shortBusy = true; bar(null); shMsg("⏳ FRIDAY is writing the script...");
     try {
       const research = await researchBrief(false), ctx = { research };
       if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-4).map(e => ({ n: e.n, summary: e.summary })); }
@@ -117,7 +118,7 @@
       fillScript(s); store.set("jarvis.shortsDraft", s);
       if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160) });
       shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + ". You can edit it below." : "Script ready. Edit anything you like, then press Make video.");
-    } catch (e) { shMsg("Could not write the script: " + e.message); } finally { shortBusy = false; }
+    } catch (e) { shMsg("Could not write the script: " + e.message); } finally { shortBusy = false; bar(false); }
   }
 
   // ---- recording the video in the browser ----
@@ -137,6 +138,36 @@
       if (big) { const ns = ac.createBufferSource(), ng = ac.createGain(), hp = ac.createBiquadFilter(); ns.buffer = nb; hp.type = "highpass"; hp.frequency.value = 1500; ng.gain.setValueAtTime(0.18, at); ng.gain.exponentialRampToValueAtTime(0.001, at + 0.25); ns.connect(hp); hp.connect(ng); ng.connect(mix); ns.start(at); }
     });
   }
+  // Frame-by-frame renderer: exact 30 fps, H.264 + AAC in an MP4 (what Instagram and YouTube want). Returns null if this browser cannot do it.
+  async function renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress) {
+    if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData || !window.OfflineAudioContext || !(J.mp4 && J.mp4.build)) return null;
+    const W = cv.width, H = cv.height, FPS = 30, total = dur + 0.4, N = Math.ceil(total * FPS), SR = 48000;
+    let vcfg = null;
+    for (const codec of ["avc1.640028", "avc1.4d0028", "avc1.42001f"]) { const c = { codec, width: W, height: H, bitrate: 3500000, framerate: FPS, avc: { format: "avc" }, latencyMode: "quality" }; try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) { vcfg = c; break; } } catch (e) { /* next */ } }
+    const acfg = { codec: "mp4a.40.2", sampleRate: SR, numberOfChannels: 1, bitrate: 96000 };
+    let aok = false; try { const r = await AudioEncoder.isConfigSupported(acfg); aok = !!(r && r.supported); } catch (e) { /* no */ }
+    if (!vcfg || !aok) return null;
+    if (onProgress) onProgress(0, "audio");
+    const oc = new OfflineAudioContext(1, Math.ceil(total * SR), SR), vs = oc.createBufferSource(); vs.buffer = buf; vs.connect(oc.destination); vs.start(0);
+    if (timeline && opt.sfx) addSound(oc, oc.destination, timeline, dur, 0, /scary|mystery/.test(opt.style || ""));
+    const mixed = (await oc.startRendering()).getChannelData(0);
+    let err = null, avcC = null, asc = null; const vsamples = [], asamples = [];
+    const venc = new VideoEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); vsamples.push({ data: d, dur: 3000, key: c.type === "key" }); if (m && m.decoderConfig && m.decoderConfig.description) avcC = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description); }, error: e => { err = e; } });
+    const aenc = new AudioEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); asamples.push({ data: d, dur: 1024 }); if (m && m.decoderConfig && m.decoderConfig.description) asc = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description); }, error: e => { err = e; } });
+    venc.configure(vcfg); aenc.configure(acfg);
+    for (let o = 0; o < mixed.length; o += 4800) { const part = mixed.slice(o, Math.min(mixed.length, o + 4800)); const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: part.length, numberOfChannels: 1, timestamp: Math.round(o * 1e6 / SR), data: part }); aenc.encode(ad); ad.close(); }
+    for (let i = 0; i < N; i++) {
+      if (err) throw err;
+      drawAt(Math.min(i / FPS, dur + 0.3));
+      const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); venc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
+      while (venc.encodeQueueSize > 6) { await sleep(4); if (err) throw err; }
+      if (i % 3 === 0) { if (onProgress) onProgress(i / N, "offline"); await sleep(0); }
+    }
+    await venc.flush(); await aenc.flush(); venc.close(); aenc.close();
+    if (err) throw err; if (!avcC || !asc || vsamples.length < N / 2) throw new Error("the encoder gave no usable data");
+    const bytes = J.mp4.build({ video: { width: W, height: H, timescale: 90000, avcC, samples: vsamples }, audio: { sampleRate: SR, channels: 1, timescale: SR, asc, samples: asamples } });
+    return new Blob([bytes], { type: "video/mp4" });
+  }
   async function renderShort(wav, script, footage, onProgress, opt) {
     opt = opt || {}; const story = opt.story || null;
     const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
@@ -146,15 +177,7 @@
     const W = 720, H = 1280, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
     let vid = null, vurl = "";
     if (footage) { vid = document.createElement("video"); vurl = URL.createObjectURL(footage); vid.src = vurl; vid.muted = true; vid.loop = true; vid.playsInline = true; await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error("That video file could not be opened.")); }); try { await vid.play(); } catch (e) { /* drawn anyway */ } }
-    const stream = cv.captureStream(30), dest = ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]);
-    const src = ac.createBufferSource(); src.buffer = buf; src.connect(dest);
-    let t0 = 0;
-    const mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
-    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    const done = new Promise(res => { rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType || "video/webm" })); });
-    let stop = false;
-    const frame = () => {
-      if (stop) return; const t = Math.max(0, ac.currentTime - t0);
+    const drawAt = t => {
       if (timeline) {
         const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
         J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p, lt);
@@ -174,7 +197,20 @@
       }
       if (story && t < 0.14) { g.fillStyle = "rgba(255,255,255," + (0.8 * (1 - t / 0.14)) + ")"; g.fillRect(0, 0, W, H); }   // opening flash
       g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, H - 10, W * Math.min(1, t / dur), 10);
-      if (onProgress) onProgress(Math.min(1, t / dur));
+    };
+    if (!vid) {   // cartoon / plain: build the video frame by frame at an exact 30 fps (smooth, MP4, not tied to the computer speed)
+      try { const out = await renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress); if (out) { try { await ac.close(); } catch (e) { /* fine */ } return out; } } catch (e) { console.warn("offline render failed, recording live instead:", e); if (onProgress) onProgress(0, "fallback", e); }
+    }
+    const stream = cv.captureStream(30), dest = ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]);
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(dest);
+    let t0 = 0;
+    const mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(res => { rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType || "video/webm" })); });
+    let stop = false;
+    const frame = () => {
+      if (stop) return; const t = Math.max(0, ac.currentTime - t0);
+      drawAt(t); if (onProgress) onProgress(Math.min(1, t / dur), "live");
       requestAnimationFrame(frame);
     };
     await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addSound(ac, dest, timeline, dur, t0, /scary|mystery/.test(opt.style || "")); requestAnimationFrame(frame);
@@ -189,16 +225,16 @@
     if (!d.script) { shMsg("Write or paste a script first."); return; }
     if (look !== "footage" && !d.story) { shMsg("Press Write script first: the cartoon needs the scenes it creates (or choose the own-footage look)."); return; }
     if (bad.length) { shMsg("Fix this first: " + bad.join("; ")); return; }
-    if (!window.MediaRecorder) { shMsg("This browser cannot record video. Use Chrome or Edge."); return; }
-    shortBusy = true; $("shMake").disabled = true; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
+    if (!window.MediaRecorder && !window.VideoEncoder) { shMsg("This browser cannot make video. Use Chrome or Edge."); return; }
+    shortBusy = true; $("shMake").disabled = true; $("shMake").textContent = "Making video..."; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
     try {
       const stopTick = ticking("Step 1 of 2: making the voice (usually 10 to 20 seconds, gives up at 45)");
       let wav; try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); } finally { stopTick(); }
-      shMsg("Recording the video. Keep this tab open and visible until it finishes...");
-      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, p => { $("shMsg").textContent = "Step 2 of 2: recording the video in real time, " + Math.round(p * 100) + "% (it takes as long as the video itself). Keep this tab open and visible."; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
+      shMsg("Building the video...");
+      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
-      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); shMsg("Done (" + (blob.size / 1048576).toFixed(1) + " MB). Watch it, then download.");
-    } catch (e) { shMsg("Could not make the video: " + e.message); } finally { shortBusy = false; $("shMake").disabled = false; }
+      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + "). Scroll down: watch it, then download or post."); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
+    } catch (e) { shMsg("Could not make the video: " + e.message); } finally { shortBusy = false; $("shMake").disabled = false; $("shMake").textContent = "Make video"; bar(false); }
   }
   // FRIDAY posts the finished video through Uplika (you approve the caption and channels first)
   async function postShort() {
@@ -226,7 +262,9 @@
   function downloadShort() { if (!shortBlob) return; const a = el("a"); a.href = shortUrl; a.download = (($("shTitle").value || "short").replace(/[^\w]+/g, "-").slice(0, 40) || "short") + (/mp4/.test(shortBlob.type) ? ".mp4" : ".webm"); a.click(); }
   async function copyShortDetails() { const d = readDraft(); try { await navigator.clipboard.writeText(d.title + "\n\n" + d.description + "\n\n" + d.tags.map(t => "#" + t).join(" ") + " #shorts"); shMsg("Title, description and tags copied."); } catch (e) { shMsg("Could not copy. Select the text and copy it yourself."); } }
 
-  $("shSeriesPick").onchange = renderEpisodes; $("shSeriesNew").onclick = planSeries; $("shEpWrite").onclick = writeEpisode;
-  $("shEpOpen").onclick = () => { const s = activeSeries(), e = s && s.episodes.find(x => x.n === Number($("shEpPick").value)); if (e && e.draft) { curEp = { sid: s.id, n: e.n }; fillScript(e.draft); $("shTopic").value = e.beat; shMsg("Episode " + e.n + " opened. Press Make video."); } else shMsg("That episode has no script yet. Press Write this episode."); };
-  $("shIdeasBtn").onclick = findIdeas; $("shWrite").onclick = writeScript; $("shMake").onclick = makeVideo; $("shDownload").onclick = downloadShort; $("shPost").onclick = postShort; $("shCopy").onclick = copyShortDetails;
-  $("shScript").oninput = updateCount; $("shClose").onclick = () => $("shortsDlg").close();
+  // every button is wired on its own and any error shows on screen (one missing element can no longer break the others)
+  const wire = (id, ev, fn) => { const e = $(id); if (!e) { console.warn("Shorts: missing element " + id); return; } e[ev] = async (...args) => { try { await fn(...args); } catch (err) { shMsg("Something broke: " + (err && err.message || err) + ". Press Ctrl+Shift+R and try again; if it repeats, tell me this exact line."); shortBusy = false; } }; };
+  wire("shSeriesPick", "onchange", renderEpisodes); wire("shSeriesNew", "onclick", planSeries); wire("shEpWrite", "onclick", writeEpisode);
+  wire("shEpOpen", "onclick", () => { const s = activeSeries(), e = s && s.episodes.find(x => x.n === Number($("shEpPick").value)); if (e && e.draft) { curEp = { sid: s.id, n: e.n }; fillScript(e.draft); $("shTopic").value = e.beat; shMsg("Episode " + e.n + " opened. Press Make video."); } else shMsg("That episode has no script yet. Press Write this episode."); });
+  wire("shIdeasBtn", "onclick", findIdeas); wire("shWrite", "onclick", () => writeScript()); wire("shMake", "onclick", makeVideo); wire("shDownload", "onclick", downloadShort); wire("shPost", "onclick", postShort); wire("shCopy", "onclick", copyShortDetails);
+  wire("shScript", "oninput", updateCount); wire("shClose", "onclick", () => $("shortsDlg").close());
