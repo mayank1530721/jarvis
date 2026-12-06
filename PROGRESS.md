@@ -153,3 +153,11 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - The Shorts UI now displays the deterministic storyboard score, and video preflight re-cuts edited narration over the storyboard before validating it so the checks match the actual render.
 - Added logic tests for scoring, visible-prop matching and movement normalization. Full Node/browser rendering tests still need to run on a machine with the repo checked out.
 - Open-source renderer review: evaluated MIT-licensed givemotion and browser-based animation editors. Not vendored: givemotion is an HTML-to-video Node/Chrome/ffmpeg pipeline, while this Shorts studio is a self-contained browser canvas/WebCodecs renderer; importing a second rendering stack would add runtime and deployment requirements without solving FRIDAY's story or character-animation gaps. Revisit only if a server/desktop rendering mode is deliberately added.
+
+
+## Build AW: cinematic Roblox animation pass
+- Rebuilt the 3D avatar silhouette with upper/lower arm segments, elbow joints, knee caps, shoes, neck and layered shirt details; head turns now react to look-around/thinking actions.
+- Added deterministic ambient particles for forest fireflies, cave/night dust, beach motes and space stars, plus a cinematic grade/vignette pass.
+- Shared the atmosphere and grade pass with 2D and blocky cartoon styles so the finish is consistent across render looks.
+- Kept the pure-canvas engine: no external runtime, GPU dependency or large asset download. The current renderer still uses procedural geometry rather than imported rigged 3D character assets; this is a quality improvement, not a claim of studio-grade character animation.
+- Added source-level logic tests. A real MP4 render and visual review on the target browser are still required before merge.
