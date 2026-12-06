@@ -73,6 +73,7 @@
     return yTop;
   }
 
+  function shade2(hex) { var n = parseInt(hex.slice(1), 16); return "#" + [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (v) { return ("0" + Math.min(255, Math.round(v * 1.08 + 8)).toString(16)).slice(-2); }).join(""); }
   var POSX = { left: -92, center: 0, right: 92 };
   function avatar(list, cam, o) {
     var P = S()._i.pose(o.act, o.t, o.p), look = o.color, skin = "#f2c94c", pants = (o.accessory === "none" || !o.accessory) ? "#4b974b" : o.accessory === "helmet" ? "#6b6f7a" : "#37507a";
@@ -99,9 +100,18 @@
     box(list, cam, headC, Rh, 64, 64, 64, skin, false, { P: P, acc: o.accessory, color: look });
     if (o.accessory === "cap") { box(list, cam, add(headC, app(Rh, [0, 36, 0])), Rh, 68, 14, 68, look, false); box(list, cam, add(headC, app(Rh, [0, 30, 40])), Rh, 60, 6, 30, look, false); }
     else if (o.accessory === "hair") { var hc = "#6b3f1d"; box(list, cam, add(headC, app(Rh, [0, 36, -4])), Rh, 68, 14, 62, hc, false); box(list, cam, add(headC, app(Rh, [0, 6, -34])), Rh, 66, 60, 8, hc, false); box(list, cam, add(headC, app(Rh, [-33, 14, 0])), Rh, 6, 36, 60, hc, false); box(list, cam, add(headC, app(Rh, [33, 14, 0])), Rh, 6, 36, 60, hc, false); box(list, cam, add(headC, app(Rh, [0, 38, 22])), Rh, 62, 10, 20, hc, false); }
+    else if (o.accessory === "pigtails" || o.accessory === "longhair" || o.accessory === "bunny") {
+      var pc = o.hairColor || "#f3b6cf";
+      box(list, cam, add(headC, app(Rh, [0, 36, -2])), Rh, 68, 14, 64, pc, false); box(list, cam, add(headC, app(Rh, [0, 4, -34])), Rh, 66, 66, 8, pc, false); box(list, cam, add(headC, app(Rh, [0, 36, 26])), Rh, 62, 10, 14, pc, false);
+      if (o.accessory === "longhair") { box(list, cam, add(headC, app(Rh, [-33, -20, 0])), Rh, 8, 110, 56, pc, false); box(list, cam, add(headC, app(Rh, [33, -20, 0])), Rh, 8, 110, 56, pc, false); box(list, cam, add(headC, app(Rh, [0, -30, -36])), Rh, 66, 100, 8, pc, false); }
+      else if (o.accessory === "pigtails") { box(list, cam, add(headC, app(Rh, [-46, -6, 0])), mul(Rh, rotZ(0.12)), 18, 100, 18, pc, false); box(list, cam, add(headC, app(Rh, [46, -6, 0])), mul(Rh, rotZ(-0.12)), 18, 100, 18, pc, false); }
+      else { box(list, cam, add(headC, app(Rh, [-18, 62, 0])), mul(Rh, rotZ(0.1)), 14, 44, 10, pc, false); box(list, cam, add(headC, app(Rh, [18, 62, 0])), mul(Rh, rotZ(-0.1)), 14, 44, 10, pc, false); }
+      box(list, cam, add(headC, app(Rh, [-28, 42, 4])), Rh, 10, 16, 10, "#e8e8f4", false); box(list, cam, add(headC, app(Rh, [28, 42, 4])), Rh, 10, 16, 10, "#e8e8f4", false);   // little horns/ears
+      box(list, cam, at([0, hipY + 6, 0]), mul(Rb, rotY(0)), 104, 10, 56, look, false); box(list, cam, at([0, hipY - 8, 0]), mul(Rb, rotY(0)), 112, 18, 60, shade2(look), false);   // skirt
+    }
     else if (o.accessory === "helmet") { box(list, cam, add(headC, app(Rh, [0, 14, 0])), Rh, 72, 44, 72, "#8b8f9c", false); box(list, cam, add(headC, app(Rh, [0, 44, 0])), Rh, 20, 22, 60, "#c0392b", false); }
     else if (o.accessory === "hat") { box(list, cam, add(headC, app(Rh, [0, 34, 0])), Rh, 84, 8, 84, "#3b2a1a", false); box(list, cam, add(headC, app(Rh, [0, 58, 0])), Rh, 50, 40, 50, "#3b2a1a", false); }
-    var hp = cam.to(add(headC, [0, 70, 0])), foot = cam.to([base[0], 0, base[2]]), hand = cam.to(at([o.side * -60, shY - 80, 0]));
+    var hp = cam.to(add(headC, [0, 86, 0])), foot = cam.to([base[0], 0, base[2]]), hand = cam.to(at([o.side * -60, shY - 80, 0]));
     return { head: hp, foot: foot, hand: hand };
   }
 
@@ -156,7 +166,7 @@
       var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
       var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * 60 : 0;
       var yaw = n > 1 ? (x < 0 ? 0.5 : x > 0 ? -0.5 : 0) : 0.15, z = (a.pos === "center" ? 20 : 0) - (i % 2) * 20;
-      var m = avatar(list, cam, { x: x + slide, z: z, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: ({ red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4" })[c.color] || "#3b82f6", accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
+      var m = avatar(list, cam, { x: x + slide, z: z, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: S().COLORS[c.color] || "#3b82f6", hairColor: (/pig|long|bunny/.test(c.accessory || "") ? (c.color === "pink" || c.color === "pastelpink" ? "#ffd1e3" : c.color === "lavender" || c.color === "purple" ? "#e9dcff" : "#f3e6ee") : null), name: c.name, accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
       var sp = cam.to([x + slide, 0, z]); if (sp) list.push({ z: sp.z + 60, kind: "shadow", x: sp.x, y: sp.y, rx: 62 * sp.k, ry: 15 * sp.k });
       marks.push({ a: a, m: m, x: x, z: z, flip: flip });
     });
@@ -169,6 +179,7 @@
     });
     drawFaces(g, list);
     marks.forEach(function (mk) { if (mk.a.act !== "sleep" && mk.a.act !== "fall" && mk.m.head) I.effects(g, mk.a.act, mk.m.head.x, mk.m.head.y + 40 * mk.m.head.k, t); });
+    marks.forEach(function (mk) { var nm = mk.a && story.characters.filter(function (x) { return x.id === mk.a.id; })[0]; if (!nm || !mk.m.head || !nm.name || mk.a.act === "sleep") return; var k = Math.max(0.6, mk.m.head.k * 0.5); g.save(); g.font = "bold " + Math.round(34 * k) + "px 'Arial Rounded MT Bold', Arial, sans-serif"; g.textAlign = "center"; g.lineWidth = 6 * k; g.strokeStyle = "rgba(0,0,0,.55)"; g.lineJoin = "round"; g.strokeText(nm.name, mk.m.head.x, mk.m.head.y - 6); g.fillStyle = "#fff"; g.fillText(nm.name, mk.m.head.x, mk.m.head.y - 6); g.restore(); });
     if (scene.bg === "night" || scene.bg === "haunted" || scene.bg === "cave") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
   J.world3d = { drawScene: drawScene, camera: camera };

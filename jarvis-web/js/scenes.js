@@ -7,7 +7,7 @@
   var ACTS = ["stand", "talk", "walk", "run", "wave", "scared", "sad", "happy", "fall", "hold_up", "point", "sleep", "sneak", "jump_scare", "look_around", "shrug", "laugh", "angry", "think", "dance", "facepalm"];
   var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still"];
   var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket"];
-  var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4" };
+  var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4", lavender: "#c9b6f2", mint: "#a8e6cf", peach: "#ffc2a2", babyblue: "#a5d8ff", cream: "#fff1d6", pastelpink: "#ffc2d9" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
   var GROUND = 0.6;   // ground line as a share of the height
   var LOOKS = { roblox3d: "3D Roblox-style", stickman: "Stickman cartoon", blocky: "Blocky Roblox-style cartoon (flat)" };
@@ -17,7 +17,7 @@
 
   function chars(list) {
     var out = [];
-    (Array.isArray(list) ? list : []).slice(0, 4).forEach(function (c, i) { out.push({ id: String(c && c.id || ("c" + (i + 1))).slice(0, 20), name: String(c && c.name || ("Hero " + (i + 1))).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet"], "none") }); });
+    (Array.isArray(list) ? list : []).slice(0, 4).forEach(function (c, i) { out.push({ id: String(c && c.id || ("c" + (i + 1))).slice(0, 20), name: String(c && c.name || ("Hero " + (i + 1))).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny"], "none") }); });
     return out.length ? out : [{ id: "c1", name: "Hero", color: "blue", accessory: "none" }];
   }
   // Cleans whatever the model returned into scenes that can always be drawn.
@@ -25,7 +25,7 @@
     if (!j || !Array.isArray(j.scenes)) return null;
     var chars = {}, list = [];
     (Array.isArray(j.characters) ? j.characters : []).slice(0, 4).forEach(function (c, i) {
-      var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet"], "none") }; list.push(chars[id]);
+      var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny"], "none") }; list.push(chars[id]);
     });
     if (!list.length) { chars.c1 = { id: "c1", name: "Hero", color: "blue", accessory: "none" }; list.push(chars.c1); }
     var scenes = j.scenes.slice(0, 22).map(function (s) {
