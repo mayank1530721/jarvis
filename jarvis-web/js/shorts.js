@@ -68,6 +68,15 @@
   function judgeRules() {
     return "You are a harsh short-video editor. Pick the ONE hook most likely to stop a stranger scrolling: it must be specific, create a question the viewer needs answered, carry a stake or something impossible, and be 8 words or fewer. Reject calm setups. Reply with ONLY JSON: {\"best\": the number (1 to 6) of the winner, \"hook\": \"the winner, lightly sharpened if it helps\"}.";
   }
+  function storyJudgeRules() {
+    return "You are KHONSHU, a strict but fair editor of short animated stories. Do NOT rewrite the story. Judge the submitted draft as a complete 30/45/60-second mini-film. Score 0-100. A high score requires: an instantly clear hook with a real question or stake; a protagonist who wants something specific; understandable rules and consequences; escalating attempts where each changes the situation; cause-and-effect between scenes; a twist that is prepared by earlier details; a payoff that answers the hook; character choices and natural dialogue; and visuals that actually show the objects/actions named in each scene. Penalize generic narration, random twists, repeated beats, unexplained jumps, filler, and scenes that only change background while characters pose. Return ONLY JSON: {\"score\": number, \"problems\": [up to 5 short concrete problems], \"fixes\": [up to 5 actionable story edits]}. Be honest; do not inflate the score.";
+  }
+  function parseStoryJudge(text) {
+    var j = jsonOf(text); if (!j || Array.isArray(j)) return null;
+    var score = Number(j.score); if (!isFinite(score)) return null;
+    function list(v) { return (Array.isArray(v) ? v : []).map(function(x){ return String(x || "").trim().slice(0, 180); }).filter(Boolean).slice(0, 5); }
+    return { score: Math.max(0, Math.min(100, Math.round(score))), problems: list(j.problems), fixes: list(j.fixes) };
+  }
   // One call now gives the hooks AND the winner (a separate judge call was slow).
   function parsePick(text) { var j = jsonOf(text), list = Array.isArray(j) ? j : (j && j.hooks); if (!Array.isArray(list)) return ""; var hooks = list.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean); var n = Array.isArray(j) ? 1 : Number(j.best); return hooks[(n >= 1 && n <= hooks.length ? n : 1) - 1] || ""; }
   function parseHooks(text) { var j = jsonOf(text); return Array.isArray(j) ? j.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean).slice(0, 8) : []; }
@@ -261,6 +270,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { quality: quality, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { quality: quality, storyJudgeRules: storyJudgeRules, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
