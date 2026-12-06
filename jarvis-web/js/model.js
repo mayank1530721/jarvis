@@ -144,10 +144,20 @@
       detail = String(detail || "The provider returned no error details").replace(/\s+/g, " ").slice(0, 700);
       if (res.status === 400 && body.reasoning_effort && /reasoning/i.test(detail)) return callOnce(Object.assign({}, c, { reasoning: "" }), model, messages, tools, onToken, stream);   // this provider does not accept it
       if (res.status === 400 && /thought_signature/i.test(detail) && !c._flat) return callOnce(Object.assign({}, c, { _flat: true }), model, flattenToolHistory(messages), tools, onToken, stream);   // the placeholder was not enough: drop the old function calls instead
+      if (res.status === 400 && /tools?\W*array|requires? (?:a )?non.?empty tools|tool.?call(?:ing)? model/i.test(detail) && !(tools && tools.length) && !c._noop) {
+        // some free OpenRouter models are tool-call-only and refuse a plain chat request: give them a harmless unused tool and drop any call to it
+        var NOOP = [{ type: "function", function: { name: "noop", description: "Unused. Never call this.", parameters: { type: "object", properties: {} } } }];
+        var r2 = await callOnce(Object.assign({}, c, { _noop: true }), model, messages, NOOP, onToken, stream);
+        if (r2 && r2.tool_calls) r2.tool_calls = r2.tool_calls.filter(function (t) { return !(t.function && t.function.name === "noop"); });
+        if (r2 && r2.tool_calls && !r2.tool_calls.length) delete r2.tool_calls;
+        return r2;
+      }
       var he = new Error("API error " + res.status + ": " + detail);
       he.status = res.status;
+      he.quotaDay = res.status === 429 && /per day|daily|quota exceeded|exceeded your current quota/i.test(detail);
       he.tooBig = res.status === 413 || (res.status === 429 && /request too large|tokens per minute|\bTPM\b/i.test(detail));
       if (res.status === 429 || res.status >= 500) he.retry = he.next = true;   // busy or rate limited
+      else if (res.status === 403) { he.next = true; he.message += " (403 usually means this model or region is not allowed for this key; trying another)"; }
       else if (res.status === 404 || res.status === 413) { he.next = true; if (res.status === 404 && /support tool|tool use/i.test(detail)) noTools[model] = true; }        // model name not available, or request too big for this model's limit
       else if (res.status === 400 && /tool[ _`]*calling[`]*\s+is\s+not\s+supported|does not support tool|tools? (?:are|is) not supported/i.test(detail)) { noTools[model] = true; he.next = true; }   // this model cannot use tools at all: try the next one
       else if (res.status === 400 && /tool_use_failed|failed to call a function|failed_generation/i.test(detail)) he.next = true;   // the model fumbled a tool call; another model usually does not
@@ -199,7 +209,7 @@
   var cooling = {};
   function hostOf(c) { return String((c && c.base) || "").replace(/^https?:\/\//, "").split("/")[0]; }
   function isCooling(c) { var t = cooling[hostOf(c)]; return !!(t && t > Date.now()); }
-  function cool(c, e) { var secs = e && e.status === 429 ? 45 : (e && /Timed out/.test(e.message || "")) ? 120 : 60; cooling[hostOf(c)] = Date.now() + secs * 1000; }
+  function cool(c, e) { var secs = e && e.quotaDay ? 600 : e && e.status === 429 ? 45 : (e && /Timed out/.test(e.message || "")) ? 120 : 60; cooling[hostOf(c)] = Date.now() + secs * 1000; }
   function warm(c) { delete cooling[hostOf(c)]; }
   async function callProvider(opts) {
     var c = opts.cfg;

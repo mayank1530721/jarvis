@@ -832,6 +832,23 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const last = sentBodies[sentBodies.length - 1].messages;
     assert.ok(!last.some(m => m.tool_calls || m.role === "tool")); assert.ok(last.some(m => /I used: github_tree/.test(String(m.content)))); assert.ok(last.some(m => /Result of github_tree/.test(String(m.content)) && /src\/a\.js/.test(m.content)));
   });
+  await testAsync("OpenRouter 400 'toolcall model requires non-empty tools array': plain chat is retried with an unused tool and the answer comes back clean", async () => {
+    const seen = [];
+    globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); seen.push(b.tools ? b.tools.length : 0);
+      return b.tools ? goodReply("plain answer") : badReply(400, "Provider returned error: toolcall model requires non-empty tools array"); };
+    const m = await J.model.call({ ...base, cfg: { key: "k", model: "x/tool-only:free", base: "https://openrouter.ai/api/v1", fallbacks: "" } });
+    assert.equal(m.content, "plain answer"); assert.deepEqual(seen.slice(0, 2), [0, 1]); assert.ok(!m.tool_calls);
+  });
+  await testAsync("403 from one model moves on to the next model; 429 daily quota cools the provider for long", async () => {
+    const used = [];
+    globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); used.push(b.model); return b.model === "bad" ? badReply(403, "Forbidden for this region") : goodReply("fine"); };
+    assert.equal((await J.model.call({ ...base, cfg: { key: "k", model: "bad", base: "https://x403.example/v1", fallbacks: "good" } })).content, "fine");
+    assert.deepEqual(used.filter((x, i) => x !== used[i - 1]), ["bad", "good"]);
+    globalThis.fetch = async () => badReply(429, "You exceeded your current quota, please check your plan (per day limit)");
+    await assert.rejects(() => J.model.call({ ...base, cfg: { key: "k", model: "m", base: "https://q429.example/v1", fallbacks: "" }, alt: BACKUP }), /429/);
+    assert.ok(J.model.isCooling({ base: "https://q429.example/v1" }));
+    J.model.resetHealth();
+  });
   await testAsync("Groq 'request too large' makes one smaller request to the same model before trying another", async () => {
     const sizes = [];
     globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); sizes.push(JSON.stringify(b.messages).length + ":" + b.model); return sizes.length === 1 ? badReply(413, "Request too large for model: tokens per minute (TPM): Limit 8000, Requested 9500") : goodReply("fits now"); };
