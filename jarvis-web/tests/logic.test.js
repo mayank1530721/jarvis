@@ -1095,6 +1095,15 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(S.plan(30).hi, 98); assert.ok(J.scenes.PROPS.includes("glow_egg") && J.scenes.ACTS.includes("jump_scare") && J.scenes.CAMS.includes("shake"));
     assert.equal(J.scenes.normalize({ scenes: [{ text: "Hi.", cam: "bogus", chars: [{ prop: "eye" }] }] }).scenes[0].cam, "push_in");
   });
+  test("shorts: animated quality gate rejects thin, repetitive storyboards", () => {
+    const S = J.shorts, script = "My friend broke the server rule. " + Array.from({ length: 10 }, (_, i) => "The player finds clue number " + (i + 1) + " and changes the plan.").join(" ");
+    const weak = { title: "The rule", script, story: { characters: [{ id: "c1" }], scenes: Array.from({ length: 4 }, (_, i) => ({ text: "Beat " + i, bg: "room", cam: "still", chars: [{ id: "c1", act: "stand", prop: "none" }] })) } };
+    const issues = S.check(weak, 30);
+    assert.ok(issues.some(x => /9 to 11 scenes/.test(x)));
+    assert.ok(issues.some(x => /3 different backgrounds/.test(x)));
+    assert.ok(issues.some(x => /4 different actions/.test(x)));
+    assert.ok(issues.some(x => /meaningful props/.test(x)));
+  });
   test("shorts: one call gives the hooks and the winner", () => {
     const S = J.shorts; assert.equal(S.parsePick('{"hooks":["a","b","c"],"best":2}'), "b"); assert.equal(S.parsePick('["x","y"]'), "x"); assert.equal(S.parsePick('{"hooks":["a"],"best":9}'), "a"); assert.equal(S.parsePick("zz"), "");
   });
@@ -1172,6 +1181,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   test("build: search ranking prefers URLs that match the query", () => {
     const r = J.build.rankSearchLinks(["https://example.com/other", "https://mocafe.in/amravati/menu"], "MoCafe Amravati");
     assert.equal(r[0], "https://mocafe.in/amravati/menu");
+  });
+  await testAsync("build: detailed multi-engine search keeps titles, snippets and provenance", async () => {
+    const calls = [];
+    const f = async url => { calls.push(url); return { ok: true, text: async () => "[MoCafe official menu](https://mocafe.example/menu)\\nMenu, hours and location for MoCafe Amravati." }; };
+    const d = await J.build.webSearchDetailed("MoCafe Amravati menu", f);
+    assert.ok(d.results.length >= 1);
+    assert.equal(d.results[0].url, "https://mocafe.example/menu");
+    assert.equal(d.results[0].title, "MoCafe official menu");
+    assert.match(d.results[0].snippet, /Menu, hours/);
+    assert.equal(d.results[0].engine, "DuckDuckGo");
+    assert.ok(d.diagnostics.length >= 2);
+    assert.deepEqual(await J.build.webSearch(" ", f), []);
   });
   test("build: html is extracted from fenced, unfenced and cut-off replies and checked", () => {
     const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"width=device-width\"><style>body{}</style></head><body>" + "x".repeat(1600) + "</body></html>";
