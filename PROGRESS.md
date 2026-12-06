@@ -1,5 +1,12 @@
 # Jarvis progress log
 
+## Build AX (branch claude/autopilot2): time sense, "hey jarvis you there", daily update, weekly graph, YouTube-only autopilot
+- New `js/daily.js` (pure logic, tested) + `js/app-progress.js`. Every agent's system prompt now starts with the real date/time. Opening the app greets you after 2.5 s with a spoken briefing; typing/saying "hey jarvis you there", "update me", "daily update" gives it again. Quick actions: "Progress & autopilot", "Daily update"; `/progress` opens the dialog with a 7-day made/posted/failed graph and the event list.
+- Autopilot (off by default): picks the next unfinished episode of a chosen series, writes, renders and posts ONE video per day to YouTube via Uplika from the chosen hour; stops after 3 failures; marks the episode not-done if it fails. Works only while the page is open and the computer awake.
+- Render loop no longer throttled in a hidden tab (MessageChannel yield + encoder dequeue wait).
+- Reconciled with GPT's direct commit efc94c8 (builds AV/AW): fixed 2 failing tests (fixture hook was 9 words vs the new 8-word limit; world3d wasn't loaded in the test file). Tests: 208 pass.
+- Not verified with real keys: autopilot end to end, Uplika PUT CORS, YouTube accepting the file. FRIDAY provider-error work from the GPT handover (OpenRouter 400/403/429) still TODO.
+
 ## 2026-12-07 — VISION + FRIDAY quality pass (branch `claude/vision-search-upgrade`)
 - Read the Roblox Shorts workflow, Series Planner, episode continuity, VISION research flow, search tools, scene normalisation, 3D renderer, MP4/audio pipeline, and existing tests before editing.
 - Search engine: independent DuckDuckGo/Mojeek/Brave routes with per-engine fallbacks; redirect/tracking cleanup; search-host and login-wall filtering; deduplication; query relevance ranking; route diagnostics. Added `webSearchDetailed` while preserving the existing URL-only `webSearch` interface, so callers do not break. Structured result title, snippet and engine provenance now flow into VISION's Roblox research brief alongside extracted page text.

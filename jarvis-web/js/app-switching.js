@@ -251,6 +251,8 @@
     const hunt = /^\s*\/hunt\s+(.+)$/is.exec(text) || (S.agent === "jarvis" && /\b(find|search|look for|hunt for|get me|search for)\b[^.?!]{0,50}\b(cafes?|caf\u00e9s?|coffee shops?|restaurants?)\b/i.test(text) ? [0, text] : null);
     if (hunt) { runHunt(hunt[1]); return true; }
     if (/^\s*(\/offer|(edit|open|show|set|update) (my |the )?(offer|offer sheet|prices|price list))\W*$/i.test(text)) { showOffer(); return true; }
+    if (J.daily.isAsk(text)) { add("me", text); showBriefing(true); return true; }
+    if (/^\s*\/progress\s*$/i.test(text)) { showProgress(); return true; }
     if (/^\s*(\/nfc|(make|build|create) (an? )?(nfc|qr|tap) (card )?page)\W*$/i.test(text)) { openNfc(null); return true; }
     if (/^\s*(\/leads|(show|open) (me )?(the |my )?(leads|cafes|leads list))\W*$/i.test(text)) { showLeads("all"); return true; }
     if (/^\s*(\/batch|(show|open|give me) (me )?(the |my )?(today'?s |daily )?(batch|messages to send))\W*$/i.test(text)) { showLeads("batch"); return true; }

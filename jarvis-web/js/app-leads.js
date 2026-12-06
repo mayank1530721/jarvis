@@ -98,6 +98,7 @@
     ["Find cafes", () => { $("huntDlg").showModal(); $("huntDesc").focus(); }, "wide"],
     ["Leads", () => showLeads("all")], ["Today's batch", () => showLeads("batch")],
     ["Roblox Shorts", () => showShorts()],
+    ["Progress & autopilot", () => showProgress(), "wide"], ["Daily update", () => showBriefing(true)],
     ["My offer", () => showOffer()], ["NFC card page", () => openNfc(null)], ["NFC tag link", () => showNlink(null)],
     ["Photos", () => showPhotos()], ["History", () => showHistory()],
     ["Undo last", () => undoLatest()]

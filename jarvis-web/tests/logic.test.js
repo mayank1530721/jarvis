@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1064,9 +1064,9 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     await assert.rejects(() => J.github.mergePr("tok", "me/site", 3), /conflict/);
   });
   test("shorts: script parsing, checks, captions and audio helpers", () => {
-    const S = J.shorts, body = "I joined a server and every player was frozen. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(9) + "Would you stay?";
+    const S = J.shorts, body = "I joined a server; every player froze. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(9) + "Would you stay?";
     const p30 = S.check({ title: "x", script: body }, 30); assert.ok(p30.some(x => /too long/.test(x)), "a 40-second script is too long for 30 seconds");
-    assert.deepEqual(S.check({ title: "x", script: "I joined a server and every player was frozen. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(5) + "Would you stay?" }, 30), []);
+    assert.deepEqual(S.check({ title: "x", script: "I joined a server; every player froze. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(5) + "Would you stay?" }, 30), []);
     assert.equal(S.plan(30).lo, 82); assert.equal(S.plan(999).sec, 30);
     const s = S.parseScript("```json\n" + JSON.stringify({ title: "Frozen", script: body, tags: ["#roblox", "story"] }) + "\n```");
     assert.equal(s.tags[0], "roblox"); assert.deepEqual(S.check(s, 45), []);
@@ -1101,6 +1101,17 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.match(source, /world3d\.atmosphere/);
     assert.match(source, /world3d\.cinematicGrade/);
   });
+test("daily: time sense, log, weekly counts, ask phrases and the briefing", () => {
+  const D = J.daily, now = new Date("2026-12-07T09:30:00Z").getTime();
+  assert.match(D.nowText(new Date(now)), /2026/);
+  let l = []; l = D.add(l, { kind: "made", title: "A" }, now); l = D.add(l, { kind: "posted", title: "A" }, now); l = D.add(l, { kind: "failed", title: "B", note: "no key" }, now - 86400000 * 10);
+  assert.equal(D.today(l, now).made + D.today(l, now).posted, 2); assert.equal(D.week(l, now).length, 7);
+  assert.equal(D.week(l, now).reduce((a, d) => a + d.posted, 0), 1);
+  for (const q of ["hey jarvis you there", "update me", "give me the daily update", "how are the videos"]) assert.ok(D.isAsk(q), q);
+  assert.ok(!D.isAsk("write a script about cats"));
+  const b = D.briefing(l, { enabled: true, perDay: 1, hour: 9, youtubeOK: true }, now);
+  assert.ok(typeof b === "string" && b.length > 30);
+});
   test("world3d exposes deterministic atmosphere and cinematic grade passes", () => {
     assert.equal(typeof J.world3d.atmosphere, "function");
     assert.equal(typeof J.world3d.cinematicGrade, "function");

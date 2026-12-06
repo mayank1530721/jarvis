@@ -257,6 +257,17 @@
   <label>Timing, terms, answers to common questions (for example: ready in 5 days; you pay after you approve the design)</label><textarea id="oFaq" style="min-height:80px" maxlength="2000"></textarea>
   <div class="drow"><button id="oCancel" type="button">Cancel</button><button class="primary" id="oSave" type="button">Save</button></div>
 </dialog>
+<dialog id="progDlg">
+  <h3>Progress and autopilot</h3>
+  <div id="progBrief" style="white-space:pre-wrap;font-size:14px"></div>
+  <canvas id="progChart" width="640" height="230" style="width:100%;margin-top:8px"></canvas>
+  <label><input type="checkbox" id="apOn"> Autopilot: write, make and post one episode to YouTube by itself</label>
+  <div class="drow" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><select id="apSeries" style="flex:1;min-width:180px"></select><select id="apPer"><option value="1">1 a day</option><option value="2">2 a day</option><option value="3">3 a day</option></select><select id="apHour"></select></div>
+  <small>Runs from the chosen time while this page is open and the computer is awake (the new laptop can leave it on all day). YouTube only. Posts happen without asking, so check the first few videos yourself.</small>
+  <div class="drow"><button id="apRun" type="button">Run one now</button><button id="progClose" type="button">Close</button></div>
+  <small id="apMsg" style="display:block;margin:6px 0"></small>
+  <label>Recent</label><div id="progList"></div>
+</dialog>
 <dialog id="nlinkDlg">
   <h3>NFC tag link</h3>
   <small>Builds the link you write onto a cafe's NFC tag, for your friend's hosted template page. Only checked values go in. The cafe owner gives you the WhatsApp number and the Google review link.</small>
@@ -381,7 +392,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "shorts.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AW";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "daily.js", "shorts.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-progress.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=AX";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

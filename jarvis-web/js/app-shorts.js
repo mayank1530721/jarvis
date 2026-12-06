@@ -199,6 +199,7 @@
     });
   }
   // Frame-by-frame renderer: exact 30 fps, H.264 + AAC in an MP4 (what Instagram and YouTube want). Returns null if this browser cannot do it.
+  const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   async function renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress) {
     if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData || !window.OfflineAudioContext || !(J.mp4 && J.mp4.build)) return null;
     const W = cv.width, H = cv.height, FPS = 30, total = dur + 0.4, N = Math.ceil(total * FPS), SR = 48000;
@@ -220,8 +221,8 @@
       if (err) throw err;
       drawAt(Math.min(i / FPS, dur + 0.3));
       const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); venc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
-      while (venc.encodeQueueSize > 6) { await sleep(4); if (err) throw err; }
-      if (i % 3 === 0) { if (onProgress) onProgress(i / N, "offline"); await sleep(0); }
+      while (venc.encodeQueueSize > 6) { await new Promise(r => { const t = setTimeout(r, 50); venc.addEventListener("dequeue", () => { clearTimeout(t); r(); }, { once: true }); }); if (err) throw err; }
+      if (i % 3 === 0) { if (onProgress) onProgress(i / N, "offline"); await yieldNow(); }
     }
     await venc.flush(); await aenc.flush(); venc.close(); aenc.close();
     if (err) throw err; if (!avcC || !asc || vsamples.length < N / 2) throw new Error("the encoder gave no usable data");
@@ -290,43 +291,46 @@
   }
 
   async function makeVideo() {
-    if (shortBusy) return; const d = readDraft(); if (d.story && Array.isArray(d.story.scenes)) d.story.scenes = J.scenes.rescene(d.script, d.story.scenes); const bad = J.shorts.check(d).filter(x => !/too short|too long/.test(x)), look = $("shLook").value;
-    if (!d.script) { shMsg("Write or paste a script first."); return; }
-    if (look !== "footage" && !d.story) { shMsg("Press Write script first: the cartoon needs the scenes it creates (or choose the own-footage look)."); return; }
-    if (bad.length) { shMsg("Fix this first: " + bad.join("; ")); return; }
+    if (shortBusy) return false; const d = readDraft(); if (d.story && Array.isArray(d.story.scenes)) d.story.scenes = J.scenes.rescene(d.script, d.story.scenes); const bad = J.shorts.check(d).filter(x => !/too short|too long/.test(x)), look = $("shLook").value;
+    if (!d.script) { shMsg("Write or paste a script first."); return false; }
+    if (look !== "footage" && !d.story) { shMsg("Press Write script first: the cartoon needs the scenes it creates (or choose the own-footage look)."); return false; }
+    if (bad.length) { shMsg("Fix this first: " + bad.join("; ")); return false; }
     if (!window.MediaRecorder && !window.VideoEncoder) { shMsg("This browser cannot make video. Use Chrome or Edge."); return; }
-    shortBusy = true; $("shMake").disabled = true; $("shMake").textContent = "Making video..."; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
+    let madeOk = false; shortBusy = true; $("shMake").disabled = true; $("shMake").textContent = "Making video..."; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
     try {
       const stopTick = ticking("Step 1 of 2: making the voice (usually 10 to 20 seconds, gives up at 45)");
       let wav; try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); } finally { stopTick(); }
       shMsg("Building the video...");
       const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
-      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + "). Scroll down: watch it, then download or post."); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
-    } catch (e) { shMsg("Could not make the video: " + e.message); } finally { shortBusy = false; $("shMake").disabled = false; $("shMake").textContent = "Make video"; bar(false); }
+      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); madeOk = true; logEv("made", { title: $("shTitle").value, series: curEp ? curEp.sid : "", ep: curEp ? curEp.n : 0 }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + "). Scroll down: watch it, then download or post."); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
+    } catch (e) { shMsg("Could not make the video: " + e.message); logEv("failed", { title: $("shTitle").value, note: "video: " + e.message }); } finally { shortBusy = false; $("shMake").disabled = false; $("shMake").textContent = "Make video"; bar(false); }
+    return madeOk;
   }
   // FRIDAY posts the finished video through Uplika (you approve the caption and channels first)
-  async function postShort() {
-    if (shortBusy) return; if (!shortBlob) { shMsg("Make the video first."); return; }
-    const key = uplikaKey(); if (!key) { shMsg("Add your Uplika API key in Settings first."); return; }
-    if (!/mp4|quicktime/.test(shortBlob.type)) { shMsg("This browser recorded a " + (shortBlob.type || "webm") + " video, but Instagram and YouTube need MP4. Make the video in desktop Chrome or Edge (they record MP4), or convert the download to MP4 first."); return; }
-    const want = [$("shPostIg").checked && "instagram", $("shPostYt").checked && "youtube"].filter(Boolean); if (!want.length) { shMsg("Tick Instagram and/or YouTube."); return; }
-    const at = $("shPostAt").value ? new Date($("shPostAt").value) : null; if (at && at.getTime() < Date.now() + 120000) { shMsg("Pick a time at least a few minutes from now, or leave it empty to post now."); return; }
-    shortBusy = true; $("shPost").disabled = true;
+  async function postShort(opt) {
+    const auto = !!(opt && opt.auto);   // autopilot: YouTube only, no dialog (the user turned autopilot on)
+    if (shortBusy) return false; if (!shortBlob) { shMsg("Make the video first."); return false; }
+    const key = uplikaKey(); if (!key) { shMsg("Add your Uplika API key in Settings first."); return false; }
+    if (!/mp4|quicktime/.test(shortBlob.type)) { shMsg("This browser recorded a " + (shortBlob.type || "webm") + " video, but Instagram and YouTube need MP4. Make the video in desktop Chrome or Edge (they record MP4), or convert the download to MP4 first."); logEv("failed", { title: $("shTitle").value, note: "video is not MP4 (use desktop Chrome or Edge)" }); return false; }
+    const want = auto ? ["youtube"] : [$("shPostIg").checked && "instagram", $("shPostYt").checked && "youtube"].filter(Boolean); if (!want.length) { shMsg("Tick Instagram and/or YouTube."); return false; }
+    const at = !auto && $("shPostAt").value ? new Date($("shPostAt").value) : null; if (at && at.getTime() < Date.now() + 120000) { shMsg("Pick a time at least a few minutes from now, or leave it empty to post now."); return false; }
+    let postOk = false; shortBusy = true; $("shPost").disabled = true;
     try {
-      const targets = J.uplika.resolve(await J.uplika.accounts(key), want); if (!targets.length) { shMsg("No connected " + want.join(" / ") + " channel is active in Uplika. Reconnect at https://uplika.com/dashboard/connections."); return; }
+      const targets = J.uplika.resolve(await J.uplika.accounts(key), want); if (!targets.length) { shMsg("No connected " + want.join(" / ") + " channel is active in Uplika. Reconnect at https://uplika.com/dashboard/connections."); logEv("failed", { title: $("shTitle").value, note: "YouTube is not connected in Uplika" }); return false; }
       const tags = ($("shTags").value || "").split(/[\s,]+/).map(t => t.replace(/^#/, "")).filter(Boolean).slice(0, 8).map(t => "#" + t).join(" ");
       const caption = (($("shDesc").value || "").trim() + (tags ? "\n\n" + tags : "")).slice(0, 2000), title = ($("shTitle").value || "Roblox story").slice(0, 100);
-      const ok = await askApproval("[Video: " + title + "]\n\n" + caption + (/vp9|vp8|av01/.test(shortBlob.type) ? "\n\n(Note: this video was recorded with the " + shortBlob.type.replace(/.*codecs=/, "") + " codec. Instagram may reject it; if it fails, post an H.264 MP4 instead.)" : ""), targets.map(a => a.platform + " " + a.handle).join(", ") + (at ? " at " + at.toLocaleString() : " now"));
-      if (!ok) { shMsg("Cancelled. Nothing was posted."); return; }
+      const ok = auto ? "[Video: " + title + "]\n\n" + caption : await askApproval("[Video: " + title + "]\n\n" + caption + (/vp9|vp8|av01/.test(shortBlob.type) ? "\n\n(Note: this video was recorded with the " + shortBlob.type.replace(/.*codecs=/, "") + " codec. Instagram may reject it; if it fails, post an H.264 MP4 instead.)" : ""), targets.map(a => a.platform + " " + a.handle).join(", ") + (at ? " at " + at.toLocaleString() : " now"));
+      if (!ok) { shMsg("Cancelled. Nothing was posted."); return false; }
       const text = String(ok).replace(/^\[Video: [^\]]*\]\s*/, "");
       const type = /quicktime/.test(shortBlob.type) ? "video/quicktime" : "video/mp4";
       shMsg("FRIDAY is uploading the video to Uplika...");
       const res = await J.uplika.publishVideo(key, { fileName: "short.mp4", bytes: shortBlob.size, content: text, title, accountIds: targets.map(a => a.id), platforms: targets.map(a => a.platform.toLowerCase()), scheduledAt: at ? at.toISOString() : "",
         putFile: async (url, t) => { let r; try { r = await fetch(url, { method: "PUT", headers: { "content-type": t || type }, body: shortBlob }); } catch (e) { throw new Error("The upload was blocked by the browser (CORS) or went offline. " + e.message); } if (!r.ok) throw new Error("Upload failed (" + r.status + ")."); } });
-      logActivity("Posted Short via Uplika", "friday"); if (curEp) saveEpisode({ posted: true });
+      logActivity("Posted Short via Uplika" + (auto ? " (autopilot)" : ""), "friday"); if (curEp) saveEpisode({ posted: true }); postOk = true; logEv("posted", { title, series: curEp ? curEp.sid : "", ep: curEp ? curEp.n : 0, note: want.join("+") });
       shMsg((at ? "Scheduled" : "Submitted") + " to " + targets.map(a => a.platform + " " + a.handle).join(", ") + ". Check Uplika for the live link. " + JSON.stringify(res).slice(0, 160));
-    } catch (e) { shMsg("Could not post: " + e.message); } finally { shortBusy = false; $("shPost").disabled = false; }
+    } catch (e) { shMsg("Could not post: " + e.message); logEv("failed", { title: $("shTitle").value, note: "post: " + e.message }); } finally { shortBusy = false; $("shPost").disabled = false; }
+    return postOk;
   }
   function downloadShort() { if (!shortBlob) return; const a = el("a"); a.href = shortUrl; a.download = (($("shTitle").value || "short").replace(/[^\w]+/g, "-").slice(0, 40) || "short") + (/mp4/.test(shortBlob.type) ? ".mp4" : ".webm"); a.click(); }
   async function copyShortDetails() { const d = readDraft(); try { await navigator.clipboard.writeText(d.title + "\n\n" + d.description + "\n\n" + d.tags.map(t => "#" + t).join(" ") + " #shorts"); shMsg("Title, description and tags copied."); } catch (e) { shMsg("Could not copy. Select the text and copy it yourself."); } }
@@ -335,5 +339,5 @@
   const wire = (id, ev, fn) => { const e = $(id); if (!e) { console.warn("Shorts: missing element " + id); return; } e[ev] = async (...args) => { try { await fn(...args); } catch (err) { shMsg("Something broke: " + (err && err.message || err) + ". Press Ctrl+Shift+R and try again; if it repeats, tell me this exact line."); shortBusy = false; } }; };
   wire("shSeriesPick", "onchange", renderEpisodes); wire("shSeriesNew", "onclick", planSeries); wire("shEpWrite", "onclick", writeEpisode);
   wire("shEpOpen", "onclick", () => { const s = activeSeries(), e = s && s.episodes.find(x => x.n === Number($("shEpPick").value)); if (e && e.draft) { curEp = { sid: s.id, n: e.n }; fillScript(e.draft); $("shTopic").value = e.beat; shMsg("Episode " + e.n + " opened. Press Make video."); } else shMsg("That episode has no script yet. Press Write this episode."); });
-  wire("shIdeasBtn", "onclick", findIdeas); wire("shWrite", "onclick", () => writeScript()); wire("shMake", "onclick", makeVideo); wire("shDownload", "onclick", downloadShort); wire("shPost", "onclick", postShort); wire("shCopy", "onclick", copyShortDetails);
+  wire("shIdeasBtn", "onclick", findIdeas); wire("shWrite", "onclick", () => writeScript()); wire("shMake", "onclick", makeVideo); wire("shDownload", "onclick", downloadShort); wire("shPost", "onclick", () => postShort()); wire("shCopy", "onclick", copyShortDetails);
   wire("shScript", "oninput", updateCount); wire("shClose", "onclick", () => $("shortsDlg").close());
