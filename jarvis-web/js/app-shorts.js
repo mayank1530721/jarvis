@@ -27,7 +27,7 @@
   // ---- VISION research: multi-query, multi-engine evidence brief (cached for 6 hours) ----
   async function researchBrief(force) {
     const c = store.get("jarvis.shortsResearch", null);
-    if (!force && c && c.text && Date.now() - c.t < 6 * 3600 * 1000) return c.text;
+    if (!force && c && c.version === 3 && c.text && Date.now() - c.t < 6 * 3600 * 1000) return c.text;
     const year = new Date().getFullYear();
     const qs = [
       "Roblox animated story Shorts recent popular formats creator examples " + year,
