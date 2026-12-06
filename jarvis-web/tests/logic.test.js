@@ -1475,6 +1475,11 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     test("captions never end on a hyphenated half-phrase", () => { const c = J.shorts.splitCaptions("The five-hundred debt was waiting for the poor little rat today."); assert.ok(c.every(x => !/-[a-z]+$/i.test(x) || x === c[c.length - 1])); });
     test("3D look is selectable, rule style exists, scene counts for 30 s are 9-11", () => { assert.ok(J.scenes.LOOKS.roblox3d && J.shorts.STYLES.rule); assert.ok(/9 to 11 SCENES/.test(J.shorts.animatedRules("rule", 30))); assert.ok(J.scenes.normalize({ characters: [{ id: "a", accessory: "hair" }], scenes: [{ text: "Hi.", chars: [] }] }).characters[0].accessory === "hair"); });
     test("shorts: idea sparks differ and series rules mention the episode count", () => { const r = J.shorts.ideaRules("emotional"); assert.ok(/SPARKS:\n1\. want:/.test(r)); assert.ok(/exactly 12 episodes/.test(J.shorts.seriesRules(12, 30, "emotional", ""))); });
+    test("series planner rejects a plan that misses the requested episode count", () => {
+      const make = n => JSON.stringify({ title: "A season", premise: "A player wants a prize.", world: "One rule.", characters: [{ id: "c1", name: "Blue", color: "blue" }], episodes: Array.from({ length: n }, (_, i) => ({ n: i + 1, title: "Episode " + (i + 1), beat: "The player makes a choice in episode " + (i + 1) + "." })) });
+      assert.equal(J.shorts.parseSeries(make(9), 10), null);
+      assert.equal(J.shorts.parseSeries(make(10), 10).episodes.length, 10);
+    });
   })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
