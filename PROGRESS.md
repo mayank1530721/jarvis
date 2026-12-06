@@ -163,3 +163,12 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Shared the atmosphere and grade pass with 2D and blocky cartoon styles so the finish is consistent across render looks.
 - Kept the pure-canvas engine: no external runtime, GPU dependency or large asset download. The current renderer still uses procedural geometry rather than imported rigged 3D character assets; this is a quality improvement, not a claim of studio-grade character animation.
 - Added source-level logic tests. A real MP4 render and visual review on the target browser are still required before merge.
+
+## Shorts animation reliability pass
+
+- Reduced the per-frame 3D floor projection workload by bounding the visible tile grid (larger tiles, fewer mostly off-screen polygons).
+- Added prop sprite caching: static props are reused; animated props refresh at 8 fps, avoiding a fresh 420x420 canvas allocation/copy for every prop on every rendered frame.
+- Added continuous secondary motion to neutral standing poses (weight shift, breathing/bob, arm sway, leg micro-motion and torso tilt) so quiet dialogue/reaction shots do not look frozen.
+- Added automatic physical blocking when FRIDAY omits movement: scene text can trigger running, jumping, entering or exiting; otherwise a travelling walk is inserted periodically. Explicit non-none movement from the storyboard is preserved.
+- Added regression tests for neutral-pose motion and automatic movement fallback.
+- Verification: changed files were fetched back from the development branch and compared successfully. The full Node test suite and a fresh browser MP4 render have not yet been executed; visual quality and real-device frame rate remain unverified.
