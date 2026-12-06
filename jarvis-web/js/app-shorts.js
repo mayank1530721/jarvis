@@ -1,7 +1,7 @@
 // Roblox Shorts studio: idea > script > voice > video, all in this browser (nothing is uploaded anywhere but the AI calls).
 // The app-*.js files form one program: they share a scope and load in the order listed in index.html.
 "use strict";
-  let shortBlob = null, shortUrl = "", shortBusy = false, curStory = null;
+  let shortBlob = null, shortUrl = "", shortBusy = false, curStory = null, curEp = null;   // curEp = { sid, n } while an episode of a series is being written or shown
   const shMsg = t => { $("shMsg").textContent = t || ""; };
   // Shows "<text> (12 s)" and keeps counting, so a slow step never looks like a frozen one.
   function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg(text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg(text); return () => clearInterval(id); }
@@ -11,7 +11,8 @@
     const d = store.get("jarvis.shortsDraft", null);
     if (d && !$("shScript").value) fillScript(d);
     if (!$("shVoice").options.length) J.shorts.VOICES.forEach(v => { const o = el("option", "", v); o.value = v; $("shVoice").appendChild(o); });
-    if (!$("shStyle").options.length) Object.keys(J.shorts.STYLES).forEach(k => { const o = el("option", "", { story: "Story", mystery: "Mystery / creepy", funny: "Funny" }[k] || k); o.value = k; $("shStyle").appendChild(o); });
+    if (!$("shStyle").options.length) Object.keys(J.shorts.STYLES).forEach(k => { const o = el("option", "", { emotional: "Emotional twist (recommended)", pet: "Pet / animal fantasy", mystery: "Mystery", funny: "Funny", adventure: "Adventure", scary: "Scary (original, no ghosts)" }[k] || k); o.value = k; $("shStyle").appendChild(o); });
+    renderSeries();
     shMsg(geminiKey() ? "" : "The voice needs your Gemini key (Settings). Scripts need any AI key."); $("shortsDlg").showModal();
   }
   function fillScript(d) {
@@ -22,26 +23,85 @@
   function updateCount() { const n = (($("shScript").value.match(/\S+/g)) || []).length; $("shCount").textContent = n + " words, about " + Math.round(n / 2.6) + " seconds"; }
   function readDraft() { return { story: curStory, title: $("shTitle").value.trim(), script: $("shScript").value.trim(), description: $("shDesc").value.trim(), tags: $("shTags").value.split(/[\s,#]+/).filter(Boolean) }; }
 
-  async function findIdeas() {
-    if (shortBusy) return; shortBusy = true; $("shIdeas").innerHTML = ""; shMsg("VISION is checking what is trending in Roblox...");
+  // ---- VISION research: what is working right now (cached 12 hours so it is only slow once) ----
+  async function researchBrief(force) {
+    const c = store.get("jarvis.shortsResearch", null);
+    if (!force && c && c.text && Date.now() - c.t < 12 * 3600 * 1000) return c.text;
+    const qs = ["viral roblox story shorts what hooks work 2026", "trending roblox games this week", "most viewed roblox animated story youtube shorts format", "roblox story series youtube shorts cliffhanger episodes"];
+    const stop = ticking("VISION is researching what is getting views right now (about a minute, only needed once every 12 hours)");
     try {
-      let notes = "";
-      try {
-        const links = (await J.build.webSearch("trending roblox games this week new popular")).slice(0, 3);
-        for (const u of links.slice(0, 2)) { try { notes += "\nSOURCE " + u + ":\n" + String(await J.build.readUrl(u)).slice(0, 2500); } catch (e) { /* skip */ } }
-      } catch (e) { /* no web: ideas come from general knowledge */ }
-      const out = await agentAsk("vision", J.shorts.ideaRules(), notes ? "NOTES ON WHAT IS TRENDING:" + notes : "No notes could be fetched, so give timeless Roblox story ideas and no facts about specific games.");
+      const found = await Promise.all(qs.map(async q => { try { const l = await J.build.webSearch(q); return l.slice(0, 2); } catch (e) { return []; } }));
+      const urls = [...new Set(found.flat())].slice(0, 6);
+      const pages = await Promise.all(urls.map(async u => { try { return "SOURCE " + u + ":\n" + String(await J.build.readUrl(u)).slice(0, 1800); } catch (e) { return ""; } }));
+      const notes = pages.filter(Boolean).join("\n\n");
+      if (notes.length < 400) return "";
+      const text = String(await agentAsk("vision", "You are VISION. From ONLY the notes below, write a research brief of at most 220 words with four headings: TRENDING (games and topics named in the notes), FORMATS THAT GET VIEWS, HOOK PATTERNS, AVOID. If the notes do not support a point, leave it out. No story ideas, no invented facts.", notes) || "").trim();
+      if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), text });
+      return text;
+    } catch (e) { return ""; } finally { stop(); }
+  }
+
+  // ---- series: plan N connected episodes, then write them one at a time with the same characters ----
+  const allSeries = () => store.get("jarvis.shortsSeries", []) || [];
+  const saveSeries = l => store.set("jarvis.shortsSeries", l.slice(0, 12));
+  const activeSeries = () => allSeries().find(s => s.id === $("shSeriesPick").value) || null;
+  function renderSeries(keepId) {
+    const l = allSeries(), pick = $("shSeriesPick"), prev = keepId || pick.value; pick.innerHTML = "";
+    const none = el("option", "", l.length ? "Choose a series..." : "No series yet"); none.value = ""; pick.appendChild(none);
+    l.forEach(s => { const o = el("option", "", s.title + " (" + s.episodes.filter(e => e.done).length + "/" + s.episodes.length + " made)"); o.value = s.id; pick.appendChild(o); });
+    if (prev && l.some(s => s.id === prev)) pick.value = prev;
+    renderEpisodes();
+  }
+  function renderEpisodes() {
+    const s = activeSeries(), pick = $("shEpPick"); pick.innerHTML = "";
+    $("shSeriesInfo").textContent = s ? s.premise : ""; $("shEpRow").hidden = !s;
+    if (!s) return;
+    s.episodes.forEach(e => { const o = el("option", "", (e.done ? "✓ " : e.draft ? "• " : "") + "Ep " + e.n + ": " + e.title); o.value = String(e.n); pick.appendChild(o); });
+    const next = s.episodes.find(e => !e.done); if (next) pick.value = String(next.n);
+  }
+  async function planSeries() {
+    if (shortBusy) return; const seed = $("shTopic").value.trim(); if (!seed) { shMsg("Type the story idea in the box first (or pick an idea), then press Plan a series."); return; }
+    shortBusy = true;
+    try {
+      const research = await researchBrief(false), n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
+      const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
+      let out; try { out = await agentAsk("friday", J.shorts.seriesRules(n, sec, style, research), "Series idea: " + seed, { maxTokens: 6000, timeout: 60000 }); } finally { stop(); }
+      const s = J.shorts.parseSeries(out); if (!s) { shMsg("FRIDAY did not return a usable plan. Press Plan a series again."); return; }
+      s.style = style; s.sec = sec; saveSeries([s].concat(allSeries())); renderSeries(s.id);
+      shMsg("Series planned: \"" + s.title + "\" with " + s.episodes.length + " episodes. Pick an episode and press Write this episode.");
+    } catch (e) { shMsg("Could not plan the series: " + e.message); } finally { shortBusy = false; }
+  }
+  async function writeEpisode() {
+    const s = activeSeries(), n = Number($("shEpPick").value); if (!s || !n) { shMsg("Choose a series and an episode first."); return; }
+    const ep = s.episodes.find(e => e.n === n); if (!ep) return;
+    if (s.style && $("shStyle").querySelector('option[value="' + s.style + '"]')) $("shStyle").value = s.style;
+    curEp = { sid: s.id, n }; $("shTopic").value = ep.beat;
+    await writeScript({ series: s, ep });
+  }
+  function saveEpisode(patch) {
+    if (!curEp) return; const l = allSeries(), s = l.find(x => x.id === curEp.sid); if (!s) return; const ep = s.episodes.find(e => e.n === curEp.n); if (!ep) return;
+    Object.assign(ep, patch); saveSeries(l); renderSeries(s.id); $("shEpPick").value = String(curEp.n);
+  }
+
+  async function findIdeas() {
+    if (shortBusy) return; shortBusy = true; $("shIdeas").innerHTML = ""; shMsg("VISION is working on ideas...");
+    try {
+      const notes = await researchBrief(false);
+      const out = await agentAsk("vision", J.shorts.ideaRules($("shStyle").value), notes ? "RESEARCH BRIEF ON WHAT IS TRENDING AND WORKING:\n" + notes : "No research could be fetched, so give timeless Roblox story ideas and no facts about specific games.");
       const ideas = J.shorts.parseIdeas(out);
       if (!ideas.length) { shMsg("VISION did not return usable ideas. Try again, or type your own idea."); return; }
       ideas.forEach(i => { const b = el("button", "link", i.idea + (i.game ? " (" + i.game + ")" : "")); b.type = "button"; b.onclick = () => { $("shTopic").value = i.idea + (i.game ? " Set in " + i.game + "." : ""); }; $("shIdeas").appendChild(b); });
       shMsg("Pick an idea (or type your own), then press Write script.");
     } catch (e) { shMsg("Could not get ideas: " + e.message); } finally { shortBusy = false; }
   }
-  async function writeScript() {
+  async function writeScript(extra) {
+    extra = extra && extra.series ? extra : null; if (!extra) curEp = null;
     if (shortBusy) return; const topic = $("shTopic").value.trim(); if (!topic) { shMsg("Type or pick a story idea first."); return; }
     shortBusy = true; shMsg("FRIDAY is writing the script...");
     try {
-      const anim = $("shLook").value !== "footage", rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value) : J.shorts.writerRules($("shStyle").value, $("shLen").value), parse = anim ? J.shorts.parseStory : J.shorts.parseScript;
+      const research = await researchBrief(false), ctx = { research };
+      if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-4).map(e => ({ n: e.n, summary: e.summary })); }
+      const anim = $("shLook").value !== "footage", rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx), parse = anim ? (t => J.shorts.parseStory(t, extra ? extra.series.characters : null)) : J.shorts.parseScript;
       // Step 1: six hooks and the strongest one picked (one call), step 2: the story is written around it.
       let hook = ""; const sec = $("shLen").value;
       try {
@@ -53,7 +113,9 @@
       let s = parse(await agentAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
       if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, brief + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2, $("shLen").value).length <= bad.length) { s = s2; bad = J.shorts.check(s2, $("shLen").value); } }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
+      if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + (extra.ep.n < extra.series.episodes.length ? "Part " + extra.ep.n + " of " + extra.series.episodes.length + ". Follow for part " + (extra.ep.n + 1) + "!" : "The final part. Thanks for watching the whole story!")).trim(); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
+      if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160) });
       shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + ". You can edit it below." : "Script ready. Edit anything you like, then press Make video.");
     } catch (e) { shMsg("Could not write the script: " + e.message); } finally { shortBusy = false; }
   }
@@ -115,7 +177,7 @@
       if (onProgress) onProgress(Math.min(1, t / dur));
       requestAnimationFrame(frame);
     };
-    await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addSound(ac, dest, timeline, dur, t0, true); requestAnimationFrame(frame);
+    await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addSound(ac, dest, timeline, dur, t0, /scary|mystery/.test(opt.style || "")); requestAnimationFrame(frame);
     await new Promise(res => { src.onended = res; });
     await sleep(500); stop = true; rec.stop(); const blob = await done;
     if (vid) { vid.pause(); URL.revokeObjectURL(vurl); } try { await ac.close(); } catch (e) { /* fine */ }
@@ -133,13 +195,15 @@
       const stopTick = ticking("Step 1 of 2: making the voice (usually 10 to 20 seconds, gives up at 45)");
       let wav; try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); } finally { stopTick(); }
       shMsg("Recording the video. Keep this tab open and visible until it finishes...");
-      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, p => { $("shMsg").textContent = "Step 2 of 2: recording the video in real time, " + Math.round(p * 100) + "% (it takes as long as the video itself). Keep this tab open and visible."; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked });
+      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, p => { $("shMsg").textContent = "Step 2 of 2: recording the video in real time, " + Math.round(p * 100) + "% (it takes as long as the video itself). Keep this tab open and visible."; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
-      $("shVideo").src = shortUrl; $("shResult").hidden = false; shMsg("Done (" + (blob.size / 1048576).toFixed(1) + " MB). Watch it, then download.");
+      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); shMsg("Done (" + (blob.size / 1048576).toFixed(1) + " MB). Watch it, then download.");
     } catch (e) { shMsg("Could not make the video: " + e.message); } finally { shortBusy = false; $("shMake").disabled = false; }
   }
   function downloadShort() { if (!shortBlob) return; const a = el("a"); a.href = shortUrl; a.download = (($("shTitle").value || "short").replace(/[^\w]+/g, "-").slice(0, 40) || "short") + (/mp4/.test(shortBlob.type) ? ".mp4" : ".webm"); a.click(); }
   async function copyShortDetails() { const d = readDraft(); try { await navigator.clipboard.writeText(d.title + "\n\n" + d.description + "\n\n" + d.tags.map(t => "#" + t).join(" ") + " #shorts"); shMsg("Title, description and tags copied."); } catch (e) { shMsg("Could not copy. Select the text and copy it yourself."); } }
 
+  $("shSeriesPick").onchange = renderEpisodes; $("shSeriesNew").onclick = planSeries; $("shEpWrite").onclick = writeEpisode;
+  $("shEpOpen").onclick = () => { const s = activeSeries(), e = s && s.episodes.find(x => x.n === Number($("shEpPick").value)); if (e && e.draft) { curEp = { sid: s.id, n: e.n }; fillScript(e.draft); $("shTopic").value = e.beat; shMsg("Episode " + e.n + " opened. Press Make video."); } else shMsg("That episode has no script yet. Press Write this episode."); };
   $("shIdeasBtn").onclick = findIdeas; $("shWrite").onclick = writeScript; $("shMake").onclick = makeVideo; $("shDownload").onclick = downloadShort; $("shCopy").onclick = copyShortDetails;
   $("shScript").oninput = updateCount; $("shClose").onclick = () => $("shortsDlg").close();

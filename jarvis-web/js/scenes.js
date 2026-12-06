@@ -14,6 +14,11 @@
   function pick(v, list, dflt) { v = String(v || "").toLowerCase().replace(/[^a-z_]/g, ""); return list.indexOf(v) >= 0 ? v : dflt; }
   function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right"; }
 
+  function chars(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).slice(0, 4).forEach(function (c, i) { out.push({ id: String(c && c.id || ("c" + (i + 1))).slice(0, 20), name: String(c && c.name || ("Hero " + (i + 1))).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap"], "none") }); });
+    return out.length ? out : [{ id: "c1", name: "Hero", color: "blue", accessory: "none" }];
+  }
   // Cleans whatever the model returned into scenes that can always be drawn.
   function normalize(j) {
     if (!j || !Array.isArray(j.scenes)) return null;
@@ -211,6 +216,6 @@
     if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
 
-  J.scenes = { CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop };
+  J.scenes = { chars: chars, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

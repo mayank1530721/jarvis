@@ -4,9 +4,12 @@
   var J = root.J = root.J || {};
 
   var STYLES = {
-    story: "a first-person or POV story that happens in a Roblox game (a scary server, a strange player, a trade gone wrong, a secret room). It is clearly fiction.",
-    mystery: "a short mystery or creepy-pasta style Roblox story with a twist at the end. It is clearly fiction.",
-    funny: "a funny first-person story about a Roblox moment (a noob mistake, a troll, a lucky escape). It is clearly fiction."
+    emotional: "a warm, surprising story with an emotional twist that makes people feel something (a kindness repaid, a lonely player and a secret, a promise kept). Roblox is the setting. It is clearly fiction.",
+    pet: "a cute fantasy about pets or animals in a Roblox world (a pet that can suddenly talk or turn human, a pet with a secret mission). Warm and funny with a surprising twist. It is clearly fiction.",
+    mystery: "a clever mystery where a Roblox player follows clues to a surprising answer, with a rule of the world that the viewer learns and a twist that changes what we saw. It is clearly fiction.",
+    funny: "a funny first-person story about a Roblox moment where a small mistake snowballs (a noob mistake, a troll that backfires, a lucky escape). It is clearly fiction.",
+    adventure: "an adventure where a Roblox player has one clear goal, a ticking clock and an obstacle that forces a clever or brave choice. It is clearly fiction.",
+    scary: "a tense, original scary story with a clear rule that gets broken and a twist (never a ghost, a haunted place or a watcher; invent something fresh). It is clearly fiction."
   };
   // Words for a target length: about 3 spoken words a second (the AI voice reads fast).
   function plan(sec) { sec = [30, 45, 60].indexOf(Number(sec)) >= 0 ? Number(sec) : 30; var t = Math.round(sec * 3.0); return { sec: sec, lo: t - 8, hi: t + 8, min: Math.round(t * 0.75), max: Math.round(t * 1.25) }; }
@@ -16,24 +19,41 @@
     "2. STRUCTURE: hook, then ONE short line of setup (where, what you wanted), then THREE escalating beats where each is worse than the last and adds a NEW concrete detail (a sound, a color, a number, a word someone typed), then a TWIST that changes what the hook meant, then a last line that loops back to the hook or leaves a cliffhanger question.\n" +
     "3. Be specific and sensory: exact numbers, colors, what the chat said. Never vague filler. BANNED words and phrases: suddenly, thin air, strange sound, little did I know, I don't know why, creepy feeling, it was a dark night.\n" +
     "4. Spoken style: 4 to 9 words per sentence, simple words, present tense is fine, contractions, no explaining the moral.\n" +
-    "5. Every beat must be something you could SHOW: an object, a person, a place or an action.\n";
-  function writerRules(style, sec) {
-    return "You write voice-over scripts for faceless YouTube Shorts about Roblox. Write " + (STYLES[style] || STYLES.story) + "\n" +
-      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
-      "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
+    "5. Every beat must be something you could SHOW: an object, a person, a place or an action.\n" +
+    "6. ORIGINALITY: the viewer has seen the usual ones a thousand times. NEVER use these clichés: a ghost, a glowing red eye, a figure watching you, something vanishing, a haunted place, a creepy stranger, an egg or box that opens to something scary, a jump-scare ending. Start from a clear WANT (what the main character needs), a RULE of this world, and an OBSTACLE, then pick the surprising choice instead of the obvious one. The twist must change how we understand the hook.\n";
+  function ctxBlock(ctx) {
+    if (!ctx) return "";
+    var t = "";
+    if (ctx.research) t += "\nRESEARCH ON WHAT IS WORKING NOW (use for taste and format, never copy a story; never state a fact from it about a real game unless it is written here):\n" + String(ctx.research).slice(0, 1800) + "\n";
+    if (ctx.series) {
+      var s = ctx.series, e = ctx.episode || {};
+      t += "\nTHIS IS EPISODE " + e.n + " OF " + s.episodes.length + " OF A SERIES. Series title: " + s.title + ". Premise: " + s.premise + ". World rules: " + s.world + ".\n" +
+        "Recurring characters (use EXACTLY these ids, names and colors): " + JSON.stringify(s.characters) + "\n" +
+        "Season plan:\n" + s.episodes.map(function (x) { return x.n + ". " + x.title + ": " + x.beat; }).join("\n") + "\n" +
+        (ctx.prev && ctx.prev.length ? "What already happened (do NOT repeat it, at most one 6-word recap at the start):\n" + ctx.prev.map(function (x) { return "Ep " + x.n + ": " + x.summary; }).join("\n") + "\n" : "") +
+        "This episode's job: " + (e.beat || "") + (e.n >= s.episodes.length ? " It is the FINAL episode: pay off the whole story and answer the big question." : " End on a cliffhanger that makes people need episode " + (e.n + 1) + " (an unanswered question or a reversal), not on a summary.") +
+        " The hook must still work for someone who has not seen earlier episodes.\n";
+    }
+    return t;
   }
-  function animatedRules(style, sec) {
-    return "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.story) + "\n" +
+  function writerRules(style, sec, ctx) {
+    return ctxBlock(ctx) + "You write voice-over scripts for faceless YouTube Shorts about Roblox. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
+      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
+      "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"summary\": \"one sentence: what happened in this story, for continuity\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
+  }
+  function animatedRules(style, sec, ctx) {
+    return ctxBlock(ctx) + "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
       CRAFT + "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "4 to 6" : "5 to 8") + " SCENES. Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
       "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
       "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap}. For every scene choose a background, a camera (use shake or zoom_in for scary or shocking moments, push_in otherwise) and what each character on screen does (an action, a position, and a prop that SHOWS the key object of that scene's words: if the words say egg use egg or glow_egg, a red eye use eye, a note use note). Use a different action in consecutive scenes and use jump_scare for the biggest shock.\n" +
-      "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"cam\":\"push_in\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
+      "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"summary\":\"one sentence: what happened in this story, for continuity\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"cam\":\"push_in\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
   }
-  function parseStory(text) {
+  function parseStory(text, forceChars) {
     var j = jsonOf(text); if (!j || Array.isArray(j) || !root.J.scenes) return null;
+    if (forceChars && forceChars.length) j.characters = forceChars;
     var n = root.J.scenes.normalize(j); if (!n) return null;
     var tags = Array.isArray(j.tags) ? j.tags : String(j.tags || "").split(/[,\s]+/);
-    return { title: String(j.title || "").trim().slice(0, 100), script: n.scenes.map(function (x) { return x.text; }).join(" "), description: String(j.description || "").trim().slice(0, 400),
+    return { summary: String(j.summary || "").trim().slice(0, 300), title: String(j.title || "").trim().slice(0, 100), script: n.scenes.map(function (x) { return x.text; }).join(" "), description: String(j.description || "").trim().slice(0, 400),
       tags: tags.map(function (x) { return String(x).replace(/^#/, "").trim(); }).filter(Boolean).slice(0, 10), scenes: [], story: n };
   }
   function hookRules(sec) {
@@ -46,8 +66,22 @@
   function parsePick(text) { var j = jsonOf(text), list = Array.isArray(j) ? j : (j && j.hooks); if (!Array.isArray(list)) return ""; var hooks = list.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean); var n = Array.isArray(j) ? 1 : Number(j.best); return hooks[(n >= 1 && n <= hooks.length ? n : 1) - 1] || ""; }
   function parseHooks(text) { var j = jsonOf(text); return Array.isArray(j) ? j.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean).slice(0, 8) : []; }
   function parseJudge(text, hooks) { var j = jsonOf(text); if (!j || Array.isArray(j)) return ""; var h = String(j.hook || "").trim(); return h || (hooks && hooks[(Number(j.best) || 0) - 1]) || ""; }
-  function ideaRules() {
-    return "You suggest ideas for faceless Roblox story Shorts. From the notes below (what is trending in Roblox) and your own sense of what works, give 8 DIFFERENT fictional story ideas. Never state facts or numbers about real games that are not in the notes. Reply with ONLY a JSON array of 8 objects: {\"idea\": \"one sentence story premise\", \"game\": \"the Roblox game or genre it happens in, or empty\"}.";
+  // The whole season in one go: premise, world rules, 2-4 recurring characters, and one beat per episode with a cliffhanger chain.
+  function seriesRules(n, sec, style, research) {
+    return CRAFT + (research ? "\nRESEARCH ON WHAT IS WORKING NOW (taste and format only):\n" + String(research).slice(0, 1800) + "\n" : "") +
+      "TASK: plan a faceless Roblox story SERIES of exactly " + n + " episodes of about " + plan(sec).sec + " seconds each, one continuous story. Style: " + (STYLES[style] || STYLES.emotional) + "\n" +
+      "Give it: a clear premise (who wants what and what stands in the way), 3 to 5 WORLD RULES that stay true, 2 to 3 recurring characters, then one beat per episode. Every episode must have its own mini-hook and end on a cliffhanger or reversal that pulls into the next; the middle episodes escalate and complicate, episode " + Math.round(n / 2) + " is a big turn, the final episode pays everything off with a satisfying, surprising answer. No clichés (ghost, red eye, watcher, haunted place, jump scare). Fiction only, never claim it is real.\n" +
+      "Characters use these names only: colors " + Object.keys(root.J.scenes.COLORS).join(", ") + "; accessory none|hat|glasses|cap.\n" +
+      "Reply with ONLY JSON: {\"title\":\"series title\",\"premise\":\"2 sentences\",\"world\":\"the world rules in one paragraph\",\"characters\":[{\"id\":\"c1\",\"name\":\"\",\"color\":\"blue\",\"accessory\":\"none\"}],\"episodes\":[{\"n\":1,\"title\":\"under 60 characters\",\"beat\":\"what happens in 2 sentences, ending on the cliffhanger\"}]}";
+  }
+  function parseSeries(text) {
+    var j = jsonOf(text); if (!j || Array.isArray(j) || !Array.isArray(j.episodes) || j.episodes.length < 2) return null;
+    var chars = root.J.scenes.chars(j.characters), eps = j.episodes.slice(0, 20).map(function (e, i) { return { n: i + 1, title: String(e && e.title || ("Episode " + (i + 1))).slice(0, 80), beat: String(e && e.beat || "").slice(0, 400), done: false, summary: "", draft: null }; }).filter(function (e) { return e.beat; });
+    if (eps.length < 2) return null;
+    return { id: "s" + Date.now().toString(36), title: String(j.title || "My series").slice(0, 80), premise: String(j.premise || "").slice(0, 500), world: String(j.world || "").slice(0, 700), characters: chars, episodes: eps };
+  }
+  function ideaRules(style) {
+    return "You suggest ideas for faceless Roblox story Shorts. The style is: " + (STYLES[style] || STYLES.emotional) + " From the notes below (what is trending in Roblox) and your own sense of what works, give 8 DIFFERENT fictional story ideas, each with a clear WANT, a surprising twist, and NONE of these clichés: ghost, glowing red eye, creepy watcher, haunted place, vanishing, egg or box with something scary inside. Never state facts or numbers about real games that are not in the notes. Reply with ONLY a JSON array of 8 objects: {\"idea\": \"one sentence story premise\", \"game\": \"the Roblox game or genre it happens in, or empty\"}.";
   }
 
   function jsonOf(text) {
@@ -59,7 +93,7 @@
   function parseScript(text) {
     var j = jsonOf(text); if (!j || Array.isArray(j) || typeof j.script !== "string") return null;
     var tags = Array.isArray(j.tags) ? j.tags : String(j.tags || "").split(/[,\s]+/);
-    return { title: String(j.title || "").trim().slice(0, 100), script: String(j.script).replace(/\s+/g, " ").trim(), description: String(j.description || "").trim().slice(0, 400),
+    return { summary: String(j.summary || "").trim().slice(0, 300), title: String(j.title || "").trim().slice(0, 100), script: String(j.script).replace(/\s+/g, " ").trim(), description: String(j.description || "").trim().slice(0, 400),
       tags: tags.map(function (x) { return String(x).replace(/^#/, "").trim(); }).filter(Boolean).slice(0, 10), scenes: (Array.isArray(j.scenes) ? j.scenes : []).map(String).slice(0, 8) };
   }
   function parseIdeas(text) {
@@ -146,6 +180,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -9,6 +9,12 @@ Free multi-agent business automation. Businesses: Roblox game (on hold), Roblox 
 Outreach plan: VISION finds cafes with NO website or a DULL website; FRIDAY drafts a message (never wrong; user approves; sends in small daily batches because fully automatic cold DMs risk an Instagram ban); ULTRON builds a sample site. Full scheduler waits for the new laptop.
 Later / not now: sellable product with no API keys for buyers; clip-finder from video audio spikes; leads list (CRM); more free API providers spread across agents (ULTRON=Groq, KHONSHU=Gemini, find better free ones for JARVIS/FRIDAY/VISION).
 
+## Build AN (branch claude/series): research + series + less cliche
+- VISION now researches (4 searches, reads pages, 12 h cache `jarvis.shortsResearch`) and feeds ideas, scripts and series.
+- New styles: emotional twist (default), pet fantasy, mystery, funny, adventure, scary; originality rule bans ghost/red eye/haunted/egg-with-scary-thing clichés.
+- Series: "Plan a series" (10/12/15 episodes, premise, world rules, recurring characters, cliffhanger each) saved in `jarvis.shortsSeries`; "Write this episode" uses previous episode summaries; episode marked done after Make video; title "(Ep n)", description "Part n of N".
+- Includes unmerged build AM. Tested by mock Playwright (s35), 190 logic checks pass. Untested with real keys.
+
 ## Phase 1: reliability (builds Q, R, S merged to main)
 - [x] ULTRON never says "live" without proof: `J.github.verifyLive` + `J.github.publish` (turn on Pages, then fetch the real URL). Tool result says CONFIRMED LIVE or tells him not to claim it. Save-to-GitHub asks public/private, and for public repos publishes and checks the link. (Cause of the earlier 404: Pages off / private repo, never checked.)
 - [x] VISION search/reading: 5 search routes (DDG html/lite via jina+allorigins, Mojeek, Brave) and 4 page readers in turn (`J.build.webSearch/readUrl/fetchHtml`). Still UNTESTED live (sandbox cannot reach them): check on the real laptop.
