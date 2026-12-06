@@ -4,6 +4,13 @@ Read this first when resuming. Newest work at the top. Update it at the end of e
 Repo layout: browser app in `jarvis-web/` (vanilla JS, no build step), `desktop-agent/`, ClipCore bot. Tests: `node jarvis-web/tests/logic.test.js`.
 Release rule: work on a `claude/...` branch, report, wait for the user to say "merge it", then fast-forward `main`.
 
+## Desktop-agent hardening (branch `claude/desktop-agent-hardening`)
+- Reject negative HTTP Content-Length values instead of treating them as an unbounded read.
+- Reject zero, negative, boolean, and non-integer `max_bytes` values so file reads cannot bypass `MAX_READ`.
+- Drain command output continuously while retaining only the final `MAX_OUTPUT` bytes, keeping memory bounded even when a command prints continuously. Preserve timeout/kill behavior and the clipped-output notice.
+- Added regression tests for negative Content-Length and negative file-read limits; the existing output-tail test covers preserving final output.
+- Verification: run `python3 tests/test_agent.py` before merging.
+
 ## Goal (user: Mayank)
 Free multi-agent business automation. Businesses: Roblox game (on hold), Roblox Shorts, clipping, websites for cafes, NFC review/ordering cards (with a friend).
 Outreach plan: VISION finds cafes with NO website or a DULL website; FRIDAY drafts a message (never wrong; user approves; sends in small daily batches because fully automatic cold DMs risk an Instagram ban); ULTRON builds a sample site. Full scheduler waits for the new laptop.
