@@ -319,7 +319,7 @@
     return { html: html, issues: issues, style: style, repaired: repaired, broken: html ? fatal(html) : [], note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, rankSearchLinks: rankSearchLinks, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
