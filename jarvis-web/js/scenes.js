@@ -70,6 +70,24 @@
 
   // ---------------- drawing (browser only) ----------------
   function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+  // a box that looks 3D: light top edge, darker right side, dark outline (Roblox-style parts)
+  function box3d(g, x, y, w, h, col) {
+    g.fillStyle = col; rr(g, x, y, w, h, 5); g.fill();
+    g.fillStyle = "rgba(255,255,255,.24)"; g.fillRect(x + 2, y + 1, w - 4, Math.max(3, h * 0.12));
+    g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(x + w * 0.78, y + 2, w * 0.22 - 1, h - 4);
+    g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 3; rr(g, x, y, w, h, 5); g.stroke();
+  }
+  // perspective floor lines + depth shading so the flat scene reads as a 3D room / baseplate
+  function floor3d(g, W, H, t) {
+    var gy = H * GROUND, i, j;
+    g.save(); g.beginPath(); g.rect(0, gy, W, H - gy); g.clip();
+    g.strokeStyle = "rgba(0,0,0,.16)"; g.lineWidth = 3;
+    for (i = -9; i <= 9; i++) { g.beginPath(); g.moveTo(W / 2 + i * 34, gy); g.lineTo(W / 2 + i * 150, H); g.stroke(); }
+    for (j = 1; j <= 9; j++) { var y = gy + (H - gy) * Math.pow(j / 9, 1.8); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    var dg = g.createLinearGradient(0, gy, 0, H); dg.addColorStop(0, "rgba(255,255,255,.10)"); dg.addColorStop(1, "rgba(0,0,0,.28)"); g.fillStyle = dg; g.fillRect(0, gy, W, H - gy);
+    g.restore();
+    g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, gy - 6, W, 8);   // wall / floor edge
+  }
   function grad(g, y0, y1, a, b) { var q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; }
   function house(g, x, y, w, h, wall, roof) {
     g.fillStyle = wall; g.fillRect(x, y - h, w, h); g.fillStyle = roof; g.beginPath(); g.moveTo(x - 8, y - h); g.lineTo(x + w / 2, y - h - h * 0.55); g.lineTo(x + w + 8, y - h); g.closePath(); g.fill();
@@ -173,7 +191,7 @@
   }
   function limb(g, x, y, len, ang, w, col, blocky) {
     g.save(); g.translate(x, y); g.rotate(ang);
-    if (blocky) { g.fillStyle = col; rr(g, -w / 2, 0, w, len, 5); g.fill(); } else { g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, len); g.stroke(); }
+    if (blocky) { box3d(g, -w / 2, 0, w, len, col); } else { g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, len); g.stroke(); }
     g.restore();
   }
   function face(g, cx, cy, r, P, blocky) {
@@ -195,11 +213,11 @@
     var hipY = -legL, shY = hipY - torso + P.bob;
     var lw = blocky ? 24 : 9, aw = blocky ? 20 : 8, ink = blocky ? col : "#1b1b1b";
     limb(g, -10, hipY, legL, P.lL, lw, blocky ? "#37507a" : ink, blocky); limb(g, 10, hipY, legL, P.lR, lw, blocky ? "#37507a" : ink, blocky);
-    if (blocky) { g.fillStyle = col; rr(g, -34, shY, 68, torso + 6, 8); g.fill(); } else { g.strokeStyle = ink; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(0, shY); g.lineTo(0, hipY); g.stroke(); }
+    if (blocky) { box3d(g, -34, shY, 68, torso + 6, col); } else { g.strokeStyle = ink; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(0, shY); g.lineTo(0, hipY); g.stroke(); }
     limb(g, -(blocky ? 40 : 4), shY + 10, armL, P.aL, aw, blocky ? skin : ink, blocky); limb(g, (blocky ? 40 : 4), shY + 10, armL, P.aR, aw, blocky ? skin : ink, blocky);
     var hy = shY - head - (blocky ? 6 : 2);
     g.save(); g.translate(0, hy); g.rotate(P.tilt);
-    if (blocky) { g.fillStyle = skin; rr(g, -head, -head, head * 2, head * 2, 12); g.fill(); face(g, 0, 0, head, P, true); }
+    if (blocky) { box3d(g, -head, -head, head * 2, head * 2, skin); face(g, 0, 0, head, P, true); }
     else { g.fillStyle = skin; g.strokeStyle = "#1b1b1b"; g.lineWidth = 8; g.beginPath(); g.arc(0, 0, head, 0, 6.3); g.fill(); g.stroke(); face(g, 0, 0, head, P, false); }
     if (o.accessory === "hat") { g.fillStyle = "#3b2a1a"; g.fillRect(-head - 12, -head - 4, head * 2 + 24, 10); g.fillRect(-head * 0.6, -head - 44, head * 1.2, 42); }
     else if (o.accessory === "cap") { g.fillStyle = col; g.beginPath(); g.arc(0, -head * 0.3, head * 1.02, 3.2, 6.2); g.fill(); g.fillRect(0, -head * 0.5, head * 1.5, 10); }
@@ -274,8 +292,8 @@
     var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0;
     if (cam === "push_in") z = 1 + 0.06 * p; else if (cam === "zoom_in") z = 1 + 0.16 * Math.min(1, lt / 1.2); else if (cam === "zoom_out") z = 1.16 - 0.16 * Math.min(1, lt / 1.2);
     else if (cam === "shake") { z = 1.04; sx = Math.sin(t * 61) * 7; sy = Math.cos(t * 53) * 7; }
-    g.save(); g.translate(W / 2 + sx, H * 0.45 + sy); g.scale(z, z); g.translate(-W / 2, -H * 0.45);
-    background(g, W, H, scene.bg, t);
+    g.save(); g.translate(W / 2 + sx, H * 0.45 + sy); if (look === "blocky") { g.rotate(Math.sin(t * 0.7) * 0.012); z *= 1.03; } g.scale(z, z); g.translate(-W / 2, -H * 0.45);
+    background(g, W, H, scene.bg, t); if (look === "blocky") floor3d(g, W, H, t);
     var gy = H * GROUND, n = scene.chars.length, ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
     scene.chars.forEach(function (a, i) {
       var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = W * (POS[a.pos] || 0.5), flip = x > W / 2 && n > 1;

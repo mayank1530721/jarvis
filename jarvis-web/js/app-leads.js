@@ -57,7 +57,7 @@
   // ---- NFC tag link for the friend's hosted template ----
   const lf = ["lName", "lCity", "lWa", "lReview", "lInsta", "lFb"];
   function showNlink(lead) {
-    $("lBase").value = store.get("jarvis.nfcBase", "") || "";
+    $("lBase").value = store.get("jarvis.nfcBase", "") || "https://beautiful-klepon-d511a5.netlify.app/";
     $("lName").value = lead ? lead.name || "" : ""; $("lCity").value = lead ? lead.city || "" : ""; $("lWa").value = lead && lead.phone ? String(lead.phone).replace(/\D/g, "") : ""; $("lReview").value = ""; $("lInsta").value = lead ? lead.instagram || "" : ""; $("lFb").value = ""; $("lType").value = "cafe";
     updateNlink(); $("nlinkDlg").showModal();
   }

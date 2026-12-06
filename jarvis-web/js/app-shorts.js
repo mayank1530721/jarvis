@@ -187,11 +187,11 @@
       const c = caps.find(x => t >= x.start && t < x.end) || caps[caps.length - 1];
       if (c && t < dur) {
         const pop = Math.min(1, (t - c.start) / 0.12), hookBig = story && t < 2.4, sz = Math.round((hookBig ? 98 : 78) * (0.9 + 0.1 * pop));
-        g.font = "900 " + sz + "px Impact, 'Arial Black', system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+        const rob = story && opt.look === "blocky"; g.font = rob ? "800 " + Math.round(sz * 0.8) + "px 'Arial Rounded MT Bold', 'Trebuchet MS', Verdana, system-ui, sans-serif" : "900 " + sz + "px Impact, 'Arial Black', system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
         const lines = wrapText(g, c.text.toUpperCase(), W - 100), lh = sz * 1.15, y0 = H * capY - (lines.length - 1) * lh / 2, key = opt.caps === "highlight" ? c.text.toUpperCase().split(" ").reduce((m, w) => w.replace(/\W/g, "").length > m.replace(/\W/g, "").length ? w : m, "") : "";
         lines.forEach((ln, i) => {
           const y = y0 + i * lh, ws = ln.split(" "), sp = g.measureText(" ").width, wd = ws.map(x => g.measureText(x).width), tot = wd.reduce((x, y2) => x + y2, 0) + sp * (ws.length - 1); let x = W / 2 - tot / 2; g.textAlign = "left";
-          ws.forEach((wrd, j) => { g.lineWidth = 14; g.strokeStyle = "#000"; g.strokeText(wrd, x, y); g.fillStyle = key && wrd === key ? "#ffd400" : "#fff"; g.fillText(wrd, x, y); x += wd[j] + sp; });
+          ws.forEach((wrd, j) => { g.lineWidth = rob ? 12 : 14; g.strokeStyle = "#000"; g.strokeText(wrd, x, y); g.fillStyle = key && wrd === key ? "#ffd400" : "#fff"; g.fillText(wrd, x, y); x += wd[j] + sp; });
           g.textAlign = "center";
         });
       }
