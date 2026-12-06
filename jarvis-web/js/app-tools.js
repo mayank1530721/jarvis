@@ -149,7 +149,7 @@
         parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
     { type: "function", function: { name: "wiki_read", description: "Read the text of one Wikipedia page by its exact title (as returned by wiki_search). Cite the page and its link in your answer.",
         parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } } },
-    { type: "function", function: { name: "web_search", description: "Search the whole web. Returns up to five result links. Then use web_read on the best one or two. Use it for anything Wikipedia will not have: a local business, a menu, prices, news, a product, a person.",
+    { type: "function", function: { name: "web_search", description: "Search the whole web through independent search engines. Returns up to twelve deduplicated, relevance-ranked results with titles, snippets and corroborating engines when available. Try more than one focused query, read the strongest sources with web_read, compare evidence, and distinguish facts from inference. Use it for current topics, games, creator formats, news, local businesses, products and anything Wikipedia lacks.",
         parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
     { type: "function", function: { name: "web_read", description: "Read the text of one web page by its full https link (as returned by web_search, or one the user gave). Cite the link in your answer.",
         parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } } },
@@ -255,9 +255,9 @@
       return "Source: " + r.url + "\n\n" + r.text;
     },
     web_search: async ({ query }) => {
-      const links = await J.build.webSearch(String(query || ""));
+      const detail = await J.build.webSearchDetailed(String(query || "")), results = detail.results || [];
       logActivity("Web search: " + query, S.acting || S.agent);
-      return links.length ? links.map((u, i) => (i + 1) + ". " + u).join("\n") + "\nNow read the best one with web_read." : "The web search returned nothing (the free search readers may be busy). Try different words, or say plainly that you could not find it.";
+      return results.length ? results.map((r, i) => (i + 1) + ". " + (r.title || "Untitled result") + "\nURL: " + r.url + (r.snippet ? "\nSnippet: " + r.snippet : "") + "\nFound by: " + (r.engines || [r.engine || "web"]).join(", ")).join("\n\n") + "\nSearch routes: " + (detail.diagnostics || []).join("; ") + "\nRead several relevant sources with web_read and compare them." : "The web search returned nothing (the free search readers may be busy). Try a different, more specific query, or say plainly that you could not find it.";
     },
     leads_list: async ({ status }) => {
       const l = J.leads.list(status || "all").slice(0, 40);

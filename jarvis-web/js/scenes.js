@@ -5,15 +5,16 @@
   var BGS = ["street", "room", "forest", "school", "city", "night", "beach", "haunted", "shop", "arena", "rooftop", "lobby", "cave", "space"];
   var BG_ALT = { street: ["city", "shop", "rooftop"], room: ["shop", "lobby", "night"], forest: ["cave", "beach", "street"], school: ["street", "arena", "lobby"], city: ["rooftop", "street", "shop"], night: ["rooftop", "space", "cave"], beach: ["forest", "street", "rooftop"], haunted: ["cave", "night", "room"], shop: ["street", "room", "city"], arena: ["lobby", "city", "space"], rooftop: ["city", "night", "arena"], lobby: ["arena", "space", "room"], cave: ["forest", "haunted", "night"], space: ["lobby", "night", "arena"] };
   var ACTS = ["stand", "talk", "walk", "run", "wave", "scared", "sad", "happy", "fall", "hold_up", "point", "sleep", "sneak", "jump_scare", "look_around", "shrug", "laugh", "angry", "think", "dance", "facepalm"];
-  var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still"];
+  var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still", "orbit", "pan_left", "pan_right", "over_shoulder", "wide"];
   var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket"];
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4", lavender: "#c9b6f2", mint: "#a8e6cf", peach: "#ffc2a2", babyblue: "#a5d8ff", cream: "#fff1d6", pastelpink: "#ffc2d9" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
+  var MOVES = ["none", "enter_left", "enter_right", "exit_left", "exit_right", "cross_left", "cross_right", "jump"];
   var GROUND = 0.6;   // ground line as a share of the height
   var LOOKS = { roblox3d: "3D Roblox-style", stickman: "Stickman cartoon", blocky: "Blocky Roblox-style cartoon (flat)" };
 
   function pick(v, list, dflt) { v = String(v || "").toLowerCase().replace(/[^a-z_]/g, ""); return list.indexOf(v) >= 0 ? v : dflt; }
-  function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right"; }
+  function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right\nmovement: " + MOVES.join(", "); }
 
   function chars(list) {
     var out = [];
@@ -28,11 +29,24 @@
       var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny"], "none") }; list.push(chars[id]);
     });
     if (!list.length) { chars.c1 = { id: "c1", name: "Hero", color: "blue", accessory: "none" }; list.push(chars.c1); }
-    var scenes = j.scenes.slice(0, 22).map(function (s) {
+    var scenes = j.scenes.slice(0, 22).map(function (s, sceneIndex) {
       var text = String(s && s.text || "").replace(/\s+/g, " ").trim(); if (!text) return null;
+      var line = text.toLowerCase();
       var acts = (Array.isArray(s.chars) ? s.chars : []).slice(0, 3).map(function (a, i) {
         var id = chars[a && a.id] ? a.id : list[Math.min(i, list.length - 1)].id;
-        return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: pick(a && a.act, ACTS, "stand"), prop: pick(a && a.prop, PROPS, "none") };
+        var act = pick(a && a.act, ACTS, "stand"), move = pick(a && a.move, MOVES, "none");
+        // Models often omit movement even when a scene describes an action. Infer
+        // a safe physical beat; otherwise add a travelling shot every few scenes
+        // so a long story cannot become a row of stationary talking portraits.
+        if (move === "none") {
+          if (/\b(run|chase|race|escape|rush|sprint)\b/.test(line)) move = "cross_right";
+          else if (/\b(jump|leap|hop)\b/.test(line)) move = "jump";
+          else if (/\b(leave|exit|walk away)\b/.test(line)) move = "exit_right";
+          else if (/\b(enter|arrive|approach)\b/.test(line)) move = "enter_left";
+          else if (sceneIndex % 3 === 1) move = Math.floor(sceneIndex / 3) % 2 ? "cross_left" : "cross_right";
+          if (move !== "none" && (act === "stand" || act === "talk")) act = move === "jump" ? "happy" : (/\b(run|chase|race|escape|rush|sprint)\b/.test(line) ? "run" : "walk");
+        }
+        return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: act, prop: pick(a && a.prop, PROPS, "none"), move: move };
       });
       if (!acts.length) acts.push({ id: list[0].id, pos: "center", act: "talk", prop: "none" });
       return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), chars: acts };
@@ -185,7 +199,18 @@
     else if (act === "dance") { P.dy = -Math.abs(s(t * 6)) * 26; P.dx = s(t * 3) * 34; P.aL = 1.2 + s(t * 6) * 1.1; P.aR = -1.2 + s(t * 6 + 3) * 1.1; P.lL = s(t * 6) * 0.4; P.lR = -s(t * 6) * 0.4; P.tilt = s(t * 3) * 0.18; P.mouth = 0.7; }
     else if (act === "facepalm") { P.aR = -2.9; P.aL = 0.1; P.tilt = 0.22; P.mouth = -1; P.eyes = 0; P.bob = s(t * 1.4) * 2; }
     else if (act === "sleep") { P.rot = 1.5; P.eyes = 0; P.mouth = 0; P.aL = 0.4; P.aR = -0.4; }
-    else { P.bob = s(t * 2) * 2.5; P.aL = 0.16 + s(t * 2) * 0.03; P.aR = -0.16 - s(t * 2) * 0.03; }
+    else {
+      // A neutral/standing character must never look like a frozen cut-out.
+      // Small weight shifts, breathing, arm sway and a soft head/torso drift
+      // continue even when FRIDAY chooses a quiet reaction shot.
+      P.dx = s(t * 1.35) * 7;
+      P.bob = s(t * 2.4) * 4;
+      P.tilt = s(t * 1.1) * 0.035;
+      P.aL = 0.18 + s(t * 2.0) * 0.12;
+      P.aR = -0.18 + s(t * 2.0 + 0.9) * 0.12;
+      P.lL = s(t * 1.3) * 0.045;
+      P.lR = -s(t * 1.3) * 0.045;
+    }
     if (P.eyes === 1 && (t % 3.3) < 0.12) P.eyes = 0;   // blink
     return P;
   }
@@ -290,24 +315,38 @@
   function drawScene(g, W, H, look, story, scene, t, p, lt) {
     lt = lt == null ? t : lt;
     if (look === "roblox3d" && J.world3d && typeof document !== "undefined") { J.world3d.drawScene(g, W, H, story, scene, t, p, lt); return; }
-    var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0;
+    var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0, tilt = 0;
     if (cam === "push_in") z = 1 + 0.06 * p; else if (cam === "zoom_in") z = 1 + 0.16 * Math.min(1, lt / 1.2); else if (cam === "zoom_out") z = 1.16 - 0.16 * Math.min(1, lt / 1.2);
     else if (cam === "shake") { z = 1.04; sx = Math.sin(t * 61) * 7; sy = Math.cos(t * 53) * 7; }
-    g.save(); g.translate(W / 2 + sx, H * 0.45 + sy); if (look === "blocky") { g.rotate(Math.sin(t * 0.7) * 0.012); z *= 1.03; } g.scale(z, z); g.translate(-W / 2, -H * 0.45);
+    else if (cam === "pan_left") sx = Math.sin(p * Math.PI) * 44;
+    else if (cam === "pan_right") sx = -Math.sin(p * Math.PI) * 44;
+    else if (cam === "orbit") { z = 1.08; tilt = Math.sin(p * Math.PI) * 0.045; }
+    else if (cam === "over_shoulder") z = 1.18;
+    else if (cam === "wide") z = 0.88;
+    g.save(); g.translate(W / 2 + sx, H * 0.45 + sy); if (look === "blocky") { g.rotate(Math.sin(t * 0.7) * 0.012); z *= 1.03; } g.rotate(tilt); g.scale(z, z); g.translate(-W / 2, -H * 0.45);
     background(g, W, H, scene.bg, t); if (look === "blocky") floor3d(g, W, H, t);
     var gy = H * GROUND, n = scene.chars.length, ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
     scene.chars.forEach(function (a, i) {
-      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = W * (POS[a.pos] || 0.5), flip = x > W / 2 && n > 1;
-      var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * -80 : 0;
-      g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(x + slide, gy + 156, 74 * (n > 2 ? 0.8 : 1), 14, 0, 0, 6.3); g.fill();
-      var f = figure(g, { look: look, x: x + slide, y: gy + 150 + drop, s: n > 2 ? 1.0 : 1.3, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: c.color, accessory: c.accessory, flip: flip });
+      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = W * (POS[a.pos] || 0.5);
+      var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * -80 : 0, travel = 0, lift = 0;
+      if (a.move === "enter_left") travel = (1 - ease) * -W * 0.42;
+      else if (a.move === "enter_right") travel = (1 - ease) * W * 0.42;
+      else if (a.move === "exit_left") travel = -ease * W * 0.42;
+      else if (a.move === "exit_right") travel = ease * W * 0.42;
+      else if (a.move === "cross_left") travel = (0.5 - p) * W * 0.34;
+      else if (a.move === "cross_right") travel = (p - 0.5) * W * 0.34;
+      else if (a.move === "jump") lift = -Math.sin(p * Math.PI) * 100;
+      x += travel; var flip = x > W / 2 && n > 1;
+      g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(x + slide, gy + 156 + lift, 74 * (n > 2 ? 0.8 : 1), 14, 0, 0, 6.3); g.fill();
+      var f = figure(g, { look: look, x: x + slide, y: gy + 150 + drop + lift, s: n > 2 ? 1.0 : 1.3, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: c.color, accessory: c.accessory, flip: flip });
       if (a.act !== "sleep" && a.act !== "fall") effects(g, a.act, f.handX, f.handY - 120, t);
       if (a.prop && a.prop !== "none") { if (a.act === "hold_up") prop(g, a.prop, f.handX, f.handY - 10, 0.8, t); else prop(g, a.prop, a.prop === "eye" ? W / 2 : x + (flip ? -170 : 170), a.prop === "eye" ? gy : gy + 150, a.prop === "eye" ? 1.6 : 1.7, t); }
     });
     g.restore();
-    if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
+    if (J.world3d && J.world3d.atmosphere) { J.world3d.atmosphere(g, W, H, scene.bg, t, 0.8); J.world3d.cinematicGrade(g, W, H, scene.bg, t); }
+    else if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
 
-  J.scenes = { chars: chars, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

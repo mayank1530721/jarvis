@@ -24,21 +24,59 @@
   function updateCount() { const n = (($("shScript").value.match(/\S+/g)) || []).length; $("shCount").textContent = n + " words, about " + Math.round(n / 2.6) + " seconds"; }
   function readDraft() { return { story: curStory, title: $("shTitle").value.trim(), script: $("shScript").value.trim(), description: $("shDesc").value.trim(), tags: $("shTags").value.split(/[\s,#]+/).filter(Boolean) }; }
 
-  // ---- VISION research: what is working right now (cached 12 hours so it is only slow once) ----
+  // ---- VISION research: multi-query, multi-engine evidence brief (cached for 6 hours) ----
   async function researchBrief(force) {
     const c = store.get("jarvis.shortsResearch", null);
-    if (!force && c && c.text && Date.now() - c.t < 12 * 3600 * 1000) return c.text;
-    const qs = ["viral roblox story shorts what hooks work 2026", "trending roblox games this week", "most viewed roblox animated story youtube shorts format", "roblox story series youtube shorts cliffhanger episodes"];
-    const stop = ticking("VISION is researching what is getting views right now (about a minute, only needed once every 12 hours)");
+    if (!force && c && c.version === 3 && c.text && Date.now() - c.t < 6 * 3600 * 1000) return c.text;
+    const year = new Date().getFullYear();
+    const qs = [
+      "Roblox animated story Shorts recent popular formats creator examples " + year,
+      "Roblox storytime animation Shorts high view videos storytelling format " + year,
+      "Roblox games trending now official charts popular experiences " + year,
+      "YouTube Shorts storytelling retention hook pacing visual changes creator guidance " + year,
+      "Roblox animated series short episodes cliffhanger recurring characters examples",
+      "Roblox animation Shorts voice acting dialogue sound design editing techniques"
+    ];
+    const stop = ticking("VISION is comparing Roblox trends, story formats and creator techniques");
     try {
-      const found = await Promise.all(qs.map(async q => { try { const l = await J.build.webSearch(q); return l.slice(0, 2); } catch (e) { return []; } }));
-      const urls = [...new Set(found.flat())].slice(0, 6);
-      const pages = await Promise.all(urls.map(async u => { try { return "SOURCE " + u + ":\n" + String(await J.build.readUrl(u)).slice(0, 1800); } catch (e) { return ""; } }));
-      const notes = pages.filter(Boolean).join("\n\n");
-      if (notes.length < 400) return "";
-      const text = String(await agentAsk("vision", "You are VISION. From ONLY the notes below, write a research brief of at most 220 words with four headings: TRENDING (games and topics named in the notes), FORMATS THAT GET VIEWS, HOOK PATTERNS, AVOID. If the notes do not support a point, leave it out. No story ideas, no invented facts.", notes) || "").trim();
-      if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), text });
-      return text;
+      const found = await Promise.all(qs.map(async q => { try { return await J.build.webSearchDetailed(q); } catch (e) { return { results: [], diagnostics: ["search failed"] }; } }));
+      // Preserve titles/snippets/engine provenance from the search result, not just bare URLs.
+      const byUrl = new Map();
+      found.forEach((batch, qi) => (batch.results || []).slice(0, 4).forEach(r => {
+        if (!r || !r.url) return;
+        const prior = byUrl.get(r.url);
+        if (prior) {
+          prior.queries.push(qs[qi]);
+          prior.engines = [...new Set((prior.engines || [prior.engine]).concat(r.engines || [r.engine || "web"]))];
+          if (!prior.title && r.title) prior.title = r.title;
+          if (!prior.snippet && r.snippet) prior.snippet = r.snippet;
+        }
+        else byUrl.set(r.url, { url: r.url, title: r.title || "", snippet: r.snippet || "", engine: r.engine || "web", engines: r.engines || [r.engine || "web"], queries: [qs[qi]] });
+      }));
+      const sources = [...byUrl.values()].slice(0, 10);
+      if (!sources.length) return "";
+      const pages = await Promise.all(sources.map(async source => {
+        try {
+          const body = String(await J.build.readUrl(source.url) || "").trim();
+          if (body.length <= 100) return "";
+          return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + (source.title || "not supplied") + "\nSEARCH SNIPPET: " + (source.snippet || "not supplied") + "\nFOUND BY: " + (source.engines || [source.engine]).join(", ") + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3000);
+        } catch (e) { return ""; }
+      }));
+      const notes = pages.filter(Boolean).join("\n\n---\n\n");
+      if (notes.length < 600) return "";
+      const rules = "You are VISION, the research analyst for an animated Roblox Shorts production studio. Analyse ONLY the source notes supplied. Do not invent view counts, rankings, dates, creator names, game trends or causal claims. Distinguish directly observed evidence from your interpretation. Compare sources instead of treating one page as proof. Prioritise recent, specific examples; flag undated or weak sources. Do not copy another creator's plot, dialogue or distinctive characters.\n" +
+        "Return a useful production research brief with these headings:\n" +
+        "1. CURRENT ROBLOX TOPICS: game names and topics actually supported by sources; include dates/source URLs where available.\n" +
+        "2. STORY FORMATS: recurring structures and why they may hold attention.\n" +
+        "3. HOOKS & PACING: concrete opening, escalation, reveal and loop techniques.\n" +
+        "4. VISUAL DIRECTION: shot changes, character acting, camera, captions and scene rhythm.\n" +
+        "5. AUDIO: dialogue, voice performance, music and sound-effect patterns.\n" +
+        "6. SERIES DESIGN: continuity, episode arcs and cliffhanger techniques.\n" +
+        "7. AVOID / WEAK EVIDENCE: overused tropes, unsupported claims and source gaps.\n" +
+        "End with 3-5 actionable rules for our own original Roblox stories. Cite each non-obvious finding with its source URL. If evidence is missing, say so. Keep under 420 words.";
+      const brief = String(await agentAsk("vision", rules, "RESEARCH DATE: " + new Date().toISOString() + "\nCompare these independent search results and source extracts:\n\n" + notes, { maxTokens: 1800, timeout: 60000 }) || "").trim();
+      if (brief.length > 150) store.set("jarvis.shortsResearch", { t: Date.now(), text: brief, sources: sources.map(x => x.url), version: 3 });
+      return brief;
     } catch (e) { return ""; } finally { stop(); }
   }
 
@@ -67,7 +105,7 @@
       const research = await researchBrief(false), n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
       let out; try { out = await agentAsk("friday", J.shorts.seriesRules(n, sec, style, research), "Series idea: " + seed, { maxTokens: 6000, timeout: 60000 }); } finally { stop(); }
-      const s = J.shorts.parseSeries(out); if (!s) { shMsg("FRIDAY did not return a usable plan. Press Plan a series again."); return; }
+      const s = J.shorts.parseSeries(out, n); if (!s) { shMsg("FRIDAY did not return a usable plan. Press Plan a series again."); return; }
       s.style = style; s.sec = sec; saveSeries([s].concat(allSeries())); renderSeries(s.id);
       shMsg("Series planned: \"" + s.title + "\" with " + s.episodes.length + " episodes. Pick an episode and press Write this episode.");
     } catch (e) { shMsg("Could not plan the series: " + e.message); } finally { shortBusy = false; }
@@ -112,12 +150,34 @@
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
       let s = parse(await agentAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
-      if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, brief + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2, $("shLen").value).length <= bad.length) { s = s2; bad = J.shorts.check(s2, $("shLen").value); } }
+      // Independent editor pass catches story weaknesses that deterministic checks cannot understand.
+      if (s && anim) {
+        try {
+          const review = J.shorts.parseStoryJudge(await agentAsk("khonshu", J.shorts.storyJudgeRules(), JSON.stringify({ topic, title: s.title, script: s.script, characters: s.story.characters, scenes: s.story.scenes })));
+          if (review && review.score < 82) {
+            const notes = review.fixes.concat(review.problems).slice(0, 6);
+            bad.push("KHONSHU story review " + review.score + "/100: " + notes.join("; "));
+          }
+        } catch (e) { console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
+      }
+      let bestScore = s && s.story ? J.shorts.quality(s, $("shLen").value).score : (s ? Math.max(0, 100 - bad.length * 12) : 0);
+      // Two bounded editor passes: keep the strongest complete draft, never replace it with a weaker rewrite.
+      for (let pass = 0; bad.length && pass < 2; pass++) {
+        const critique = bad.slice(0, 10).join("; ");
+        shMsg("Editor pass " + (pass + 1) + "/2: improving " + critique);
+        const repairBrief = brief + "\n\nEDITOR NOTES: " + critique + ". Rewrite the complete story, not just the notes. Strengthen cause and effect, character choices, escalation, twist setup/payoff and visual specificity. Keep the premise and series continuity. Do not pad the word count.";
+        const candidate = parse(await agentAsk("friday", rules, repairBrief));
+        if (!candidate) continue;
+        const candidateBad = J.shorts.check(candidate, $("shLen").value);
+        const candidateScore = candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12);
+        if (candidateScore > bestScore || (candidateScore === bestScore && candidateBad.length < bad.length)) { s = candidate; bad = candidateBad; bestScore = candidateScore; }
+      }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
       if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + (extra.ep.n < extra.series.episodes.length ? "Part " + extra.ep.n + " of " + extra.series.episodes.length + ". Follow for part " + (extra.ep.n + 1) + "!" : "The final part. Thanks for watching the whole story!")).trim(); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
       if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160) });
-      shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + ". You can edit it below." : "Script ready. Edit anything you like, then press Make video.");
+      const qualityNote = anim && s.story ? " Storyboard quality: " + J.shorts.quality(s, $("shLen").value).score + "/100." : "";
+      shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + "." + qualityNote + " You can edit it below." : "Script ready." + qualityNote + " Edit anything you like, then press Make video.");
     } catch (e) { shMsg("Could not write the script: " + e.message); } finally { shortBusy = false; bar(false); }
   }
 
@@ -175,13 +235,22 @@
     const caps = J.shorts.timeCaptions(J.shorts.splitCaptions(script), dur);
     const timeline = story ? J.scenes.timeScenes(J.scenes.rescene(script, story.scenes), dur) : null, capY = story ? 0.86 : 0.62;
     const W = 720, H = 1280, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    // Offscreen scene buffers allow a real cross-dissolve between story shots without fading through black.
+    const sceneA = document.createElement("canvas"), sceneB = document.createElement("canvas");
+    sceneA.width = sceneB.width = W; sceneA.height = sceneB.height = H;
+    const ga = sceneA.getContext("2d"), gb = sceneB.getContext("2d");
     let vid = null, vurl = "";
     if (footage) { vid = document.createElement("video"); vurl = URL.createObjectURL(footage); vid.src = vurl; vid.muted = true; vid.loop = true; vid.playsInline = true; await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error("That video file could not be opened.")); }); try { await vid.play(); } catch (e) { /* drawn anyway */ } }
     const drawAt = t => {
       if (timeline) {
-        const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
-        J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p, lt);
-        const fade = Math.max(0, 0.15 - lt) / 0.15; if (fade > 0) { g.fillStyle = "rgba(0,0,0," + (fade * 0.5) + ")"; g.fillRect(0, 0, W, H); }
+        const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], idx = timeline.indexOf(k), lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
+        if (idx > 0 && lt < 0.24) {
+          const blend = Math.max(0, Math.min(1, lt / 0.24)), prev = timeline[idx - 1], prevDur = Math.max(0.1, prev.end - prev.start);
+          ga.clearRect(0, 0, W, H); gb.clearRect(0, 0, W, H);
+          J.scenes.drawScene(ga, W, H, opt.look, story, prev.scene, t, 1, prevDur);
+          J.scenes.drawScene(gb, W, H, opt.look, story, k.scene, t, p, lt);
+          g.clearRect(0, 0, W, H); g.globalAlpha = 1; g.drawImage(sceneA, 0, 0); g.globalAlpha = blend; g.drawImage(sceneB, 0, 0); g.globalAlpha = 1;
+        } else J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p, lt);
       } else if (vid && vid.videoWidth) { const s = Math.max(W / vid.videoWidth, H / vid.videoHeight), w = vid.videoWidth * s, h = vid.videoHeight * s; g.drawImage(vid, (W - w) / 2, (H - h) / 2, w, h); g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, 0, W, H); }
       else { const hue = (t * 12) % 360, gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, "hsl(" + hue + ",60%,22%)"); gr.addColorStop(1, "hsl(" + ((hue + 70) % 360) + ",65%,12%)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
       const c = caps.find(x => t >= x.start && t < x.end) || caps[caps.length - 1];
@@ -221,7 +290,7 @@
   }
 
   async function makeVideo() {
-    if (shortBusy) return; const d = readDraft(); const bad = J.shorts.check(d).filter(x => !/too short|too long/.test(x)), look = $("shLook").value;
+    if (shortBusy) return; const d = readDraft(); if (d.story && Array.isArray(d.story.scenes)) d.story.scenes = J.scenes.rescene(d.script, d.story.scenes); const bad = J.shorts.check(d).filter(x => !/too short|too long/.test(x)), look = $("shLook").value;
     if (!d.script) { shMsg("Write or paste a script first."); return; }
     if (look !== "footage" && !d.story) { shMsg("Press Write script first: the cartoon needs the scenes it creates (or choose the own-footage look)."); return; }
     if (bad.length) { shMsg("Fix this first: " + bad.join("; ")); return; }

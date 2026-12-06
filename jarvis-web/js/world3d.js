@@ -60,8 +60,10 @@
     var cols = GROUND[bg] || GROUND.street, yh = cam.to([0, 0, -2600]);
     var yTop = yh ? yh.y : H * 0.45;
     g.fillStyle = cols[0]; g.fillRect(0, yTop, W, H - yTop);
-    var i, j, TS = 120, plank = bg === "room" || bg === "shop";
-    for (i = -22; i < 22; i++) for (j = -22; j < 4; j++) {
+    var i, j, TS = 180, plank = bg === "room" || bg === "shop";
+    // Keep the visible floor tessellation dense enough for perspective, but avoid
+    // projecting more than a thousand mostly off-screen tiles on every video frame.
+    for (i = -13; i < 13; i++) for (j = -15; j < 4; j++) {
       var x0 = i * TS, z0 = j * TS, zc = z0 + TS; if (zc > camZ - 130) continue;
       if (!plank && (i + j) % 2 === 0) continue;
       var c = [cam.to([x0, 0, z0]), cam.to([x0 + TS, 0, z0]), cam.to([x0 + TS, 0, zc]), cam.to([x0, 0, zc])]; if (!c[0] || !c[1] || !c[2] || !c[3]) continue;
@@ -78,24 +80,40 @@
   function avatar(list, cam, o) {
     var P = S()._i.pose(o.act, o.t, o.p), look = o.color, skin = "#f2c94c", pants = (o.accessory === "none" || !o.accessory) ? "#4b974b" : o.accessory === "helmet" ? "#6b6f7a" : "#37507a";
     var yaw = o.yaw, Ry = rotY(yaw), base = [o.x + P.dx * 0.55, P.dy * -0.6 * -1, o.z];
-    base[1] = -P.dy * 0.5;   // P.dy is negative when jumping (screen up)
+    base[1] = -P.dy * 0.5 + (o.jump || 0);   // action pose plus scene-level jump arc
     var lying = P.rot ? P.rot : 0, Rb = lying ? mul(Ry, rotZ(lying * (o.flip ? -1 : 1))) : Ry;
     if (lying) { base[1] += 42; base[0] += 110 * (o.flip ? -1 : 1); }
     var swing = (o.act === "walk" || o.act === "run" || o.act === "sneak"), bob = P.bob * 0.5;
     function at(v) { return add(base, app(Rb, v)); }
     var hipY = 80, shY = 160 + bob, tilt = P.tilt * 0.35;
-    // legs
+    // Articulated block rig: upper/lower limbs, joint caps and chunky shoes read much closer to a game avatar.
     var legL = swing ? rotX(P.lL) : rotZ(-P.lL * 0.6), legR = swing ? rotX(P.lR) : rotZ(-P.lR * 0.6);
-    box(list, cam, at([-20, hipY, 0]), mul(Rb, legL), 38, 80, 38, pants, true);
-    box(list, cam, at([20, hipY, 0]), mul(Rb, legR), 38, 80, 38, pants, true);
-    // torso
-    box(list, cam, at([0, (hipY + shY) / 2, 0]), mul(Rb, rotZ(tilt * 0.4)), 80, shY - hipY, 40, look, false);
-    // arms
+    var hipL = at([-20, hipY, 0]), hipR = at([20, hipY, 0]), kneeL = add(hipL, app(mul(Rb, legL), [0, -38, 0])), kneeR = add(hipR, app(mul(Rb, legR), [0, -38, 0]));
+    box(list, cam, hipL, mul(Rb, legL), 38, 80, 38, pants, true);
+    box(list, cam, hipR, mul(Rb, legR), 38, 80, 38, pants, true);
+    box(list, cam, kneeL, mul(Rb, legL), 39, 12, 39, shade2(pants), false);
+    box(list, cam, kneeR, mul(Rb, legR), 39, 12, 39, shade2(pants), false);
+    var footL = add(kneeL, app(mul(Rb, legL), [0, -42, 12])), footR = add(kneeR, app(mul(Rb, legR), [0, -42, 12]));
+    box(list, cam, footL, mul(Rb, legL), 42, 22, 62, "#252b38", false);
+    box(list, cam, footR, mul(Rb, legR), 42, 22, 62, "#252b38", false);
+    // layered torso, neck and a subtle shirt panel
+    var torsoR = mul(Rb, rotZ(tilt * 0.4)), torsoC = at([0, (hipY + shY) / 2, 0]);
+    box(list, cam, torsoC, torsoR, 80, shY - hipY, 40, look, false);
+    box(list, cam, at([0, shY - 4, 0]), Rb, 26, 16, 28, skin, false);
+    box(list, cam, at([0, (hipY + shY) / 2 - 4, 21]), Rb, 42, 44, 5, shade2(look), false);
+    // two-part arms with elbows and palms; gesture arcs are more readable in close shots
     var armL = swing ? rotX(P.aL) : rotZ(-P.aL), armR = swing ? rotX(P.aR) : rotZ(-P.aR);
-    box(list, cam, at([-60, shY - 6, 0]), mul(Rb, armL), 38, 78, 38, skin, true);
-    box(list, cam, at([60, shY - 6, 0]), mul(Rb, armR), 38, 78, 38, skin, true);
+    var shoulderL = at([-60, shY - 6, 0]), shoulderR = at([60, shY - 6, 0]), armRL = mul(Rb, armL), armRR = mul(Rb, armR);
+    var elbowL = add(shoulderL, app(armRL, [0, -38, 0])), elbowR = add(shoulderR, app(armRR, [0, -38, 0]));
+    box(list, cam, shoulderL, armRL, 34, 43, 34, skin, true);
+    box(list, cam, shoulderR, armRR, 34, 43, 34, skin, true);
+    box(list, cam, elbowL, armRL, 30, 39, 30, skin, true);
+    box(list, cam, elbowR, armRR, 30, 39, 30, skin, true);
+    box(list, cam, add(elbowL, app(armRL, [0, -40, 0])), armRL, 32, 18, 32, skin, false);
+    box(list, cam, add(elbowR, app(armRR, [0, -40, 0])), armRR, 32, 18, 32, skin, false);
     // head (front face carries the face decal)
-    var Rh = mul(Rb, mul(rotZ(-tilt), rotX(Math.sin(o.t * 1.3) * 0.04 + (P.mouth < 0 ? 0.08 : 0))));
+    var lookTurn = o.act === "look_around" ? Math.sin(o.t * 2.2) * 0.22 : o.act === "think" ? Math.sin(o.t * 1.2) * 0.08 : Math.sin(o.t * 0.7) * 0.025;
+    var Rh = mul(Rb, mul(rotY(lookTurn), mul(rotZ(-tilt), rotX(Math.sin(o.t * 1.3) * 0.04 + (P.mouth < 0 ? 0.08 : 0)))));
     var headC = at([0, shY + 34 + 4, 0]);
     box(list, cam, headC, Rh, 64, 64, 64, skin, false, { P: P, acc: o.accessory, color: look });
     if (o.accessory === "cap") { box(list, cam, add(headC, app(Rh, [0, 36, 0])), Rh, 68, 14, 68, look, false); box(list, cam, add(headC, app(Rh, [0, 30, 40])), Rh, 60, 6, 30, look, false); }
@@ -134,14 +152,40 @@
     }
   }
 
-  // light-weight sprite of a 2D prop, placed in the 3D scene (scaled by distance)
-  var spCv = null;
+  // Cache prop sprites instead of allocating and copying a 420px canvas for every
+  // prop on every frame. Animated props refresh at 8fps; static props are cached once.
+  var propCache = Object.create(null), propCacheOrder = [], animatedProps = { cat:1, dog:1, cup:1, heart:1, ghost:1, glow_egg:1, eye:1, clock:1 };
   function propSprite(name, t) {
-    if (!spCv) { spCv = document.createElement("canvas"); spCv.width = 420; spCv.height = 420; }
-    var g = spCv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 420, 420); S()._i.prop(g, name, 210, 380, 1.5, t);
-    var c = document.createElement("canvas"); c.width = 420; c.height = 420; c.getContext("2d").drawImage(spCv, 0, 0); return c;
+    var frame = animatedProps[name] ? Math.floor(t * 8) : 0, key = name + ":" + frame;
+    if (propCache[key]) return propCache[key];
+    var c = document.createElement("canvas"); c.width = 420; c.height = 420;
+    var g = c.getContext("2d"); S()._i.prop(g, name, 210, 380, 1.5, animatedProps[name] ? frame / 8 : 0);
+    propCache[key] = c; propCacheOrder.push(key);
+    while (propCacheOrder.length > 40) { var expired = propCacheOrder.shift(); delete propCache[expired]; }
+    return c;
   }
 
+  function atmosphere(g, W, H, bg, t, intensity) {
+    var count = bg === "space" ? 72 : bg === "forest" || bg === "haunted" ? 38 : bg === "cave" || bg === "night" ? 26 : bg === "beach" ? 16 : 0;
+    if (!count) return;
+    g.save(); g.globalCompositeOperation = bg === "space" || bg === "night" ? "screen" : "source-over";
+    for (var i = 0; i < count; i++) {
+      var seed = i * 127.1 + 19.7, x = ((seed * 13.37 + Math.sin(t * (0.18 + (i % 5) * 0.04) + i) * 34) % W + W) % W;
+      var y = ((seed * 7.91 + t * (bg === "forest" ? -8 : 4 + i % 7) * (0.4 + (i % 4) * 0.2)) % H + H) % H;
+      var r = bg === "space" ? 1 + (i % 3) * 0.7 : bg === "forest" ? 2 + (i % 2) : 1.2 + (i % 3) * 0.7;
+      var alpha = (0.18 + 0.22 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2))) * (intensity || 1);
+      g.globalAlpha = alpha; g.fillStyle = bg === "forest" ? "#caff78" : bg === "space" ? "#c5dfff" : bg === "beach" ? "#fff2c4" : "#d7eaff";
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      if (bg === "space" && i % 9 === 0) { g.globalAlpha = alpha * 0.3; g.beginPath(); g.arc(x, y, r * 4, 0, Math.PI * 2); g.fill(); }
+    }
+    g.restore();
+  }
+  function cinematicGrade(g, W, H, bg, t) {
+    g.save();
+    var top = g.createLinearGradient(0, 0, 0, H); top.addColorStop(0, "rgba(8,14,28,.10)"); top.addColorStop(0.55, "rgba(8,14,28,0)"); top.addColorStop(1, "rgba(4,8,18,.24)"); g.fillStyle = top; g.fillRect(0, 0, W, H);
+    var vignette = g.createRadialGradient(W / 2, H * 0.48, H * 0.28, W / 2, H * 0.48, H * 0.78); vignette.addColorStop(0, "rgba(0,0,0,0)"); vignette.addColorStop(1, bg === "haunted" || bg === "night" ? "rgba(0,0,0,.38)" : "rgba(0,0,0,.20)"); g.fillStyle = vignette; g.fillRect(0, 0, W, H);
+    g.restore();
+  }
   function drawScene(g, W, H, story, scene, t, p, lt, idx) {
     lt = lt == null ? t : lt; var I = S()._i, cam0 = scene.cam || "push_in", n = scene.chars.length, dir = (scene.text.length % 2) ? 1 : -1;
     var dist = 800, theta = dir * 0.30, hgt = 185, shx = 0, shy = 0;
@@ -149,10 +193,18 @@
     else if (cam0 === "zoom_in") { dist = 880 - 300 * Math.min(1, lt / 1.2); theta = dir * 0.18; hgt = 160; }
     else if (cam0 === "zoom_out") { dist = 560 + 260 * Math.min(1, lt / 1.2); theta = -dir * 0.22; }
     else if (cam0 === "shake") { dist = 700; theta = dir * 0.12; shx = Math.sin(t * 61) * 5; shy = Math.cos(t * 53) * 5; }
+    else if (cam0 === "orbit") { dist = 760; theta = dir * (0.12 + 0.62 * p); hgt = 190 + 24 * Math.sin(p * Math.PI); }
+    else if (cam0 === "pan_left") { dist = 820; theta = dir * (0.58 - 0.72 * p); }
+    else if (cam0 === "pan_right") { dist = 820; theta = dir * (-0.14 + 0.72 * p); }
+    else if (cam0 === "over_shoulder") { dist = 520; theta = dir * 0.48; hgt = 145; }
+    else if (cam0 === "wide") { dist = 1120; theta = dir * 0.12; hgt = 250; }
     else { dist = 800; theta = dir * 0.2 + Math.sin(t * 0.8) * 0.05; }
     if (n > 2) dist += 140;
     theta += Math.sin(t * 0.9) * 0.012;
-    var camZ = Math.cos(theta) * dist, pos = [Math.sin(theta) * dist + shx, hgt + shy, camZ], cam = camera(W, H, pos, [0, 104, 0]);
+    var focusX = 0;
+    scene.chars.forEach(function (a) { focusX += (POSX[a.pos] != null ? POSX[a.pos] : 0); });
+    focusX = scene.chars.length ? focusX / scene.chars.length : 0;
+    var camZ = Math.cos(theta) * dist, pos = [Math.sin(theta) * dist + shx + focusX * 0.12, hgt + shy, camZ], cam = camera(W, H, pos, [focusX * 0.18, 104, 0]);
     // backdrop (the 2D scene painted far away), aligned to the horizon of the 3D floor
     if (!bgCv) { bgCv = document.createElement("canvas"); bgCv.width = W; bgCv.height = H; }
     var bg = bgCv.getContext("2d"); bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, W, H); I.background(bg, W, H, scene.bg, t);
@@ -162,12 +214,20 @@
     drawFloor(g, W, H, cam, scene.bg, camZ);
     var list = [], marks = [];
     scene.chars.forEach(function (a, i) {
-      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = (POSX[a.pos] != null ? POSX[a.pos] : 0) * (n > 2 ? 1.25 : 1), flip = x > 10 && n > 1;
-      var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
+      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = (POSX[a.pos] != null ? POSX[a.pos] : 0) * (n > 2 ? 1.25 : 1);
+      var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease), travel = 0;
+      if (a.move === "enter_left") travel = (1 - ease) * -480;
+      else if (a.move === "enter_right") travel = (1 - ease) * 480;
+      else if (a.move === "exit_left") travel = -ease * 480;
+      else if (a.move === "exit_right") travel = ease * 480;
+      else if (a.move === "cross_left") travel = (0.5 - p) * 420;
+      else if (a.move === "cross_right") travel = (p - 0.5) * 420;
+      x += travel; var flip = x > 10 && n > 1;
       var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * 60 : 0;
       var yaw = n > 1 ? (x < 0 ? 0.5 : x > 0 ? -0.5 : 0) : 0.15, z = (a.pos === "center" ? 20 : 0) - (i % 2) * 20;
-      var m = avatar(list, cam, { x: x + slide, z: z, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: S().COLORS[c.color] || "#3b82f6", hairColor: (/pig|long|bunny/.test(c.accessory || "") ? (c.color === "pink" || c.color === "pastelpink" ? "#ffd1e3" : c.color === "lavender" || c.color === "purple" ? "#e9dcff" : "#f3e6ee") : null), name: c.name, accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
-      var sp = cam.to([x + slide, 0, z]); if (sp) list.push({ z: sp.z + 60, kind: "shadow", x: sp.x, y: sp.y, rx: 62 * sp.k, ry: 15 * sp.k });
+      var m = avatar(list, cam, { x: x + slide, z: z, jump: a.move === "jump" ? Math.sin(p * Math.PI) * 150 : 0, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: S().COLORS[c.color] || "#3b82f6", hairColor: (/pig|long|bunny/.test(c.accessory || "") ? (c.color === "pink" || c.color === "pastelpink" ? "#ffd1e3" : c.color === "lavender" || c.color === "purple" ? "#e9dcff" : "#f3e6ee") : null), name: c.name, accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
+      var jumpHeight = a.move === "jump" ? Math.sin(p * Math.PI) * 150 : 0;
+      var sp = cam.to([x + slide, 0, z]); if (sp) { var shadowScale = Math.max(0.38, 1 - jumpHeight / 220); list.push({ z: sp.z + 60, kind: "shadow", x: sp.x, y: sp.y, rx: 62 * sp.k * shadowScale, ry: 15 * sp.k * shadowScale }); }
       marks.push({ a: a, m: m, x: x, z: z, flip: flip });
     });
     marks.forEach(function (mk) {
@@ -180,8 +240,9 @@
     drawFaces(g, list);
     marks.forEach(function (mk) { if (mk.a.act !== "sleep" && mk.a.act !== "fall" && mk.m.head) I.effects(g, mk.a.act, mk.m.head.x, mk.m.head.y + 40 * mk.m.head.k, t); });
     marks.forEach(function (mk) { var nm = mk.a && story.characters.filter(function (x) { return x.id === mk.a.id; })[0]; if (!nm || !mk.m.head || !nm.name || mk.a.act === "sleep") return; var k = Math.max(0.6, mk.m.head.k * 0.5); g.save(); g.font = "bold " + Math.round(34 * k) + "px 'Arial Rounded MT Bold', Arial, sans-serif"; g.textAlign = "center"; g.lineWidth = 6 * k; g.strokeStyle = "rgba(0,0,0,.55)"; g.lineJoin = "round"; g.strokeText(nm.name, mk.m.head.x, mk.m.head.y - 6); g.fillStyle = "#fff"; g.fillText(nm.name, mk.m.head.x, mk.m.head.y - 6); g.restore(); });
-    if (scene.bg === "night" || scene.bg === "haunted" || scene.bg === "cave") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
+    atmosphere(g, W, H, scene.bg, t, 1);
+    cinematicGrade(g, W, H, scene.bg, t);
   }
-  J.world3d = { drawScene: drawScene, camera: camera };
+  J.world3d = { drawScene: drawScene, camera: camera, atmosphere: atmosphere, cinematicGrade: cinematicGrade };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

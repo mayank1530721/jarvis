@@ -42,15 +42,17 @@
   }
   function writerRules(style, sec, ctx) {
     return ctxBlock(ctx) + "You write voice-over scripts for faceless YouTube Shorts about Roblox. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
-      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
+      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 8 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
       "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"summary\": \"one sentence: what happened in this story, for continuity\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
   }
   function animatedRules(style, sec, ctx) {
     return ctxBlock(ctx) + "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
-      CRAFT + "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "9 to 11" : plan(sec).sec <= 45 ? "13 to 16" : "17 to 20") + " SCENES (each one a new shot of about 3 seconds; one short sentence or two per scene). Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
+      CRAFT + "STORY ENGINE: before writing, silently decide the hero's concrete want, the rule or obstacle, the cost of failure, three attempts that escalate, and a reveal that changes the meaning of an earlier detail. The plot must be original, not a shuffled version of a common ghost/egg/secret-box story. Every sentence must do at least one job: raise a question, cause an action, change the stakes, reveal information, or pay off a setup. Use specific names, objects, numbers and choices instead of generic phrases. Include 2 to 4 short lines of natural character dialogue in quotation marks where it helps; the narrator remains the voice-over. The ending must be earned by the events, not a random twist.\n" +
+      "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "9 to 11" : plan(sec).sec <= 45 ? "13 to 16" : "17 to 20") + " SCENES (each one a new shot of about 3 seconds; one short sentence or two per scene). Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
       "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
-      "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap|hair|helmet|pigtails|longhair|bunny}. For every scene choose a background, a camera (use shake or zoom_in for scary or shocking moments, push_in otherwise) and what each character on screen does (an action, a position, and a prop that SHOWS the key object of that scene's words: if the words say egg use egg or glow_egg, a red eye use eye, a note use note). Use a different action in consecutive scenes and use jump_scare for the biggest shock. Use at least 3 DIFFERENT backgrounds and never the same background in 3 scenes in a row (a shop, arena, rooftop, lobby, cave and space exist besides the basic ones). Whenever the words name an animal, thing or feeling, show it with the matching prop (rat, bird, cat, dog, money_bag, coin_stack, trophy, chat, screen, portal, sword, crown, bomb, gem, fire, star, question, exclaim, rocket) and give the characters expressive actions (laugh, angry, think, shrug, dance, facepalm, scared, happy), not just stand or talk.\n" +
-      "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"summary\":\"one sentence: what happened in this story, for continuity\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"cam\":\"push_in\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
+      "STORYBOARD QUALITY (miniature film, not slideshow): build a visible cause-and-effect chain. Each scene must show a new event, choice, consequence, clue or reaction; a new background alone does NOT count. Give the hero a physical objective in the opening, show at least three attempts that change the situation, let the obstacle push back, then stage the reveal and payoff as separate visual beats. Characters must interact: approach, hand over, take, point at, protect, block, chase, help or react to another character; do not place everyone facing the viewer in every shot. Use at least 4 backgrounds, 5 distinct actions, 3 meaningful props and 3 camera types when the scene count allows. Avoid adjacent repeated lead actions and avoid using the same camera more than 3 scenes in a row. Make each prop causally relevant, not decorative. Use wide shots to establish geography, medium shots for interaction, close shots for evidence, over-shoulder for discovery and reaction shots after a reversal. At least one scene must show a visible consequence of the previous scene. The climax must be visually larger or closer than the setup. The final image must pay off the hook or create the next episode question. Give each scene an emotional intention expressed through character action. The final scene must not introduce an unrelated object or location. Stage cause and effect visibly: who does what, to whom, with which object, and what changes because of it. Use at least 3 backgrounds, 4 distinct character actions, 2 meaningful props and 2 camera types across the full story. Do not repeat the lead character's action in adjacent scenes. Use close shots for clues and objects, wide shots to establish places, and reaction shots for reversals. When there are multiple characters, show them affecting or reacting to each other in at least two scenes. The final image must pay off the final line or create the next episode question.\n" +
+      "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap|hair|helmet|pigtails|longhair|bunny}. For every scene choose a background, a camera (choose wide to establish a location, over_shoulder for a character viewpoint, orbit for a reveal, pan_left/pan_right to follow movement, zoom_in for a clue, zoom_out for scale, and shake only for a major impact; do not use push_in for every scene) and what each character on screen does (an action, a position, a movement chosen from none|enter_left|enter_right|exit_left|exit_right|cross_left|cross_right|jump, and a prop that SHOWS the key object of that scene's words: if the words say egg use egg or glow_egg, a red eye use eye, a note use note). Use a different action in consecutive scenes and use jump_scare for the biggest shock. Use at least 3 DIFFERENT backgrounds and never the same background in 3 scenes in a row (a shop, arena, rooftop, lobby, cave and space exist besides the basic ones). Whenever the words name an animal, thing or feeling, show it with the matching prop (rat, bird, cat, dog, money_bag, coin_stack, trophy, chat, screen, portal, sword, crown, bomb, gem, fire, star, question, exclaim, rocket) and give the characters expressive actions (laugh, angry, think, shrug, dance, facepalm, scared, happy), not just stand or talk.\n" +
+      "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"summary\":\"one sentence: what happened in this story, for continuity\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"cam\":\"push_in\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"move\":\"enter_left\",\"prop\":\"none\"}]}]}";
   }
   function parseStory(text, forceChars) {
     var j = jsonOf(text); if (!j || Array.isArray(j) || !root.J.scenes) return null;
@@ -66,6 +68,15 @@
   function judgeRules() {
     return "You are a harsh short-video editor. Pick the ONE hook most likely to stop a stranger scrolling: it must be specific, create a question the viewer needs answered, carry a stake or something impossible, and be 8 words or fewer. Reject calm setups. Reply with ONLY JSON: {\"best\": the number (1 to 6) of the winner, \"hook\": \"the winner, lightly sharpened if it helps\"}.";
   }
+  function storyJudgeRules() {
+    return "You are KHONSHU, a strict but fair editor of short animated stories. Do NOT rewrite the story. Judge the submitted draft as a complete 30/45/60-second mini-film. Score 0-100. A high score requires: an instantly clear hook with a real question or stake; a protagonist who wants something specific; understandable rules and consequences; escalating attempts where each changes the situation; cause-and-effect between scenes; a twist that is prepared by earlier details; a payoff that answers the hook; character choices and natural dialogue; and visuals that actually show the objects/actions named in each scene. Penalize generic narration, random twists, repeated beats, unexplained jumps, filler, and scenes that only change background while characters pose. Return ONLY JSON: {\"score\": number, \"problems\": [up to 5 short concrete problems], \"fixes\": [up to 5 actionable story edits]}. Be honest; do not inflate the score.";
+  }
+  function parseStoryJudge(text) {
+    var j = jsonOf(text); if (!j || Array.isArray(j)) return null;
+    var score = Number(j.score); if (!isFinite(score)) return null;
+    function list(v) { return (Array.isArray(v) ? v : []).map(function(x){ return String(x || "").trim().slice(0, 180); }).filter(Boolean).slice(0, 5); }
+    return { score: Math.max(0, Math.min(100, Math.round(score))), problems: list(j.problems), fixes: list(j.fixes) };
+  }
   // One call now gives the hooks AND the winner (a separate judge call was slow).
   function parsePick(text) { var j = jsonOf(text), list = Array.isArray(j) ? j : (j && j.hooks); if (!Array.isArray(list)) return ""; var hooks = list.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean); var n = Array.isArray(j) ? 1 : Number(j.best); return hooks[(n >= 1 && n <= hooks.length ? n : 1) - 1] || ""; }
   function parseHooks(text) { var j = jsonOf(text); return Array.isArray(j) ? j.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean).slice(0, 8) : []; }
@@ -78,10 +89,11 @@
       "Characters use these names only: colors " + Object.keys(root.J.scenes.COLORS).join(", ") + "; accessory none|hat|glasses|cap|hair|helmet|pigtails|longhair|bunny.\n" +
       "Reply with ONLY JSON: {\"title\":\"series title\",\"premise\":\"2 sentences\",\"world\":\"the world rules in one paragraph\",\"characters\":[{\"id\":\"c1\",\"name\":\"\",\"color\":\"blue\",\"accessory\":\"none\"}],\"episodes\":[{\"n\":1,\"title\":\"under 60 characters\",\"beat\":\"what happens in 2 sentences, ending on the cliffhanger\"}]}";
   }
-  function parseSeries(text) {
-    var j = jsonOf(text); if (!j || Array.isArray(j) || !Array.isArray(j.episodes) || j.episodes.length < 2) return null;
-    var chars = root.J.scenes.chars(j.characters), eps = j.episodes.slice(0, 20).map(function (e, i) { return { n: i + 1, title: String(e && e.title || ("Episode " + (i + 1))).slice(0, 80), beat: String(e && e.beat || "").slice(0, 400), done: false, summary: "", draft: null }; }).filter(function (e) { return e.beat; });
-    if (eps.length < 2) return null;
+  function parseSeries(text, expectedCount) {
+    var j = jsonOf(text); if (!j || Array.isArray(j) || !Array.isArray(j.episodes) || j.episodes.length < 2 || j.episodes.length > 20) return null;
+    if (expectedCount && j.episodes.length !== Number(expectedCount)) return null;
+    var chars = root.J.scenes.chars(j.characters), eps = j.episodes.map(function (e, i) { return { n: i + 1, title: String(e && e.title || ("Episode " + (i + 1))).slice(0, 80), beat: String(e && e.beat || "").slice(0, 400), done: false, summary: "", draft: null }; }).filter(function (e) { return e.beat; });
+    if (eps.length < 2 || (expectedCount && eps.length !== Number(expectedCount))) return null;
     return { id: "s" + Date.now().toString(36), title: String(j.title || "My series").slice(0, 80), premise: String(j.premise || "").slice(0, 500), world: String(j.world || "").slice(0, 700), characters: chars, episodes: eps };
   }
   // Random "sparks" so ideas stop repeating the same obvious stories: each idea must be built from one spark.
@@ -112,18 +124,85 @@
     return j.map(function (x) { return typeof x === "string" ? { idea: x, game: "" } : { idea: String(x && x.idea || "").trim(), game: String(x && x.game || "").trim() }; }).filter(function (x) { return x.idea; }).slice(0, 10);
   }
   function words(s) { return (String(s || "").match(/\S+/g) || []); }
+  // Deterministic draft score for comparing revisions; it is a useful gate, not a substitute for human taste.
+  function quality(s, sec) {
+    var P = plan(sec), text = String(s && s.script || ""), scenes = s && s.story && Array.isArray(s.story.scenes) ? s.story.scenes : [];
+    var sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean), first = sentences[0] || "", wc = words(text).length;
+    var score = 100, issues = [], bgs = {}, acts = {}, cams = {}, props = {}, exact = {}, consecutive = 0, sameCam = 0, missingObjects = 0, dialogue = (text.match(/["“][^"”]{2,90}["”]/g) || []).length;
+    function penalize(points, msg) { score -= points; issues.push(msg); }
+    if (words(first).length > 8) penalize(12, "opening hook is too long");
+    if (wc < P.min || wc > P.max) penalize(18, "spoken length is outside the target");
+    if (sentences.length < 7) penalize(8, "story has too few distinct beats");
+    if (/\b(then i woke up|and then|little did i know|suddenly|thin air|strange sound|creepy feeling)\b/i.test(text)) penalize(8, "uses a familiar filler or shortcut");
+    var tokens = text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" "), bigrams = {};
+    for (var bi = 0; bi < tokens.length - 1; bi++) { var pair = tokens[bi] + " " + tokens[bi + 1]; bigrams[pair] = (bigrams[pair] || 0) + 1; }
+    if (Object.keys(bigrams).some(function(k){ return bigrams[k] >= 3 && k.length > 5; })) penalize(6, "repeats the same phrase too often");
+    if (scenes.length) {
+      var minScenes = P.sec <= 30 ? 9 : P.sec <= 45 ? 13 : 17, maxScenes = P.sec <= 30 ? 11 : P.sec <= 45 ? 16 : 20;
+      if (scenes.length < minScenes || scenes.length > maxScenes) penalize(12, "scene count does not match the video length");
+      scenes.forEach(function(x, i) {
+        bgs[x.bg] = 1; cams[x.cam] = 1;
+        var line = String(x.text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); exact[line] = (exact[line] || 0) + 1;
+        var lead = x.chars && x.chars[0] ? x.chars[0].act : "stand";
+        var sceneProps = {};
+        (x.chars || []).forEach(function(c){ acts[c.act] = 1; if(c.prop && c.prop !== "none") { props[c.prop] = 1; sceneProps[c.prop] = 1; } });
+        var objectRules = [
+          { re: /\b(cat|kitten|pet)\b/i, ok: ["cat","dog"] }, { re: /\b(dog|puppy)\b/i, ok: ["dog"] },
+          { re: /\b(rat|mouse)\b/i, ok: ["rat"] }, { re: /\b(bird)\b/i, ok: ["bird"] },
+          { re: /\b(key)\b/i, ok: ["key"] }, { re: /\b(door|gate)\b/i, ok: ["door"] },
+          { re: /\b(note|letter|message)\b/i, ok: ["note","chat","screen"] }, { re: /\b(phone|texted|text message)\b/i, ok: ["phone","chat","screen"] },
+          { re: /\b(coin|coins|money|cash)\b/i, ok: ["coin","coin_stack","money_bag"] }, { re: /\b(gift|present)\b/i, ok: ["gift"] },
+          { re: /\b(egg)\b/i, ok: ["egg","glow_egg"] }, { re: /\b(clock|timer|countdown)\b/i, ok: ["clock"] },
+          { re: /\b(trophy|prize)\b/i, ok: ["trophy","gem","crown"] }
+        ];
+        objectRules.forEach(function(rule){ if(rule.re.test(x.text) && !rule.ok.some(function(name){ return sceneProps[name]; })) missingObjects++; });
+        if (i && scenes[i-1].chars && scenes[i-1].chars[0] && x.chars && x.chars[0] && scenes[i-1].chars[0].act === lead) consecutive++;
+        if (i && scenes[i-1].cam === x.cam) sameCam++; else sameCam = 0;
+      });
+      if (Object.keys(bgs).length < 4) penalize(8, "visuals need more location variety");
+      if (Object.keys(acts).length < 5) penalize(8, "characters need more distinct actions");
+      if (Object.keys(cams).length < 3) penalize(7, "shot plan needs more camera variety");
+      if (Object.keys(props).length < 3) penalize(5, "story needs more meaningful visual objects");
+      if (missingObjects) penalize(Math.min(18, missingObjects * 4), missingObjects + " story object mention(s) have no matching visible prop in their scene");
+      if (consecutive > Math.floor(scenes.length / 4)) penalize(7, "lead character repeats actions too often");
+      if (Object.keys(exact).some(function(k){ return k && exact[k] > 1; })) penalize(12, "storyboard repeats an identical scene line");
+      if (sameCam > 2) penalize(5, "camera repeats for too many consecutive scenes");
+      if (scenes.length >= 9 && scenes.filter(function(x){ return (x.chars || []).every(function(c){ return c.act === "stand" || c.act === "talk"; }); }).length > scenes.length * 0.45) penalize(8, "too many scenes are static talking poses");
+    }
+    if (dialogue < 2) penalize(3, "add a couple of short character dialogue lines where they improve the story");
+    return { score: Math.max(0, Math.round(score)), issues: issues, metrics: { words: wc, sentences: sentences.length, scenes: scenes.length, backgrounds: Object.keys(bgs).length, actions: Object.keys(acts).length, cameras: Object.keys(cams).length, props: Object.keys(props).length, dialogueLines: dialogue, missingObjectProps: missingObjects } };
+  }
   // Plain-English problems with a script (empty list = fine to voice).
   function check(s, sec) {
     var P = plan(sec), bad = [], t = String((s && s.script) || ""), n = words(t).length, first = (t.split(/(?<=[.!?])\s+/)[0] || "");
     if (n < P.min) bad.push("too short (" + n + " words; it should be about " + P.lo + " to " + P.hi + " for " + P.sec + " seconds)");
     if (n > P.max) bad.push("too long (" + n + " words; over about " + Math.round(n / 2.6) + " seconds, the target is " + P.sec + ")");
-    if (words(first).length > 12) bad.push("the opening line is too long to work as a hook (12 words at most)");
+    if (words(first).length > 8) bad.push("the opening line is too long to work as a hook (8 words at most)");
     if (/\b(suddenly|thin air|little did i know|strange sound|creepy feeling)\b/i.test(t)) bad.push("uses weak filler (suddenly, thin air, strange sound...)");
     if (/#\w/.test(t)) bad.push("hashtags inside the script");
     if (/[\u{1F300}-\u{1FAFF}]/u.test(t)) bad.push("emojis inside the script");
     if (/\[[^\]]*\]|\{[^}]*\}|lorem|TODO|\bINSERT\b/i.test(t)) bad.push("placeholder text");
     if (/\b(roblox (said|announced|confirmed|banned)|true story|this really happened|real story)\b/i.test(t)) bad.push("claims something real or official");
     if (!s || !String(s.title || "").trim()) bad.push("no title");
+    // A valid JSON response is not automatically a good animated story.
+    if (s && s.story && Array.isArray(s.story.scenes)) {
+      var scenes = s.story.scenes, lo = P.sec <= 30 ? 9 : P.sec <= 45 ? 13 : 17, hi = P.sec <= 30 ? 11 : P.sec <= 45 ? 16 : 20;
+      if (scenes.length < lo || scenes.length > hi) bad.push("animated story needs " + lo + " to " + hi + " scenes (got " + scenes.length + ")");
+      var bgs = {}, acts = {}, props = {}, cams = {}, texts = {}, repeats = 0;
+      scenes.forEach(function (x, i) {
+        bgs[x.bg] = 1; cams[x.cam] = 1;
+        var line = String(x.text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); texts[line] = (texts[line] || 0) + 1;
+        (x.chars || []).forEach(function (c) { acts[c.act] = 1; if (c.prop && c.prop !== "none") props[c.prop] = 1; });
+        if (i && scenes[i - 1].chars && x.chars && scenes[i - 1].chars[0] && x.chars[0] && scenes[i - 1].chars[0].act === x.chars[0].act) repeats++;
+      });
+      if (scenes.length >= 6 && Object.keys(bgs).length < 3) bad.push("visual plan needs at least 3 different backgrounds");
+      if (scenes.length >= 6 && Object.keys(acts).length < 4) bad.push("characters need at least 4 different actions, not repeated posing");
+      if (scenes.length >= 6 && Object.keys(cams).length < 2) bad.push("camera plan needs more than one shot type");
+      if (scenes.length >= 6 && repeats > Math.floor(scenes.length / 3)) bad.push("too many consecutive scenes repeat the same character action");
+      if (scenes.length >= 8 && Object.keys(props).length < 2) bad.push("visual plan needs at least 2 meaningful props");
+      if (Object.keys(texts).some(function (k) { return k && texts[k] > 1; })) bad.push("repeats a scene line instead of advancing the story");
+    }
+    if (s && s.story && Array.isArray(s.story.scenes)) quality(s, sec).issues.forEach(function(issue){ if (bad.indexOf(issue) < 0) bad.push(issue); });
     return bad;
   }
   // Caption chunks of at most 4 words, breaking at punctuation first.
@@ -191,6 +270,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { quality: quality, storyJudgeRules: storyJudgeRules, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -38,10 +38,14 @@
       .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
       .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
   }
-  async function getText(url, f) {
-    var go = f || root.fetch, res = await go(url);
-    if (!res.ok) throw new Error("answered " + res.status);
-    return res.text();
+  async function getText(url, f, options) {
+    var go = f || root.fetch, ctl = !options && typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null, res;
+    try {
+      res = await go(url, options || (ctl ? { signal: ctl.signal } : undefined));
+      if (!res.ok) throw new Error("answered " + res.status);
+      return await res.text();
+    } finally { if (timer) clearTimeout(timer); }
   }
   // Page text for one address. Tries the Jina reader first, then a plain-HTML proxy; returns "" when neither works.
   async function readUrl(url, f) {
@@ -69,34 +73,122 @@
     }
     return "";
   }
-  // Result links from a DuckDuckGo results page (as text or HTML). Skips search-engine links and sites that hide pages behind a login.
-  function parseSearchLinks(text, plainOnly) {
-    var out = [], t = String(text || ""), m, re = /uddg=([^&\s)"'<>]+)/g;
-    function add(u) {
-      try { var h = new URL(u).hostname; if (/(duckduckgo|mojeek|brave|bing|google|yahoo)\.(com|org|net)$/i.test(h) || LOGIN_WALL.test(h)) return; } catch (e) { return; }
-      if (out.indexOf(u) < 0) out.push(u);
-    }
-    while (!plainOnly && (m = re.exec(t))) { try { add(decodeURIComponent(m[1])); } catch (e) { /* bad escape */ } }
-    if (!out.length) { var plain = t.match(/https?:\/\/[^\s<>"')\]]+/g) || []; plain.forEach(add); }
-    return out.slice(0, 5);
+  // Search result normalisation. Engines often wrap destinations in redirect URLs or Markdown.
+  var SEARCH_HOSTS = ["duckduckgo.com", "mojeek.com", "brave.com", "bing.com", "google.com", "yahoo.com"];
+  function isSearchHost(host) { host = String(host || "").toLowerCase(); return SEARCH_HOSTS.some(function (x) { return host === x || host.endsWith("." + x); }); }
+  function decodeUrl(s) { s = String(s || ""); for (var i = 0; i < 2; i++) { try { var d = decodeURIComponent(s); if (d === s) break; s = d; } catch (e) { break; } } return s; }
+  function cleanResultUrl(raw) {
+    var u = String(raw || "").replace(/&amp;/g, "&").trim();
+    if (u.slice(0, 2) === "//") u = "https:" + u;
+    u = decodeUrl(u);
+    try {
+      var p = new URL(u);
+      if (p.protocol !== "http:" && p.protocol !== "https:") return "";
+      if (!p.hostname || isSearchHost(p.hostname) || LOGIN_WALL.test(p.hostname)) return "";
+      ["fbclid", "gclid", "mc_cid", "mc_eid", "ref", "ref_src", "source", "srsltid"].forEach(function (k) { p.searchParams.delete(k); });
+      Array.from(p.searchParams.keys()).forEach(function (k) { if (/^utm_/i.test(k)) p.searchParams.delete(k); });
+      p.hash = "";
+      return p.toString().replace(/\/$/, p.pathname === "/" && !p.search ? "/" : "");
+    } catch (e) { return ""; }
   }
-  async function webSearch(query, f) {
-    var q = encodeURIComponent(query), ddg = "https://html.duckduckgo.com/html/?q=" + q;
-    // Several engines and readers in turn: free readers fail often, so one failure must never end the search.
-    var routes = [
-      [ddg, "https://r.jina.ai/" + ddg, "ddg"],
-      [ddg, "https://api.allorigins.win/raw?url=" + encodeURIComponent(ddg), "ddg"],
-      ["https://lite.duckduckgo.com/lite/?q=" + q, "https://api.allorigins.win/raw?url=" + encodeURIComponent("https://lite.duckduckgo.com/lite/?q=" + q), "ddg"],
-      ["https://www.mojeek.com/search?q=" + q, "https://r.jina.ai/https://www.mojeek.com/search?q=" + q, "plain"],
-      ["https://search.brave.com/search?q=" + q, "https://r.jina.ai/https://search.brave.com/search?q=" + q, "plain"]
-    ], tried = [];
-    for (var i = 0; i < routes.length; i++) {
-      var links = [];
-      try { links = parseSearchLinks(await getText(routes[i][1], f), routes[i][2] === "plain"); } catch (e) { links = []; }
-      tried.push(routes[i][1].replace(/^https?:\/\/(r\.jina\.ai\/|api\.allorigins\.win\/raw\?url=)?/, "").slice(0, 30) + ": " + links.length);
-      if (links.length) { webSearch.last = tried; return links; }
+  // Extract destination URLs from DDG redirect links, ordinary anchors, Markdown and reader text.
+  function parseSearchLinks(text, plainOnly) {
+    var out = [], t = String(text || "").replace(/&amp;/g, "&"), m;
+    function add(raw) { var u = cleanResultUrl(raw); if (u && out.indexOf(u) < 0) out.push(u); }
+    if (!plainOnly) {
+      var re = /(?:uddg|url|q)=([^&\s)"'<>]+)/gi;
+      while ((m = re.exec(t))) add(m[1]);
+      var href = /href=["']([^"']+)["']/gi;
+      while ((m = href.exec(t))) add(m[1]);
+      var md = /\]\((https?:\/\/[^\s)]+)\)/gi;
+      while ((m = md.exec(t))) add(m[1]);
     }
-    webSearch.last = tried; return [];
+    var plain = t.match(/https?:\/\/[^\s<>"')\]]+/g) || [];
+    plain.forEach(add);
+    return out.slice(0, 20);
+  }
+  function parseSearchResults(text, engine) {
+    var t = String(text || ""), out = [], seen = {};
+    function add(raw, title, snippet) {
+      var url = cleanResultUrl(raw); if (!url || seen[url]) return;
+      seen[url] = true;
+      out.push({ url: url, title: htmlToText(title || "").slice(0, 180), snippet: htmlToText(snippet || "").slice(0, 420), engine: engine || "web" });
+    }
+    var m, md = /\[([^\]]{2,180})\]\((https?:\/\/[^)\s]+)\)([^\n]*)/gi;
+    while ((m = md.exec(t))) {
+      var tail = m[3] || "", next = t.slice(md.lastIndex).split(/\n/).slice(0, 2).join(" ");
+      add(m[2], m[1], (tail + " " + next).replace(/\[[^\]]*\]\([^)]*\)/g, " "));
+    }
+    var html = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    while ((m = html.exec(t))) {
+      var rest = t.slice(html.lastIndex).replace(/<[^>]*>/g, " ").split(/\n/).slice(0, 2).join(" ");
+      add(m[1], m[2], rest);
+    }
+    parseSearchLinks(t).forEach(function (u) { add(u, "", ""); });
+    return out.slice(0, 20);
+  }
+  function rankSearchResults(results, query) {
+    var terms = String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x.length > 2; });
+    return results.map(function (r, i) {
+      var title = String(r.title || "").toLowerCase(), snippet = String(r.snippet || "").toLowerCase(), url = String(r.url || "").toLowerCase(), score = 0;
+      terms.forEach(function (w) { if (title.indexOf(w) >= 0) score += 6; if (snippet.indexOf(w) >= 0) score += 2; if (url.indexOf(w) >= 0) score += 1; });
+      if (!r.title) score -= 1;
+      if (/\/search|\/tag\/|\/category\//i.test(url)) score -= 2;
+      return { result: r, score: score, index: i };
+    }).sort(function (a, b) { return b.score - a.score || a.index - b.index; }).map(function (x) { return x.result; });
+  }
+  function rankSearchLinks(links, query) {
+    return rankSearchResults(links.map(function (url) { return { url: url }; }), query).map(function (x) { return x.url; });
+  }
+  async function webSearchDetailed(query, f) {
+    query = String(query || "").trim();
+    if (!query) { webSearchDetailed.last = ["empty query"]; return { results: [], diagnostics: ["empty query"] }; }
+    var q = encodeURIComponent(query), ddg = "https://html.duckduckgo.com/html/?q=" + q;
+    // Use independent search engines, with reader fallbacks per engine. One working engine no longer
+    // prevents a second engine from contributing corroborating results.
+    var groups = [
+      { name: "DuckDuckGo", routes: [
+        ["https://r.jina.ai/" + ddg, false],
+        ["https://api.allorigins.win/raw?url=" + encodeURIComponent(ddg), false],
+        ["https://api.allorigins.win/raw?url=" + encodeURIComponent("https://lite.duckduckgo.com/lite/?q=" + q), false]
+      ]},
+      { name: "Mojeek", routes: [["https://r.jina.ai/https://www.mojeek.com/search?q=" + q, true]] },
+      { name: "Brave", routes: [["https://r.jina.ai/https://search.brave.com/search?q=" + q, true]] }
+    ], all = [], tried = [];
+    for (var i = 0; i < groups.length; i++) {
+      var group = groups[i], found = [];
+      for (var j = 0; j < group.routes.length; j++) {
+        try {
+          var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          var timer = ctl ? setTimeout(function () { ctl.abort(); }, 12000) : null, body;
+          try { body = await getText(group.routes[j][0], f, ctl ? { signal: ctl.signal } : undefined); }
+          finally { if (timer) clearTimeout(timer); }
+          found = parseSearchResults(body, group.name);
+          tried.push(group.name + " route " + (j + 1) + ": " + found.length);
+          if (found.length) break;
+        } catch (e) { tried.push(group.name + " route " + (j + 1) + ": " + (e && e.name === "AbortError" ? "timeout" : "failed")); }
+      }
+      found.forEach(function (r) {
+        var prior = all.filter(function (x) { return x.url === r.url; })[0];
+        if (!prior) { r.engines = [group.name]; all.push(r); }
+        else {
+          prior.engines = prior.engines || [prior.engine || "web"];
+          if (prior.engines.indexOf(group.name) < 0) prior.engines.push(group.name);
+          if (!prior.title && r.title) prior.title = r.title;
+          if (!prior.snippet && r.snippet) prior.snippet = r.snippet;
+        }
+      });
+    }
+    webSearchDetailed.last = tried.slice();
+    webSearchDetailed.results = rankSearchResults(all, query).slice(0, 12);
+    return { results: webSearchDetailed.results.slice(), diagnostics: tried.slice() };
+  }
+  // Backwards-compatible URL-only interface for existing callers.
+  async function webSearch(query, f) {
+    var detail = await webSearchDetailed(query, f);
+    webSearch.last = detail.diagnostics.slice();
+    webSearch.results = detail.results.slice();
+    return detail.results.map(function (r) { return r.url; });
   }
 
   // ---------- prompts ----------
@@ -272,7 +364,7 @@
     return { html: html, issues: issues, style: style, repaired: repaired, broken: html ? fatal(html) : [], note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, webSearch: webSearch,
+  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, parseSearchResults: parseSearchResults, rankSearchLinks: rankSearchLinks, rankSearchResults: rankSearchResults, webSearch: webSearch, webSearchDetailed: webSearchDetailed,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

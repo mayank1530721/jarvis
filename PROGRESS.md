@@ -1,5 +1,18 @@
 # Jarvis progress log
 
+## 2026-12-07 — VISION + FRIDAY quality pass (branch `claude/vision-search-upgrade`)
+- Read the Roblox Shorts workflow, Series Planner, episode continuity, VISION research flow, search tools, scene normalisation, 3D renderer, MP4/audio pipeline, and existing tests before editing.
+- Search engine: independent DuckDuckGo/Mojeek/Brave routes with per-engine fallbacks; redirect/tracking cleanup; search-host and login-wall filtering; deduplication; query relevance ranking; route diagnostics. Added `webSearchDetailed` while preserving the existing URL-only `webSearch` interface, so callers do not break. Structured result title, snippet and engine provenance now flow into VISION's Roblox research brief alongside extracted page text.
+- VISION Shorts research: six focused queries, up to ten unique sources, title/snippet/engine/query provenance, page extracts up to 3,000 characters, evidence-only brief with source URLs, six-hour cache (old cache versions are invalidated).
+- FRIDAY/storyboard: hook limit now matches the eight-word craft rule; stronger cause/effect, escalation, original-reveal and payoff instructions; storyboard quality checks now reject insufficient scene counts, too few backgrounds/actions/camera types/props, repeated adjacent actions and repeated scene lines. A repair is accepted only when it reduces validation problems. Series parsing rejects a plan that misses the requested episode count.
+- Cinematography: added orbit, left/right pan, over-the-shoulder and wide shots to the scene vocabulary; implemented these in both the 3D camera and 2D fallback, and taught FRIDAY to choose shots by story beat rather than defaulting to push-ins.
+- Search hardening: detailed results retain titles, snippets and which engines corroborated each URL; VISION research carries this metadata into its source notes. Search now attempts all three independent engines rather than stopping after one returns a large result set, and each search route has a 12-second abort timeout; individual page-reader requests also time out after 10 seconds.
+- Series Planner: parsing now rejects a season that does not contain exactly the requested number of episodes; existing planner, recurring characters and episode-continuity workflow are preserved.
+- Tests added for detailed search metadata/provenance, weak storyboard rejection and exact episode-count validation. The test suite has NOT yet been executed in this environment; GitHub access here is file-level and outbound clone/network access failed. Browser CORS and real search quality also remain unverified.
+- Still outstanding: run `node jarvis-web/tests/logic.test.js` on a machine with the repo, test real browser search routes, inspect generated videos using real model/voice keys, improve visual acting/camera/audio based on the user's two full video references, then decide whether to merge.
+- Release rule: keep this work on its branch; do not merge until tests and real-browser/video checks are satisfactory and the user explicitly says "merge it".
+
+
 Read this first when resuming. Newest work at the top. Update it at the end of every piece of work.
 Repo layout: browser app in `jarvis-web/` (vanilla JS, no build step), `desktop-agent/`, ClipCore bot. Tests: `node jarvis-web/tests/logic.test.js`.
 Release rule: work on a `claude/...` branch, report, wait for the user to say "merge it", then fast-forward `main`.
@@ -129,3 +142,33 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build AM (branch claude/faster-shorts): "not making video / too long"
 - Cause candidates: the voice request had NO timeout (could hang forever); hook step used 2 extra model calls (hooks, then KHONSHU judge). Fixes: voice gives up after 45 s per try with a clear message; hooks + winner in ONE call (2 model calls total for a story); every step shows step N of 2 and a live seconds counter; recording says it runs in real time (takes as long as the video).
 - Still unknown: which step the user saw as too long (needs the on-screen message). Tests: 190.
+
+
+## Build AV (branch claude/vision-search-upgrade): FRIDAY story and animation quality pass
+- FRIDAY's animated-story prompt now treats the output as a miniature film: physical objective, escalating attempts, obstacle pushback, separate reveal/payoff beats, character interaction, purposeful props, varied shot types and visual continuity.
+- Added deterministic story quality scoring for hook length, spoken duration, sentence/phrase repetition, scene count, background/action/camera/prop variety, repeated actions, static talking poses and dialogue. The score compares drafts; it does not claim subjective story quality is solved.
+- FRIDAY now gets up to two bounded editor passes and retains the strongest draft instead of blindly accepting the latest rewrite. KHONSHU independently critiques the complete animated story for hook, motivation, causality, escalation, twist/payoff, dialogue and visual alignment; his concrete notes feed the repair pass.
+- Added character movement cues (enter/exit from either side, cross the frame, jump) to both 2D and Roblox-style 3D renderers. Unsupported movement labels safely fall back to none.
+- Added scene-level narration-to-prop checks so a named key/door/pet/phone/etc. must have a matching drawable prop in that scene; this directly targets the earlier problem of captions describing an object that is not on screen.
+- The Shorts UI now displays the deterministic storyboard score, and video preflight re-cuts edited narration over the storyboard before validating it so the checks match the actual render.
+- Added logic tests for scoring, visible-prop matching and movement normalization. Full Node/browser rendering tests still need to run on a machine with the repo checked out.
+- Open-source renderer review: evaluated MIT-licensed givemotion and browser-based animation editors. Not vendored: givemotion is an HTML-to-video Node/Chrome/ffmpeg pipeline, while this Shorts studio is a self-contained browser canvas/WebCodecs renderer; importing a second rendering stack would add runtime and deployment requirements without solving FRIDAY's story or character-animation gaps. Revisit only if a server/desktop rendering mode is deliberately added.
+
+
+## Build AW: cinematic Roblox animation pass
+- Rebuilt the 3D avatar silhouette with upper/lower arm segments, elbow joints, knee caps, shoes, neck and layered shirt details; head turns now react to look-around/thinking actions.
+- Fixed scene-level jump arcs in the actual 3D avatar rig, added jump-height-aware contact shadows and camera framing that follows the scene's character grouping.
+- Added deterministic ambient particles for forest fireflies, cave/night dust, beach motes and space stars, plus a cinematic grade/vignette pass.
+- Replaced the per-scene dip-to-black with a 240 ms cross-dissolve, rendered through offscreen buffers so adjacent animated shots blend smoothly.
+- Shared the atmosphere and grade pass with 2D and blocky cartoon styles so the finish is consistent across render looks.
+- Kept the pure-canvas engine: no external runtime, GPU dependency or large asset download. The current renderer still uses procedural geometry rather than imported rigged 3D character assets; this is a quality improvement, not a claim of studio-grade character animation.
+- Added source-level logic tests. A real MP4 render and visual review on the target browser are still required before merge.
+
+## Shorts animation reliability pass
+
+- Reduced the per-frame 3D floor projection workload by bounding the visible tile grid (larger tiles, fewer mostly off-screen polygons).
+- Added prop sprite caching: static props are reused; animated props refresh at 8 fps, avoiding a fresh 420x420 canvas allocation/copy for every prop on every rendered frame.
+- Added continuous secondary motion to neutral standing poses (weight shift, breathing/bob, arm sway, leg micro-motion and torso tilt) so quiet dialogue/reaction shots do not look frozen.
+- Added automatic physical blocking when FRIDAY omits movement: scene text can trigger running, jumping, entering or exiting; otherwise a travelling walk is inserted periodically. Explicit non-none movement from the storyboard is preserved.
+- Added regression tests for neutral-pose motion and automatic movement fallback.
+- Verification: changed files were fetched back from the development branch and compared successfully. The full Node test suite and a fresh browser MP4 render have not yet been executed; visual quality and real-device frame rate remain unverified.

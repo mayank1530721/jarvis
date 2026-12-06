@@ -256,6 +256,26 @@ test("a long run of tool calls never produces an empty transcript or loses the t
 
 
 // ---------- understanding how people actually ask ----------
+test("storyboard normalization adds movement when every scene omits it", () => {
+  const draft = J.scenes.normalize({
+    characters: [{ id: "hero", name: "Hero", color: "blue" }],
+    scenes: Array.from({ length: 7 }, (_, i) => ({
+      text: i === 2 ? "The hero runs to the door." : "The hero looks at the strange message.",
+      bg: ["room", "street", "city", "forest", "shop", "night", "rooftop"][i],
+      chars: [{ id: "hero", pos: "center", act: "stand", prop: "none" }]
+    }))
+  });
+  assert.ok(draft.scenes.some(x => x.chars[0].move !== "none"));
+  assert.ok(draft.scenes.some(x => x.chars[0].act === "walk" || x.chars[0].act === "run"));
+  assert.equal(draft.scenes.length, 7);
+});
+test("neutral character poses retain subtle motion instead of freezing", () => {
+  const a = J.scenes._i.pose("stand", 0.2, 0.5);
+  const b = J.scenes._i.pose("stand", 1.1, 0.5);
+  assert.notEqual(a.dx, b.dx);
+  assert.notEqual(a.bob, b.bob);
+  assert.notEqual(a.aL, b.aL);
+});
 test("more ways of asking for an agent are understood, including a job to carry over", () => {
   const c = { pending: null, active: "jarvis" };
   for (const t of ["get ultron", "Grab Ultron please", "hey ultron", "get me ultron", "i need ultron", "pull up ultron", "yo khonshu", "can you get khonshu"])
@@ -1076,12 +1096,47 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const st = J.shorts.parseStory(JSON.stringify({ title: "T", tags: ["a"], characters: [], scenes: [{ text: "Hello there.", bg: "room", chars: [] }, { text: "Bye now.", bg: "beach", chars: [] }] }));
     assert.equal(st.script, "Hello there. Bye now."); assert.equal(st.story.scenes.length, 2);
   });
+  test("2D/blocky renderer shares the atmosphere and cinematic finish pass", () => {
+    const source = J.scenes.drawScene.toString();
+    assert.match(source, /world3d\.atmosphere/);
+    assert.match(source, /world3d\.cinematicGrade/);
+  });
+  test("world3d exposes deterministic atmosphere and cinematic grade passes", () => {
+    assert.equal(typeof J.world3d.atmosphere, "function");
+    assert.equal(typeof J.world3d.cinematicGrade, "function");
+  });
+  test("scene motion names are normalized and character entrances/exits are preserved", () => {
+    const n = J.scenes.normalize({ characters: [{id:"a"}], scenes: [{text:"Enter.", chars:[{id:"a", move:"enter_left"}]}, {text:"Leave.", chars:[{id:"a", move:"exit_right"}]}, {text:"Invalid.", chars:[{id:"a", move:"teleport"}]}] });
+    assert.equal(n.scenes[0].chars[0].move, "enter_left");
+    assert.equal(n.scenes[1].chars[0].move, "exit_right");
+    assert.equal(n.scenes[2].chars[0].move, "none");
+    const jump = J.scenes.normalize({scenes:[{text:"Jump!",chars:[{move:"jump"}]}]});
+    assert.equal(jump.scenes[0].chars[0].move, "jump");
+    assert.match(J.shorts.animatedRules("funny", 30), /movement chosen from none\|enter_left/);
+  });
   test("nfc tag link: only checked values go into the template link", () => {
     const base = "https://nfc.example/t/", ok = J.nfc.linkFor(base, { name: "Cafe X & Co", type: "cafe", city: "Nagpur", wa: "+91 98765 43210", review: "https://g.page/r/abc/review", insta: "@cafex", fb: "https://facebook.com/cafex" });
     const u = new URL(ok.url); assert.equal(u.searchParams.get("name"), "Cafe X & Co"); assert.equal(u.searchParams.get("wa"), "919876543210"); assert.equal(u.searchParams.get("insta"), "https://instagram.com/cafex"); assert.equal(u.searchParams.get("review"), "https://g.page/r/abc/review"); assert.deepEqual(ok.warn, []);
     const bad = J.nfc.linkFor(base + "?x=1", { name: "X", type: "weird", wa: "123", review: "https://evil.example/r", fb: "https://evil.example/f" }), q = new URL(bad.url).searchParams;
     assert.equal(q.get("x"), "1"); assert.equal(q.get("type"), "cafe"); assert.equal(q.get("wa"), null); assert.equal(q.get("review"), null); assert.equal(q.get("fb"), null); assert.ok(bad.warn.length >= 3);
     assert.equal(J.nfc.linkFor("http://insecure.example", { name: "X" }).url, ""); assert.equal(J.nfc.linkFor(base, { name: " " }).url, "");
+  });
+  test("KHONSHU story judge parser clamps scores and safely rejects malformed reviews", () => {
+    const S = J.shorts;
+    assert.deepEqual(S.parseStoryJudge('{"score": 120, "problems":["random twist"], "fixes":["foreshadow it"]}'), { score: 100, problems: ["random twist"], fixes: ["foreshadow it"] });
+    assert.equal(S.parseStoryJudge('{"score": -4}').score, 0);
+    assert.equal(S.parseStoryJudge("not json"), null);
+    assert.match(S.storyJudgeRules(), /cause-and-effect|cause and effect/i);
+  });
+  test("shorts quality scoring detects static storyboards and rewards purposeful visual variety", () => {
+    const S = J.shorts;
+    const weak = { title: "x", script: "The door was open. " + "I walked across the room. ".repeat(30), story: { scenes: Array.from({length:10}, (_,i) => ({ text: "I walked across the room " + i + ".", bg: "street", cam: "push_in", chars: [{id:"c1", act:"talk", prop:"none"}] })) } };
+    const strong = { title: "x", script: "My teammate hid the only key. " + "I tried the gate, but the lock rejected me. ".repeat(6) + '"Run!" Mia shouted. ' + '"Not without you!" I answered.', story: { scenes: Array.from({length:10}, (_,i) => ({ text: "Beat " + i + " changes the plan.", bg: ["street","shop","rooftop","cave","arena"][i%5], cam: ["wide","zoom_in","pan_left","over_shoulder","orbit"][i%5], chars: [{id:"c1", act:["run","point","think","hold_up","happy","sneak"][i%6], prop:["key","note","phone","coin","gift"][i%5]}] })) } };
+    assert.ok(S.quality(weak, 30).score < S.quality(strong, 30).score);
+    assert.ok(S.quality(weak, 30).issues.some(x => /location variety|camera variety|static talking/.test(x)));
+    weak.story.scenes[0].text = "The door was open.";
+    assert.ok(S.quality(weak, 30).issues.some(x => /no matching visible prop/.test(x)));
+    assert.equal(S.quality(strong, 30).metrics.backgrounds, 5);
   });
   test("shorts v2: hooks, judge, filler words and captions that do not end on a dangling word", () => {
     const S = J.shorts;
@@ -1094,6 +1149,15 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.ok(caps.every(c => !/\b(a|an|the|at|of|to|and|but)$/i.test(c.replace(/[.,]/g, ""))), caps.join("|"));
     assert.equal(S.plan(30).hi, 98); assert.ok(J.scenes.PROPS.includes("glow_egg") && J.scenes.ACTS.includes("jump_scare") && J.scenes.CAMS.includes("shake"));
     assert.equal(J.scenes.normalize({ scenes: [{ text: "Hi.", cam: "bogus", chars: [{ prop: "eye" }] }] }).scenes[0].cam, "push_in");
+  });
+  test("shorts: animated quality gate rejects thin, repetitive storyboards", () => {
+    const S = J.shorts, script = "My friend broke the server rule. " + Array.from({ length: 10 }, (_, i) => "The player finds clue number " + (i + 1) + " and changes the plan.").join(" ");
+    const weak = { title: "The rule", script, story: { characters: [{ id: "c1" }], scenes: Array.from({ length: 8 }, (_, i) => ({ text: "Beat " + i, bg: "room", cam: "still", chars: [{ id: "c1", act: "stand", prop: "none" }] })) } };
+    const issues = S.check(weak, 30);
+    assert.ok(issues.some(x => /9 to 11 scenes/.test(x)));
+    assert.ok(issues.some(x => /3 different backgrounds/.test(x)));
+    assert.ok(issues.some(x => /4 different actions/.test(x)));
+    assert.ok(issues.some(x => /meaningful props/.test(x)));
   });
   test("shorts: one call gives the hooks and the winner", () => {
     const S = J.shorts; assert.equal(S.parsePick('{"hooks":["a","b","c"],"best":2}'), "b"); assert.equal(S.parsePick('["x","y"]'), "x"); assert.equal(S.parsePick('{"hooks":["a"],"best":9}'), "a"); assert.equal(S.parsePick("zz"), "");
@@ -1164,6 +1228,27 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   test("build: search links skip search engines and login-walled sites", () => {
     const t = "[a](//duckduckgo.com/l/?uddg=https%3A%2F%2Fbluedoor.example%2F&rut=x) [b](//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.instagram.com%2Fbluedoor) [c](//duckduckgo.com/l/?uddg=https%3A%2F%2Fzomato.example%2Fbluedoor)";
     assert.deepEqual(J.build.parseSearchLinks(t), ["https://bluedoor.example/", "https://zomato.example/bluedoor"]);
+  });
+  test("build: search links normalise redirects, remove tracking and reject search subdomains", () => {
+    const t = 'https://www.google.com/search?q=roblox [a](https://news.example/story?utm_source=search&fbclid=abc) https://news.example/story?utm_source=search';
+    assert.deepEqual(J.build.parseSearchLinks(t), ["https://news.example/story"]);
+  });
+  test("build: search ranking prefers URLs that match the query", () => {
+    const r = J.build.rankSearchLinks(["https://example.com/other", "https://mocafe.in/amravati/menu"], "MoCafe Amravati");
+    assert.equal(r[0], "https://mocafe.in/amravati/menu");
+  });
+  await testAsync("build: detailed multi-engine search keeps titles, snippets and provenance", async () => {
+    const calls = [];
+    const f = async url => { calls.push(url); return { ok: true, text: async () => "[MoCafe official menu](https://mocafe.example/menu)\\nMenu, hours and location for MoCafe Amravati." }; };
+    const d = await J.build.webSearchDetailed("MoCafe Amravati menu", f);
+    assert.ok(d.results.length >= 1);
+    assert.equal(d.results[0].url, "https://mocafe.example/menu");
+    assert.equal(d.results[0].title, "MoCafe official menu");
+    assert.match(d.results[0].snippet, /Menu, hours/);
+    assert.equal(d.results[0].engine, "DuckDuckGo");
+    assert.deepEqual(d.results[0].engines, ["DuckDuckGo", "Mojeek", "Brave"]);
+    assert.ok(d.diagnostics.length >= 3);
+    assert.deepEqual(await J.build.webSearch(" ", f), []);
   });
   test("build: html is extracted from fenced, unfenced and cut-off replies and checked", () => {
     const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"width=device-width\"><style>body{}</style></head><body>" + "x".repeat(1600) + "</body></html>";
@@ -1444,8 +1529,13 @@ test("the vault text shown to the private chat agent is capped: newest entries k
       assert.strictEqual(n.scenes[0].chars[0].prop, "rat");
     });
     test("captions never end on a hyphenated half-phrase", () => { const c = J.shorts.splitCaptions("The five-hundred debt was waiting for the poor little rat today."); assert.ok(c.every(x => !/-[a-z]+$/i.test(x) || x === c[c.length - 1])); });
-    test("3D look is selectable, rule style exists, scene counts for 30 s are 9-11", () => { assert.ok(J.scenes.LOOKS.roblox3d && J.shorts.STYLES.rule); assert.ok(/9 to 11 SCENES/.test(J.shorts.animatedRules("rule", 30))); assert.ok(J.scenes.normalize({ characters: [{ id: "a", accessory: "hair" }], scenes: [{ text: "Hi.", chars: [] }] }).characters[0].accessory === "hair"); });
+    test("3D look and cinematic camera vocabulary are available to FRIDAY", () => { assert.ok(J.scenes.LOOKS.roblox3d && J.shorts.STYLES.rule); assert.ok(/9 to 11 SCENES/.test(J.shorts.animatedRules("rule", 30))); assert.ok(/over_shoulder/.test(J.shorts.animatedRules("rule", 30))); assert.ok(["orbit", "pan_left", "pan_right", "over_shoulder", "wide"].every(x => J.scenes.CAMS.includes(x))); assert.equal(J.scenes.normalize({ characters: [{ id: "a", accessory: "hair" }], scenes: [{ text: "Hi.", cam: "orbit", chars: [] }] }).scenes[0].cam, "orbit"); assert.ok(J.scenes.normalize({ characters: [{ id: "a", accessory: "hair" }], scenes: [{ text: "Hi.", chars: [] }] }).characters[0].accessory === "hair"); });
     test("shorts: idea sparks differ and series rules mention the episode count", () => { const r = J.shorts.ideaRules("emotional"); assert.ok(/SPARKS:\n1\. want:/.test(r)); assert.ok(/exactly 12 episodes/.test(J.shorts.seriesRules(12, 30, "emotional", ""))); });
+    test("series planner rejects a plan that misses the requested episode count", () => {
+      const make = n => JSON.stringify({ title: "A season", premise: "A player wants a prize.", world: "One rule.", characters: [{ id: "c1", name: "Blue", color: "blue" }], episodes: Array.from({ length: n }, (_, i) => ({ n: i + 1, title: "Episode " + (i + 1), beat: "The player makes a choice in episode " + (i + 1) + "." })) });
+      assert.equal(J.shorts.parseSeries(make(9), 10), null);
+      assert.equal(J.shorts.parseSeries(make(10), 10).episodes.length, 10);
+    });
   })();
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
