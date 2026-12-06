@@ -92,7 +92,7 @@
     var out = [], t = String(text || "").replace(/&amp;/g, "&"), m;
     function add(raw) { var u = cleanResultUrl(raw); if (u && out.indexOf(u) < 0) out.push(u); }
     if (!plainOnly) {
-      var re = /(?:uddg|url|q)=([^&\\s)"'<>]+)/gi;
+      var re = /(?:uddg|url|q)=([^&\s)"'<>]+)/gi;
       while ((m = re.exec(t))) add(m[1]);
       var href = /href=["']([^"']+)["']/gi;
       while ((m = href.exec(t))) add(m[1]);
