@@ -9,6 +9,12 @@ Free multi-agent business automation. Businesses: Roblox game (on hold), Roblox 
 Outreach plan: VISION finds cafes with NO website or a DULL website; FRIDAY drafts a message (never wrong; user approves; sends in small daily batches because fully automatic cold DMs risk an Instagram ban); ULTRON builds a sample site. Full scheduler waits for the new laptop.
 Later / not now: sellable product with no API keys for buyers; clip-finder from video audio spikes; leads list (CRM); more free API providers spread across agents (ULTRON=Groq, KHONSHU=Gemini, find better free ones for JARVIS/FRIDAY/VISION).
 
+## Build AO (branch claude/post): FRIDAY posts Shorts via Uplika
+- Shorts studio result area: tick Instagram/YouTube, optional "Post at" time, button "FRIDAY: post via Uplika". Shows caption (description + hashtags) in the approval dialog; then presign -> browser PUT of the video -> complete -> post (`J.uplika.publishVideo`, new `scheduledAt`). Episode marked `posted`. Needs the Uplika key in Settings; accounts connected: instagram coreclips, youtube ClipCore.
+- Uplika video rules: mp4/quicktime only (no webm), IG reel default, YT title required. Recorder prefers H.264 MP4; if the browser records VP9 the dialog warns Instagram may reject it.
+- Tested with mocked Uplika (s36). UNKNOWN: whether the real presigned upload URL allows browser PUT (CORS); error message says so if blocked (fallback: relay).
+- Still manual per video (approval each time). Fully automatic daily posting waits for new laptop.
+
 ## Build AN (branch claude/series): research + series + less cliche
 - VISION now researches (4 searches, reads pages, 12 h cache `jarvis.shortsResearch`) and feeds ideas, scripts and series.
 - New styles: emotional twist (default), pet fantasy, mystery, funny, adventure, scary; originality rule bans ghost/red eye/haunted/egg-with-scary-thing clichés.
