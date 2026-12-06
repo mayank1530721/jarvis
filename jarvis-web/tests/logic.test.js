@@ -1097,7 +1097,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
   });
   test("shorts: animated quality gate rejects thin, repetitive storyboards", () => {
     const S = J.shorts, script = "My friend broke the server rule. " + Array.from({ length: 10 }, (_, i) => "The player finds clue number " + (i + 1) + " and changes the plan.").join(" ");
-    const weak = { title: "The rule", script, story: { characters: [{ id: "c1" }], scenes: Array.from({ length: 4 }, (_, i) => ({ text: "Beat " + i, bg: "room", cam: "still", chars: [{ id: "c1", act: "stand", prop: "none" }] })) } };
+    const weak = { title: "The rule", script, story: { characters: [{ id: "c1" }], scenes: Array.from({ length: 8 }, (_, i) => ({ text: "Beat " + i, bg: "room", cam: "still", chars: [{ id: "c1", act: "stand", prop: "none" }] })) } };
     const issues = S.check(weak, 30);
     assert.ok(issues.some(x => /9 to 11 scenes/.test(x)));
     assert.ok(issues.some(x => /3 different backgrounds/.test(x)));
