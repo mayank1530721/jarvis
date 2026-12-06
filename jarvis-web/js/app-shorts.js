@@ -150,6 +150,16 @@
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
       let s = parse(await agentAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      // Independent editor pass catches story weaknesses that deterministic checks cannot understand.
+      if (s && anim) {
+        try {
+          const review = J.shorts.parseStoryJudge(await agentAsk("khonshu", J.shorts.storyJudgeRules(), JSON.stringify({ topic, title: s.title, script: s.script, characters: s.story.characters, scenes: s.story.scenes })));
+          if (review && review.score < 82) {
+            const notes = review.fixes.concat(review.problems).slice(0, 6);
+            bad.push("KHONSHU story review " + review.score + "/100: " + notes.join("; "));
+          }
+        } catch (e) { console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
+      }
       let bestScore = s && s.story ? J.shorts.quality(s, $("shLen").value).score : (s ? Math.max(0, 100 - bad.length * 12) : 0);
       // Two bounded editor passes: keep the strongest complete draft, never replace it with a weaker rewrite.
       for (let pass = 0; bad.length && pass < 2; pass++) {
