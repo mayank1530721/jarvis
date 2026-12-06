@@ -138,13 +138,13 @@
         var sceneProps = {};
         (x.chars || []).forEach(function(c){ acts[c.act] = 1; if(c.prop && c.prop !== "none") { props[c.prop] = 1; sceneProps[c.prop] = 1; } });
         var objectRules = [
-          { re: /\\b(cat|kitten|pet)\\b/i, ok: ["cat","dog"] }, { re: /\\b(dog|puppy)\\b/i, ok: ["dog"] },
-          { re: /\\b(rat|mouse)\\b/i, ok: ["rat"] }, { re: /\\b(bird)\\b/i, ok: ["bird"] },
-          { re: /\\b(key)\\b/i, ok: ["key"] }, { re: /\\b(door|gate)\\b/i, ok: ["door"] },
-          { re: /\\b(note|letter|message)\\b/i, ok: ["note","chat","screen"] }, { re: /\\b(phone|texted|text message)\\b/i, ok: ["phone","chat","screen"] },
-          { re: /\\b(coin|coins|money|cash)\\b/i, ok: ["coin","coin_stack","money_bag"] }, { re: /\\b(gift|present)\\b/i, ok: ["gift"] },
-          { re: /\\b(egg)\\b/i, ok: ["egg","glow_egg"] }, { re: /\\b(clock|timer|countdown)\\b/i, ok: ["clock"] },
-          { re: /\\b(trophy|prize)\\b/i, ok: ["trophy","gem","crown"] }
+          { re: /\b(cat|kitten|pet)\b/i, ok: ["cat","dog"] }, { re: /\b(dog|puppy)\b/i, ok: ["dog"] },
+          { re: /\b(rat|mouse)\b/i, ok: ["rat"] }, { re: /\b(bird)\b/i, ok: ["bird"] },
+          { re: /\b(key)\b/i, ok: ["key"] }, { re: /\b(door|gate)\b/i, ok: ["door"] },
+          { re: /\b(note|letter|message)\b/i, ok: ["note","chat","screen"] }, { re: /\b(phone|texted|text message)\b/i, ok: ["phone","chat","screen"] },
+          { re: /\b(coin|coins|money|cash)\b/i, ok: ["coin","coin_stack","money_bag"] }, { re: /\b(gift|present)\b/i, ok: ["gift"] },
+          { re: /\b(egg)\b/i, ok: ["egg","glow_egg"] }, { re: /\b(clock|timer|countdown)\b/i, ok: ["clock"] },
+          { re: /\b(trophy|prize)\b/i, ok: ["trophy","gem","crown"] }
         ];
         objectRules.forEach(function(rule){ if(rule.re.test(x.text) && !rule.ok.some(function(name){ return sceneProps[name]; })) missingObjects++; });
         if (i && scenes[i-1].chars && scenes[i-1].chars[0] && x.chars && x.chars[0] && scenes[i-1].chars[0].act === lead) consecutive++;
