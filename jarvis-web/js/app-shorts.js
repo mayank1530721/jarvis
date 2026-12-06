@@ -166,7 +166,8 @@
       if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + (extra.ep.n < extra.series.episodes.length ? "Part " + extra.ep.n + " of " + extra.series.episodes.length + ". Follow for part " + (extra.ep.n + 1) + "!" : "The final part. Thanks for watching the whole story!")).trim(); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
       if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160) });
-      shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + ". You can edit it below." : "Script ready. Edit anything you like, then press Make video.");
+      const qualityNote = anim && s.story ? " Storyboard quality: " + J.shorts.quality(s, $("shLen").value).score + "/100." : "";
+      shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + "." + qualityNote + " You can edit it below." : "Script ready." + qualityNote + " Edit anything you like, then press Make video.");
     } catch (e) { shMsg("Could not write the script: " + e.message); } finally { shortBusy = false; bar(false); }
   }
 
@@ -270,7 +271,7 @@
   }
 
   async function makeVideo() {
-    if (shortBusy) return; const d = readDraft(); const bad = J.shorts.check(d).filter(x => !/too short|too long/.test(x)), look = $("shLook").value;
+    if (shortBusy) return; const d = readDraft(); if (d.story && Array.isArray(d.story.scenes)) d.story.scenes = J.scenes.rescene(d.script, d.story.scenes); const bad = J.shorts.check(d).filter(x => !/too short|too long/.test(x)), look = $("shLook").value;
     if (!d.script) { shMsg("Write or paste a script first."); return; }
     if (look !== "footage" && !d.story) { shMsg("Press Write script first: the cartoon needs the scenes it creates (or choose the own-footage look)."); return; }
     if (bad.length) { shMsg("Fix this first: " + bad.join("; ")); return; }
