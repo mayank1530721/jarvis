@@ -60,8 +60,10 @@
     var cols = GROUND[bg] || GROUND.street, yh = cam.to([0, 0, -2600]);
     var yTop = yh ? yh.y : H * 0.45;
     g.fillStyle = cols[0]; g.fillRect(0, yTop, W, H - yTop);
-    var i, j, TS = 120, plank = bg === "room" || bg === "shop";
-    for (i = -22; i < 22; i++) for (j = -22; j < 4; j++) {
+    var i, j, TS = 180, plank = bg === "room" || bg === "shop";
+    // Keep the visible floor tessellation dense enough for perspective, but avoid
+    // projecting more than a thousand mostly off-screen tiles on every video frame.
+    for (i = -13; i < 13; i++) for (j = -15; j < 4; j++) {
       var x0 = i * TS, z0 = j * TS, zc = z0 + TS; if (zc > camZ - 130) continue;
       if (!plank && (i + j) % 2 === 0) continue;
       var c = [cam.to([x0, 0, z0]), cam.to([x0 + TS, 0, z0]), cam.to([x0 + TS, 0, zc]), cam.to([x0, 0, zc])]; if (!c[0] || !c[1] || !c[2] || !c[3]) continue;
@@ -150,12 +152,17 @@
     }
   }
 
-  // light-weight sprite of a 2D prop, placed in the 3D scene (scaled by distance)
-  var spCv = null;
+  // Cache prop sprites instead of allocating and copying a 420px canvas for every
+  // prop on every frame. Animated props refresh at 8fps; static props are cached once.
+  var propCache = Object.create(null), propCacheOrder = [], animatedProps = { cat:1, dog:1, cup:1, heart:1, ghost:1, glow_egg:1, eye:1, clock:1 };
   function propSprite(name, t) {
-    if (!spCv) { spCv = document.createElement("canvas"); spCv.width = 420; spCv.height = 420; }
-    var g = spCv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 420, 420); S()._i.prop(g, name, 210, 380, 1.5, t);
-    var c = document.createElement("canvas"); c.width = 420; c.height = 420; c.getContext("2d").drawImage(spCv, 0, 0); return c;
+    var frame = animatedProps[name] ? Math.floor(t * 8) : 0, key = name + ":" + frame;
+    if (propCache[key]) return propCache[key];
+    var c = document.createElement("canvas"); c.width = 420; c.height = 420;
+    var g = c.getContext("2d"); S()._i.prop(g, name, 210, 380, 1.5, animatedProps[name] ? frame / 8 : 0);
+    propCache[key] = c; propCacheOrder.push(key);
+    while (propCacheOrder.length > 40) { var expired = propCacheOrder.shift(); delete propCache[expired]; }
+    return c;
   }
 
   function atmosphere(g, W, H, bg, t, intensity) {
