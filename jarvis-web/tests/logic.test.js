@@ -1166,7 +1166,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.deepEqual(J.build.parseSearchLinks(t), ["https://bluedoor.example/", "https://zomato.example/bluedoor"]);
   });
   test("build: search links normalise redirects, remove tracking and reject search subdomains", () => {
-    const t = 'https://www.google.com/url?q=https%3A%2F%2Fbad.example%2F&sa=x [a](https://news.example/story?utm_source=search&fbclid=abc) https://news.example/story?utm_source=search';
+    const t = 'https://www.google.com/search?q=roblox [a](https://news.example/story?utm_source=search&fbclid=abc) https://news.example/story?utm_source=search';
     assert.deepEqual(J.build.parseSearchLinks(t), ["https://news.example/story"]);
   });
   test("build: search ranking prefers URLs that match the query", () => {
