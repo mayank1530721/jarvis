@@ -54,7 +54,7 @@
         try {
           const body = String(await J.build.readUrl(source.url) || "").trim();
           if (body.length <= 100) return "";
-          return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + (source.title || "not supplied") + "\nSEARCH SNIPPET: " + (source.snippet || "not supplied") + "\nFOUND BY: " + source.engine + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3000);
+          return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + (source.title || "not supplied") + "\nSEARCH SNIPPET: " + (source.snippet || "not supplied") + "\nFOUND BY: " + (source.engines || [source.engine]).join(", ") + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3000);
         } catch (e) { return ""; }
       }));
       const notes = pages.filter(Boolean).join("\n\n---\n\n");
