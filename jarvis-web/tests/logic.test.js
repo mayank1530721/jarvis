@@ -1191,7 +1191,8 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(d.results[0].title, "MoCafe official menu");
     assert.match(d.results[0].snippet, /Menu, hours/);
     assert.equal(d.results[0].engine, "DuckDuckGo");
-    assert.ok(d.diagnostics.length >= 2);
+    assert.deepEqual(d.results[0].engines, ["DuckDuckGo", "Mojeek", "Brave"]);
+    assert.ok(d.diagnostics.length >= 3);
     assert.deepEqual(await J.build.webSearch(" ", f), []);
   });
   test("build: html is extracted from fenced, unfenced and cut-off replies and checked", () => {
