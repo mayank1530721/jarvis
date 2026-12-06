@@ -147,7 +147,7 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build AV (branch claude/vision-search-upgrade): FRIDAY story and animation quality pass
 - FRIDAY's animated-story prompt now treats the output as a miniature film: physical objective, escalating attempts, obstacle pushback, separate reveal/payoff beats, character interaction, purposeful props, varied shot types and visual continuity.
 - Added deterministic story quality scoring for hook length, spoken duration, sentence/phrase repetition, scene count, background/action/camera/prop variety, repeated actions, static talking poses and dialogue. The score compares drafts; it does not claim subjective story quality is solved.
-- FRIDAY now gets up to two bounded editor passes and retains the strongest draft instead of blindly accepting the latest rewrite.
+- FRIDAY now gets up to two bounded editor passes and retains the strongest draft instead of blindly accepting the latest rewrite. KHONSHU independently critiques the complete animated story for hook, motivation, causality, escalation, twist/payoff, dialogue and visual alignment; his concrete notes feed the repair pass.
 - Added character movement cues (enter/exit from either side, cross the frame, jump) to both 2D and Roblox-style 3D renderers. Unsupported movement labels safely fall back to none.
 - Added scene-level narration-to-prop checks so a named key/door/pet/phone/etc. must have a matching drawable prop in that scene; this directly targets the earlier problem of captions describing an object that is not on screen.
 - The Shorts UI now displays the deterministic storyboard score, and video preflight re-cuts edited narration over the storyboard before validating it so the checks match the actual render.
