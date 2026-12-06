@@ -1,5 +1,14 @@
 # Jarvis progress log
 
+## 2026-12-07 — VISION search upgrade (branch `claude/vision-search-upgrade`)
+- Read the Roblox Shorts workflow, series planner, episode continuity, VISION research flow, search tools, scene normalisation, 3D renderer, MP4/audio pipeline, and existing tests before editing.
+- Search findings: the free web search used DDG/Mojeek/Brave through reader proxies but stopped at the first route returning links; URL filtering missed search-engine subdomains; results were URL-only and had no useful query relevance ranking.
+- Changes on this branch: aggregate results from independent engines with per-engine fallbacks; normalise redirect URLs, remove tracking parameters, reject search-engine/login-wall links and deduplicate; rank returned URLs by query terms; expose route diagnostics. VISION's Roblox research now runs six focused queries, gathers up to ten pages, asks VISION for an evidence-based production brief, and refreshes its cache every six hours. Updated the VISION tool guidance and added parser/ranking tests.
+- Not yet done: richer title/snippet extraction, script/dialogue quality upgrade, series-plan validation, scene/action validation, improved character performance/audio and more cinematic direction.
+- Tests: test cases added/updated, but the full Node test suite has not yet been run in this environment. Do not merge until it passes and browser CORS/search behaviour is checked.
+- Release rule: keep this work on its branch; wait for the user to say "merge it" before merging.
+
+
 Read this first when resuming. Newest work at the top. Update it at the end of every piece of work.
 Repo layout: browser app in `jarvis-web/` (vanilla JS, no build step), `desktop-agent/`, ClipCore bot. Tests: `node jarvis-web/tests/logic.test.js`.
 Release rule: work on a `claude/...` branch, report, wait for the user to say "merge it", then fast-forward `main`.
