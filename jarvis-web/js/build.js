@@ -38,8 +38,8 @@
       .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
       .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
   }
-  async function getText(url, f) {
-    var go = f || root.fetch, res = await go(url);
+  async function getText(url, f, options) {
+    var go = f || root.fetch, res = await go(url, options);
     if (!res.ok) throw new Error("answered " + res.status);
     return res.text();
   }
@@ -155,11 +155,14 @@
       var group = groups[i], found = [];
       for (var j = 0; j < group.routes.length; j++) {
         try {
-          var body = await getText(group.routes[j][0], f);
+          var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          var timer = ctl ? setTimeout(function () { ctl.abort(); }, 12000) : null, body;
+          try { body = await getText(group.routes[j][0], f, ctl ? { signal: ctl.signal } : undefined); }
+          finally { if (timer) clearTimeout(timer); }
           found = parseSearchResults(body, group.name);
           tried.push(group.name + " route " + (j + 1) + ": " + found.length);
           if (found.length) break;
-        } catch (e) { tried.push(group.name + " route " + (j + 1) + ": failed"); }
+        } catch (e) { tried.push(group.name + " route " + (j + 1) + ": " + (e && e.name === "AbortError" ? "timeout" : "failed")); }
       }
       found.forEach(function (r) {
         var prior = all.filter(function (x) { return x.url === r.url; })[0];
