@@ -5,7 +5,7 @@
   var BGS = ["street", "room", "forest", "school", "city", "night", "beach", "haunted", "shop", "arena", "rooftop", "lobby", "cave", "space"];
   var BG_ALT = { street: ["city", "shop", "rooftop"], room: ["shop", "lobby", "night"], forest: ["cave", "beach", "street"], school: ["street", "arena", "lobby"], city: ["rooftop", "street", "shop"], night: ["rooftop", "space", "cave"], beach: ["forest", "street", "rooftop"], haunted: ["cave", "night", "room"], shop: ["street", "room", "city"], arena: ["lobby", "city", "space"], rooftop: ["city", "night", "arena"], lobby: ["arena", "space", "room"], cave: ["forest", "haunted", "night"], space: ["lobby", "night", "arena"] };
   var ACTS = ["stand", "talk", "walk", "run", "wave", "scared", "sad", "happy", "fall", "hold_up", "point", "sleep", "sneak", "jump_scare", "look_around", "shrug", "laugh", "angry", "think", "dance", "facepalm"];
-  var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still"];
+  var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still", "orbit", "pan_left", "pan_right", "over_shoulder", "wide"];
   var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket"];
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4", lavender: "#c9b6f2", mint: "#a8e6cf", peach: "#ffc2a2", babyblue: "#a5d8ff", cream: "#fff1d6", pastelpink: "#ffc2d9" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
@@ -290,10 +290,15 @@
   function drawScene(g, W, H, look, story, scene, t, p, lt) {
     lt = lt == null ? t : lt;
     if (look === "roblox3d" && J.world3d && typeof document !== "undefined") { J.world3d.drawScene(g, W, H, story, scene, t, p, lt); return; }
-    var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0;
+    var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0, tilt = 0;
     if (cam === "push_in") z = 1 + 0.06 * p; else if (cam === "zoom_in") z = 1 + 0.16 * Math.min(1, lt / 1.2); else if (cam === "zoom_out") z = 1.16 - 0.16 * Math.min(1, lt / 1.2);
     else if (cam === "shake") { z = 1.04; sx = Math.sin(t * 61) * 7; sy = Math.cos(t * 53) * 7; }
-    g.save(); g.translate(W / 2 + sx, H * 0.45 + sy); if (look === "blocky") { g.rotate(Math.sin(t * 0.7) * 0.012); z *= 1.03; } g.scale(z, z); g.translate(-W / 2, -H * 0.45);
+    else if (cam === "pan_left") sx = Math.sin(p * Math.PI) * 44;
+    else if (cam === "pan_right") sx = -Math.sin(p * Math.PI) * 44;
+    else if (cam === "orbit") { z = 1.08; tilt = Math.sin(p * Math.PI) * 0.045; }
+    else if (cam === "over_shoulder") z = 1.18;
+    else if (cam === "wide") z = 0.88;
+    g.save(); g.translate(W / 2 + sx, H * 0.45 + sy); if (look === "blocky") { g.rotate(Math.sin(t * 0.7) * 0.012); z *= 1.03; } g.rotate(tilt); g.scale(z, z); g.translate(-W / 2, -H * 0.45);
     background(g, W, H, scene.bg, t); if (look === "blocky") floor3d(g, W, H, t);
     var gy = H * GROUND, n = scene.chars.length, ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
     scene.chars.forEach(function (a, i) {
