@@ -1083,6 +1083,14 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(q.get("x"), "1"); assert.equal(q.get("type"), "cafe"); assert.equal(q.get("wa"), null); assert.equal(q.get("review"), null); assert.equal(q.get("fb"), null); assert.ok(bad.warn.length >= 3);
     assert.equal(J.nfc.linkFor("http://insecure.example", { name: "X" }).url, ""); assert.equal(J.nfc.linkFor(base, { name: " " }).url, "");
   });
+  test("shorts quality scoring detects static storyboards and rewards purposeful visual variety", () => {
+    const S = J.shorts;
+    const weak = { title: "x", script: "The door was open. " + "I walked across the room. ".repeat(30), story: { scenes: Array.from({length:10}, (_,i) => ({ text: "I walked across the room " + i + ".", bg: "street", cam: "push_in", chars: [{id:"c1", act:"talk", prop:"none"}] })) } };
+    const strong = { title: "x", script: "My teammate hid the only key. " + "I tried the gate, but the lock rejected me. ".repeat(6) + '"Run!" Mia shouted. ' + '"Not without you!" I answered.', story: { scenes: Array.from({length:10}, (_,i) => ({ text: "Beat " + i + " changes the plan.", bg: ["street","shop","rooftop","cave","arena"][i%5], cam: ["wide","zoom_in","pan_left","over_shoulder","orbit"][i%5], chars: [{id:"c1", act:["run","point","think","hold_up","happy","sneak"][i%6], prop:["key","note","phone","coin","gift"][i%5]}] })) } };
+    assert.ok(S.quality(weak, 30).score < S.quality(strong, 30).score);
+    assert.ok(S.quality(weak, 30).issues.some(x => /location variety|camera variety|static talking/.test(x)));
+    assert.equal(S.quality(strong, 30).metrics.backgrounds, 5);
+  });
   test("shorts v2: hooks, judge, filler words and captions that do not end on a dangling word", () => {
     const S = J.shorts;
     assert.deepEqual(S.parseHooks('["a","b",{"hook":"c"}]'), ["a", "b", "c"]); assert.deepEqual(S.parseHooks("nope"), []);
