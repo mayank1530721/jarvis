@@ -257,7 +257,7 @@
     web_search: async ({ query }) => {
       const detail = await J.build.webSearchDetailed(String(query || "")), results = detail.results || [];
       logActivity("Web search: " + query, S.acting || S.agent);
-      return results.length ? results.map((r, i) => (i + 1) + ". " + (r.title || "Untitled result") + "\\nURL: " + r.url + (r.snippet ? "\\nSnippet: " + r.snippet : "") + "\\nFound by: " + (r.engines || [r.engine || "web"]).join(", ")).join("\\n\\n") + "\\nSearch routes: " + (detail.diagnostics || []).join("; ") + "\\nRead several relevant sources with web_read and compare them." : "The web search returned nothing (the free search readers may be busy). Try a different, more specific query, or say plainly that you could not find it.";
+      return results.length ? results.map((r, i) => (i + 1) + ". " + (r.title || "Untitled result") + "\nURL: " + r.url + (r.snippet ? "\nSnippet: " + r.snippet : "") + "\nFound by: " + (r.engines || [r.engine || "web"]).join(", ")).join("\n\n") + "\nSearch routes: " + (detail.diagnostics || []).join("; ") + "\nRead several relevant sources with web_read and compare them." : "The web search returned nothing (the free search readers may be busy). Try a different, more specific query, or say plainly that you could not find it.";
     },
     leads_list: async ({ status }) => {
       const l = J.leads.list(status || "all").slice(0, 40);
