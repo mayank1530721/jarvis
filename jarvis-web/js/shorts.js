@@ -42,13 +42,14 @@
   }
   function writerRules(style, sec, ctx) {
     return ctxBlock(ctx) + "You write voice-over scripts for faceless YouTube Shorts about Roblox. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
-      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 12 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
+      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 8 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
       "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"summary\": \"one sentence: what happened in this story, for continuity\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
   }
   function animatedRules(style, sec, ctx) {
     return ctxBlock(ctx) + "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
       CRAFT + "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "9 to 11" : plan(sec).sec <= 45 ? "13 to 16" : "17 to 20") + " SCENES (each one a new shot of about 3 seconds; one short sentence or two per scene). Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
       "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
+      "STORYBOARD QUALITY: every scene must change the situation or reveal a new clue; never repeat narration in a new background. Stage cause and effect visibly: who does what, to whom, with which object, and what changes because of it. Use at least 3 backgrounds, 4 distinct character actions, 2 meaningful props and 2 camera types across the full story. Do not repeat the lead character's action in adjacent scenes. Use close shots for clues and objects, wide shots to establish places, and reaction shots for reversals. When there are multiple characters, show them affecting or reacting to each other in at least two scenes. The final image must pay off the final line or create the next episode question.\n" +
       "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap|hair|helmet|pigtails|longhair|bunny}. For every scene choose a background, a camera (use shake or zoom_in for scary or shocking moments, push_in otherwise) and what each character on screen does (an action, a position, and a prop that SHOWS the key object of that scene's words: if the words say egg use egg or glow_egg, a red eye use eye, a note use note). Use a different action in consecutive scenes and use jump_scare for the biggest shock. Use at least 3 DIFFERENT backgrounds and never the same background in 3 scenes in a row (a shop, arena, rooftop, lobby, cave and space exist besides the basic ones). Whenever the words name an animal, thing or feeling, show it with the matching prop (rat, bird, cat, dog, money_bag, coin_stack, trophy, chat, screen, portal, sword, crown, bomb, gem, fire, star, question, exclaim, rocket) and give the characters expressive actions (laugh, angry, think, shrug, dance, facepalm, scared, happy), not just stand or talk.\n" +
       "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"summary\":\"one sentence: what happened in this story, for continuity\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"cam\":\"push_in\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
   }
@@ -117,13 +118,31 @@
     var P = plan(sec), bad = [], t = String((s && s.script) || ""), n = words(t).length, first = (t.split(/(?<=[.!?])\s+/)[0] || "");
     if (n < P.min) bad.push("too short (" + n + " words; it should be about " + P.lo + " to " + P.hi + " for " + P.sec + " seconds)");
     if (n > P.max) bad.push("too long (" + n + " words; over about " + Math.round(n / 2.6) + " seconds, the target is " + P.sec + ")");
-    if (words(first).length > 12) bad.push("the opening line is too long to work as a hook (12 words at most)");
+    if (words(first).length > 8) bad.push("the opening line is too long to work as a hook (8 words at most)");
     if (/\b(suddenly|thin air|little did i know|strange sound|creepy feeling)\b/i.test(t)) bad.push("uses weak filler (suddenly, thin air, strange sound...)");
     if (/#\w/.test(t)) bad.push("hashtags inside the script");
     if (/[\u{1F300}-\u{1FAFF}]/u.test(t)) bad.push("emojis inside the script");
     if (/\[[^\]]*\]|\{[^}]*\}|lorem|TODO|\bINSERT\b/i.test(t)) bad.push("placeholder text");
     if (/\b(roblox (said|announced|confirmed|banned)|true story|this really happened|real story)\b/i.test(t)) bad.push("claims something real or official");
     if (!s || !String(s.title || "").trim()) bad.push("no title");
+    // A valid JSON response is not automatically a good animated story.
+    if (s && s.story && Array.isArray(s.story.scenes)) {
+      var scenes = s.story.scenes, lo = P.sec <= 30 ? 9 : P.sec <= 45 ? 13 : 17, hi = P.sec <= 30 ? 11 : P.sec <= 45 ? 16 : 20;
+      if (scenes.length < lo || scenes.length > hi) bad.push("animated story needs " + lo + " to " + hi + " scenes (got " + scenes.length + ")");
+      var bgs = {}, acts = {}, props = {}, cams = {}, texts = {}, repeats = 0;
+      scenes.forEach(function (x, i) {
+        bgs[x.bg] = 1; cams[x.cam] = 1;
+        var line = String(x.text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); texts[line] = (texts[line] || 0) + 1;
+        (x.chars || []).forEach(function (c) { acts[c.act] = 1; if (c.prop && c.prop !== "none") props[c.prop] = 1; });
+        if (i && scenes[i - 1].chars && x.chars && scenes[i - 1].chars[0] && x.chars[0] && scenes[i - 1].chars[0].act === x.chars[0].act) repeats++;
+      });
+      if (scenes.length >= 6 && Object.keys(bgs).length < 3) bad.push("visual plan needs at least 3 different backgrounds");
+      if (scenes.length >= 6 && Object.keys(acts).length < 4) bad.push("characters need at least 4 different actions, not repeated posing");
+      if (scenes.length >= 6 && Object.keys(cams).length < 2) bad.push("camera plan needs more than one shot type");
+      if (scenes.length >= 6 && repeats > Math.floor(scenes.length / 3)) bad.push("too many consecutive scenes repeat the same character action");
+      if (scenes.length >= 8 && Object.keys(props).length < 2) bad.push("visual plan needs at least 2 meaningful props");
+      if (Object.keys(texts).some(function (k) { return k && texts[k] > 1; })) bad.push("repeats a scene line instead of advancing the story");
+    }
     return bad;
   }
   // Caption chunks of at most 4 words, breaking at punctuation first.
