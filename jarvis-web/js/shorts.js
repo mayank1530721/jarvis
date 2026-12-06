@@ -118,13 +118,13 @@
   // Deterministic draft score for comparing revisions; it is a useful gate, not a substitute for human taste.
   function quality(s, sec) {
     var P = plan(sec), text = String(s && s.script || ""), scenes = s && s.story && Array.isArray(s.story.scenes) ? s.story.scenes : [];
-    var sentences = text.split(/(?<=[.!?])\\s+/).filter(Boolean), first = sentences[0] || "", wc = words(text).length;
+    var sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean), first = sentences[0] || "", wc = words(text).length;
     var score = 100, issues = [], bgs = {}, acts = {}, cams = {}, props = {}, exact = {}, consecutive = 0, sameCam = 0, dialogue = (text.match(/["“][^"”]{2,90}["”]/g) || []).length;
     function penalize(points, msg) { score -= points; issues.push(msg); }
     if (words(first).length > 8) penalize(12, "opening hook is too long");
     if (wc < P.min || wc > P.max) penalize(18, "spoken length is outside the target");
     if (sentences.length < 7) penalize(8, "story has too few distinct beats");
-    if (/\b(then i woke up|and then|little did i know|suddenly|thin air|strange sound|creepy feeling)\\b/i.test(text)) penalize(8, "uses a familiar filler or shortcut");
+    if (/\b(then i woke up|and then|little did i know|suddenly|thin air|strange sound|creepy feeling)\b/i.test(text)) penalize(8, "uses a familiar filler or shortcut");
     var tokens = text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" "), bigrams = {};
     for (var bi = 0; bi < tokens.length - 1; bi++) { var pair = tokens[bi] + " " + tokens[bi + 1]; bigrams[pair] = (bigrams[pair] || 0) + 1; }
     if (Object.keys(bigrams).some(function(k){ return bigrams[k] >= 3 && k.length > 5; })) penalize(6, "repeats the same phrase too often");
