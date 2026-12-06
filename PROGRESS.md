@@ -1,12 +1,14 @@
 # Jarvis progress log
 
-## 2026-12-07 — VISION search upgrade (branch `claude/vision-search-upgrade`)
-- Read the Roblox Shorts workflow, series planner, episode continuity, VISION research flow, search tools, scene normalisation, 3D renderer, MP4/audio pipeline, and existing tests before editing.
-- Search findings: the free web search used DDG/Mojeek/Brave through reader proxies but stopped at the first route returning links; URL filtering missed search-engine subdomains; results were URL-only and had no useful query relevance ranking.
-- Changes on this branch: aggregate results from independent engines with per-engine fallbacks; normalise redirect URLs, remove tracking parameters, reject search-engine/login-wall links and deduplicate; rank returned URLs by query terms; expose route diagnostics. VISION's Roblox research now runs six focused queries, gathers up to ten pages, asks VISION for an evidence-based production brief, and refreshes its cache every six hours. Updated the VISION tool guidance and added parser/ranking tests.
-- Not yet done: richer title/snippet extraction, script/dialogue quality upgrade, series-plan validation, scene/action validation, improved character performance/audio and more cinematic direction.
-- Tests: test cases added/updated, but the full Node test suite has not yet been run in this environment. Do not merge until it passes and browser CORS/search behaviour is checked.
-- Release rule: keep this work on its branch; wait for the user to say "merge it" before merging.
+## 2026-12-07 — VISION + FRIDAY quality pass (branch `claude/vision-search-upgrade`)
+- Read the Roblox Shorts workflow, Series Planner, episode continuity, VISION research flow, search tools, scene normalisation, 3D renderer, MP4/audio pipeline, and existing tests before editing.
+- Search engine: independent DuckDuckGo/Mojeek/Brave routes with per-engine fallbacks; redirect/tracking cleanup; search-host and login-wall filtering; deduplication; query relevance ranking; route diagnostics. Added `webSearchDetailed` while preserving the existing URL-only `webSearch` interface, so callers do not break. Structured result title, snippet and engine provenance now flow into VISION's Roblox research brief alongside extracted page text.
+- VISION Shorts research: six focused queries, up to ten unique sources, title/snippet/engine/query provenance, page extracts up to 3,000 characters, evidence-only brief with source URLs, six-hour cache.
+- FRIDAY/storyboard: hook limit now matches the eight-word craft rule; stronger cause/effect, escalation, original-reveal and payoff instructions; storyboard quality checks now reject insufficient scene counts, too few backgrounds/actions/camera types/props, repeated adjacent actions and repeated scene lines. A repair is accepted only when it reduces validation problems.
+- Series Planner: parsing now rejects a season that does not contain exactly the requested number of episodes; existing planner, recurring characters and episode-continuity workflow are preserved.
+- Tests added for detailed search metadata/provenance, weak storyboard rejection and exact episode-count validation. The test suite has NOT yet been executed in this environment; GitHub access here is file-level and outbound clone/network access failed. Browser CORS and real search quality also remain unverified.
+- Still outstanding: run `node jarvis-web/tests/logic.test.js` on a machine with the repo, test real browser search routes, inspect generated videos using real model/voice keys, improve visual acting/camera/audio based on the user's two full video references, then decide whether to merge.
+- Release rule: keep this work on its branch; do not merge until tests and real-browser/video checks are satisfactory and the user explicitly says "merge it".
 
 
 Read this first when resuming. Newest work at the top. Update it at the end of every piece of work.
