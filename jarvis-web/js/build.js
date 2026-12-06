@@ -161,8 +161,16 @@
           if (found.length) break;
         } catch (e) { tried.push(group.name + " route " + (j + 1) + ": failed"); }
       }
-      found.forEach(function (r) { if (!all.some(function (x) { return x.url === r.url; })) all.push(r); });
-      if (all.length >= 15) break;
+      found.forEach(function (r) {
+        var prior = all.filter(function (x) { return x.url === r.url; })[0];
+        if (!prior) { r.engines = [group.name]; all.push(r); }
+        else {
+          prior.engines = prior.engines || [prior.engine || "web"];
+          if (prior.engines.indexOf(group.name) < 0) prior.engines.push(group.name);
+          if (!prior.title && r.title) prior.title = r.title;
+          if (!prior.snippet && r.snippet) prior.snippet = r.snippet;
+        }
+      });
     }
     webSearchDetailed.last = tried.slice();
     webSearchDetailed.results = rankSearchResults(all, query).slice(0, 12);
