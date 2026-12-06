@@ -136,9 +136,9 @@
   function rankSearchLinks(links, query) {
     return rankSearchResults(links.map(function (url) { return { url: url }; }), query).map(function (x) { return x.url; });
   }
-  async function webSearch(query, f) {
+  async function webSearchDetailed(query, f) {
     query = String(query || "").trim();
-    if (!query) { webSearch.last = ["empty query"]; return []; }
+    if (!query) { webSearchDetailed.last = ["empty query"]; return { results: [], diagnostics: ["empty query"] }; }
     var q = encodeURIComponent(query), ddg = "https://html.duckduckgo.com/html/?q=" + q;
     // Use independent search engines, with reader fallbacks per engine. One working engine no longer
     // prevents a second engine from contributing corroborating results.
@@ -164,9 +164,16 @@
       found.forEach(function (r) { if (!all.some(function (x) { return x.url === r.url; })) all.push(r); });
       if (all.length >= 15) break;
     }
-    webSearch.last = tried;
-    webSearch.results = rankSearchResults(all, query).slice(0, 12);
-    return webSearch.results.map(function (r) { return r.url; });
+    webSearchDetailed.last = tried.slice();
+    webSearchDetailed.results = rankSearchResults(all, query).slice(0, 12);
+    return { results: webSearchDetailed.results.slice(), diagnostics: tried.slice() };
+  }
+  // Backwards-compatible URL-only interface for existing callers.
+  async function webSearch(query, f) {
+    var detail = await webSearchDetailed(query, f);
+    webSearch.last = detail.diagnostics.slice();
+    webSearch.results = detail.results.slice();
+    return detail.results.map(function (r) { return r.url; });
   }
 
   // ---------- prompts ----------
@@ -342,7 +349,7 @@
     return { html: html, issues: issues, style: style, repaired: repaired, broken: html ? fatal(html) : [], note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, parseSearchResults: parseSearchResults, rankSearchLinks: rankSearchLinks, rankSearchResults: rankSearchResults, webSearch: webSearch,
+  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, parseSearchResults: parseSearchResults, rankSearchLinks: rankSearchLinks, rankSearchResults: rankSearchResults, webSearch: webSearch, webSearchDetailed: webSearchDetailed,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
