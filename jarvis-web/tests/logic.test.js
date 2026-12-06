@@ -1076,6 +1076,10 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const st = J.shorts.parseStory(JSON.stringify({ title: "T", tags: ["a"], characters: [], scenes: [{ text: "Hello there.", bg: "room", chars: [] }, { text: "Bye now.", bg: "beach", chars: [] }] }));
     assert.equal(st.script, "Hello there. Bye now."); assert.equal(st.story.scenes.length, 2);
   });
+  test("world3d exposes deterministic atmosphere and cinematic grade passes", () => {
+    assert.equal(typeof J.world3d.atmosphere, "function");
+    assert.equal(typeof J.world3d.cinematicGrade, "function");
+  });
   test("scene motion names are normalized and character entrances/exits are preserved", () => {
     const n = J.scenes.normalize({ characters: [{id:"a"}], scenes: [{text:"Enter.", chars:[{id:"a", move:"enter_left"}]}, {text:"Leave.", chars:[{id:"a", move:"exit_right"}]}, {text:"Invalid.", chars:[{id:"a", move:"teleport"}]}] });
     assert.equal(n.scenes[0].chars[0].move, "enter_left");
