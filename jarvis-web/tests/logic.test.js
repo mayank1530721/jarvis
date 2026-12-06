@@ -1095,6 +1095,14 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(S.plan(30).hi, 98); assert.ok(J.scenes.PROPS.includes("glow_egg") && J.scenes.ACTS.includes("jump_scare") && J.scenes.CAMS.includes("shake"));
     assert.equal(J.scenes.normalize({ scenes: [{ text: "Hi.", cam: "bogus", chars: [{ prop: "eye" }] }] }).scenes[0].cam, "push_in");
   });
+  test("shorts: one call gives the hooks and the winner", () => {
+    const S = J.shorts; assert.equal(S.parsePick('{"hooks":["a","b","c"],"best":2}'), "b"); assert.equal(S.parsePick('["x","y"]'), "x"); assert.equal(S.parsePick('{"hooks":["a"],"best":9}'), "a"); assert.equal(S.parsePick("zz"), "");
+  });
+  await testAsync("shorts voice gives up with a clear message when the service hangs", async () => {
+    const f = (u, o) => new Promise((res, rej) => { if (o && o.signal) o.signal.addEventListener("abort", () => { const e = new Error("aborted"); e.name = "AbortError"; rej(e); }); });
+    const realTimeout = globalThis.setTimeout; globalThis.setTimeout = (fn, ms) => realTimeout(fn, ms === 45000 ? 5 : ms);
+    try { await assert.rejects(() => J.shorts.speak("k", "hi", "Puck", "", f), /longer than 45 seconds/); } finally { globalThis.setTimeout = realTimeout; }
+  });
   await testAsync("a working first provider is used alone", async () => {
     const hits = []; globalThis.fetch = async u => { hits.push(u); return goodReply("primary"); };   // (a non-streaming reply makes it retry once plainly, still on the same provider)
     assert.equal((await J.model.call({ ...base, cfg: PRIMARY, alt: BACKUP })).content, "primary");

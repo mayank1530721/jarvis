@@ -95,3 +95,7 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Sound: synthesised tension drone + thump on scene cuts (bigger on scary scenes), checkbox on by default.
 - Verified in headless Chromium with mocked AI: 7-scene egg story renders; frames checked by eye. Tests: 188.
 - Still not: real 3D gameplay, character voices/dialogue, posting.
+
+## Build AM (branch claude/faster-shorts): "not making video / too long"
+- Cause candidates: the voice request had NO timeout (could hang forever); hook step used 2 extra model calls (hooks, then KHONSHU judge). Fixes: voice gives up after 45 s per try with a clear message; hooks + winner in ONE call (2 model calls total for a story); every step shows step N of 2 and a live seconds counter; recording says it runs in real time (takes as long as the video).
+- Still unknown: which step the user saw as too long (needs the on-screen message). Tests: 190.

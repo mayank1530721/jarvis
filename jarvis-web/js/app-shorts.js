@@ -3,6 +3,8 @@
 "use strict";
   let shortBlob = null, shortUrl = "", shortBusy = false, curStory = null;
   const shMsg = t => { $("shMsg").textContent = t || ""; };
+  // Shows "<text> (12 s)" and keeps counting, so a slow step never looks like a frozen one.
+  function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg(text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg(text); return () => clearInterval(id); }
   const geminiKey = () => { const c = cfg(); return /generativelanguage\.googleapis\.com/i.test(c.base || "") ? c.key : ""; };
 
   function showShorts() {
@@ -40,14 +42,13 @@
     shortBusy = true; shMsg("FRIDAY is writing the script...");
     try {
       const anim = $("shLook").value !== "footage", rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value) : J.shorts.writerRules($("shStyle").value, $("shLen").value), parse = anim ? J.shorts.parseStory : J.shorts.parseScript;
-      // Step 1: six different hooks, step 2: KHONSHU (the critic) picks the one that stops a scroll, step 3: the story is written around it.
+      // Step 1: six hooks and the strongest one picked (one call), step 2: the story is written around it.
       let hook = ""; const sec = $("shLen").value;
       try {
-        shMsg("FRIDAY is writing 6 different hooks...");
-        const hooks = J.shorts.parseHooks(await agentAsk("friday", J.shorts.hookRules(sec), "Story idea: " + topic));
-        if (hooks.length >= 3) { shMsg("KHONSHU is picking the strongest hook..."); hook = J.shorts.parseJudge(await agentAsk("khonshu", J.shorts.judgeRules(), "Story idea: " + topic + "\n\nHooks:\n" + hooks.map((h, i) => (i + 1) + ". " + h).join("\n")), hooks); }
+        shMsg("Step 1 of 2: FRIDAY is writing 6 hooks and picking the strongest...");
+        hook = J.shorts.parsePick(await agentAsk("friday", J.shorts.hookRules(sec), "Story idea: " + topic));
       } catch (e) { hook = ""; }
-      shMsg(hook ? "Hook chosen: \"" + hook + "\". FRIDAY is writing the story..." : "FRIDAY is writing the script...");
+      shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
       let s = parse(await agentAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
       if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, brief + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2, $("shLen").value).length <= bad.length) { s = s2; bad = J.shorts.check(s2, $("shLen").value); } }
@@ -129,10 +130,10 @@
     if (!window.MediaRecorder) { shMsg("This browser cannot record video. Use Chrome or Edge."); return; }
     shortBusy = true; $("shMake").disabled = true; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
     try {
-      shMsg("Making the voice (about 10 to 20 seconds)...");
-      const wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim());
+      const stopTick = ticking("Step 1 of 2: making the voice (usually 10 to 20 seconds, gives up at 45)");
+      let wav; try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); } finally { stopTick(); }
       shMsg("Recording the video. Keep this tab open and visible until it finishes...");
-      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, p => { $("shMsg").textContent = "Recording the video: " + Math.round(p * 100) + "%. Keep this tab open and visible."; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked });
+      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, p => { $("shMsg").textContent = "Step 2 of 2: recording the video in real time, " + Math.round(p * 100) + "% (it takes as long as the video itself). Keep this tab open and visible."; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
       $("shVideo").src = shortUrl; $("shResult").hidden = false; shMsg("Done (" + (blob.size / 1048576).toFixed(1) + " MB). Watch it, then download.");
     } catch (e) { shMsg("Could not make the video: " + e.message); } finally { shortBusy = false; $("shMake").disabled = false; }

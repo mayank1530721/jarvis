@@ -37,11 +37,13 @@
       tags: tags.map(function (x) { return String(x).replace(/^#/, "").trim(); }).filter(Boolean).slice(0, 10), scenes: [], story: n };
   }
   function hookRules(sec) {
-    return CRAFT + "TASK: for the story idea given, write 6 DIFFERENT possible hook lines (sentence 1 only, 8 words or fewer, each a different angle). Reply with ONLY a JSON array of 6 strings.";
+    return CRAFT + "TASK: for the story idea given, write 6 DIFFERENT possible hook lines (sentence 1 only, 8 words or fewer, each a different angle). Then act as a harsh editor and pick the ONE most likely to stop a stranger scrolling (specific, a question the viewer needs answered, a stake or something impossible). Reply with ONLY JSON: {\"hooks\": [6 strings], \"best\": number 1 to 6}.";
   }
   function judgeRules() {
     return "You are a harsh short-video editor. Pick the ONE hook most likely to stop a stranger scrolling: it must be specific, create a question the viewer needs answered, carry a stake or something impossible, and be 8 words or fewer. Reject calm setups. Reply with ONLY JSON: {\"best\": the number (1 to 6) of the winner, \"hook\": \"the winner, lightly sharpened if it helps\"}.";
   }
+  // One call now gives the hooks AND the winner (a separate judge call was slow).
+  function parsePick(text) { var j = jsonOf(text), list = Array.isArray(j) ? j : (j && j.hooks); if (!Array.isArray(list)) return ""; var hooks = list.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean); var n = Array.isArray(j) ? 1 : Number(j.best); return hooks[(n >= 1 && n <= hooks.length ? n : 1) - 1] || ""; }
   function parseHooks(text) { var j = jsonOf(text); return Array.isArray(j) ? j.map(function (x) { return String(x && x.hook || x || "").trim(); }).filter(Boolean).slice(0, 8) : []; }
   function parseJudge(text, hooks) { var j = jsonOf(text); if (!j || Array.isArray(j)) return ""; var h = String(j.hook || "").trim(); return h || (hooks && hooks[(Number(j.best) || 0) - 1]) || ""; }
   function ideaRules() {
@@ -133,16 +135,17 @@
     ];
     for (var i = 0; i < attempts.length; i++) {
       try {
-        var res = await f(attempts[i].url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(attempts[i].body) });
+        var ctl = typeof AbortController !== "undefined" ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 45000) : null, res;
+        try { res = await f(attempts[i].url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(attempts[i].body), signal: ctl ? ctl.signal : undefined }); } finally { if (timer) clearTimeout(timer); }
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) { errs.push((data && data.error && data.error.message || ("HTTP " + res.status)).slice(0, 160)); if (res.status === 401 || res.status === 403) break; continue; }
         var found = findAudio(data); if (found) return toWav(found);
         errs.push("no audio in the reply");
-      } catch (e) { errs.push(e.message); }
+      } catch (e) { errs.push(e && e.name === "AbortError" ? "the voice service took longer than 45 seconds" : e.message); }
     }
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
