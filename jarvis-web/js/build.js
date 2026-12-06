@@ -103,16 +103,38 @@
     plain.forEach(add);
     return out.slice(0, 20);
   }
-  function rankSearchLinks(links, query) {
+  function parseSearchResults(text, engine) {
+    var t = String(text || ""), out = [], seen = {};
+    function add(raw, title, snippet) {
+      var url = cleanResultUrl(raw); if (!url || seen[url]) return;
+      seen[url] = true;
+      out.push({ url: url, title: htmlToText(title || "").slice(0, 180), snippet: htmlToText(snippet || "").slice(0, 420), engine: engine || "web" });
+    }
+    var m, md = /\[([^\]]{2,180})\]\((https?:\/\/[^)\s]+)\)([^\n]*)/gi;
+    while ((m = md.exec(t))) {
+      var tail = m[3] || "", next = t.slice(md.lastIndex).split(/\n/).slice(0, 2).join(" ");
+      add(m[2], m[1], (tail + " " + next).replace(/\[[^\]]*\]\([^)]*\)/g, " "));
+    }
+    var html = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    while ((m = html.exec(t))) {
+      var rest = t.slice(html.lastIndex).replace(/<[^>]*>/g, " ").split(/\n/).slice(0, 2).join(" ");
+      add(m[1], m[2], rest);
+    }
+    parseSearchLinks(t).forEach(function (u) { add(u, "", ""); });
+    return out.slice(0, 20);
+  }
+  function rankSearchResults(results, query) {
     var terms = String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x.length > 2; });
-    return links.map(function (u, i) {
-      var p; try { p = new URL(u); } catch (e) { return { u: u, score: -999, i: i }; }
-      var hay = (p.hostname + " " + p.pathname).toLowerCase(), score = 0;
-      terms.forEach(function (w) { if (hay.indexOf(w) >= 0) score += p.hostname.indexOf(w) >= 0 ? 5 : 2; });
-      if (p.pathname && p.pathname !== "/") score += 1;
-      if (/\/search|\/tag\/|\/category\//i.test(p.pathname)) score -= 2;
-      return { u: u, score: score, i: i };
-    }).sort(function (a, b) { return b.score - a.score || a.i - b.i; }).map(function (x) { return x.u; });
+    return results.map(function (r, i) {
+      var title = String(r.title || "").toLowerCase(), snippet = String(r.snippet || "").toLowerCase(), url = String(r.url || "").toLowerCase(), score = 0;
+      terms.forEach(function (w) { if (title.indexOf(w) >= 0) score += 6; if (snippet.indexOf(w) >= 0) score += 2; if (url.indexOf(w) >= 0) score += 1; });
+      if (!r.title) score -= 1;
+      if (/\/search|\/tag\/|\/category\//i.test(url)) score -= 2;
+      return { result: r, score: score, index: i };
+    }).sort(function (a, b) { return b.score - a.score || a.index - b.index; }).map(function (x) { return x.result; });
+  }
+  function rankSearchLinks(links, query) {
+    return rankSearchResults(links.map(function (url) { return { url: url }; }), query).map(function (x) { return x.url; });
   }
   async function webSearch(query, f) {
     query = String(query || "").trim();
@@ -134,16 +156,17 @@
       for (var j = 0; j < group.routes.length; j++) {
         try {
           var body = await getText(group.routes[j][0], f);
-          found = parseSearchLinks(body, group.routes[j][1]);
+          found = parseSearchResults(body, group.name);
           tried.push(group.name + " route " + (j + 1) + ": " + found.length);
           if (found.length) break;
         } catch (e) { tried.push(group.name + " route " + (j + 1) + ": failed"); }
       }
-      found.forEach(function (u) { if (all.indexOf(u) < 0) all.push(u); });
+      found.forEach(function (r) { if (!all.some(function (x) { return x.url === r.url; })) all.push(r); });
       if (all.length >= 15) break;
     }
     webSearch.last = tried;
-    return rankSearchLinks(all, query).slice(0, 12);
+    webSearch.results = rankSearchResults(all, query).slice(0, 12);
+    return webSearch.results.map(function (r) { return r.url; });
   }
 
   // ---------- prompts ----------
@@ -319,7 +342,7 @@
     return { html: html, issues: issues, style: style, repaired: repaired, broken: html ? fatal(html) : [], note: reply.replace(/```[\s\S]*?(```|$)/g, "").trim().slice(0, 300) };
   }
 
-  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, rankSearchLinks: rankSearchLinks, webSearch: webSearch,
+  J.build = { fatal: fatal, verify: verify, fetchHtml: fetchHtml, rankLinks: rankLinks, brandOf: brandOf, slop: slop, needsResearch: needsResearch, looksLikeBuild: looksLikeBuild, extractUrls: extractUrls, subjectOf: subjectOf, slug: slug, htmlToText: htmlToText, readUrl: readUrl, fetchHtml: fetchHtml, parseSearchLinks: parseSearchLinks, parseSearchResults: parseSearchResults, rankSearchLinks: rankSearchLinks, rankSearchResults: rankSearchResults, webSearch: webSearch,
     extractHtml: extractHtml, check: check, gatherFacts: gatherFacts, buildSite: buildSite, FACTS_RULES: FACTS_RULES, SITE_SYS: SITE_SYS };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
