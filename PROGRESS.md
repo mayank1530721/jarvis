@@ -159,6 +159,7 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Rebuilt the 3D avatar silhouette with upper/lower arm segments, elbow joints, knee caps, shoes, neck and layered shirt details; head turns now react to look-around/thinking actions.
 - Fixed scene-level jump arcs in the actual 3D avatar rig, added jump-height-aware contact shadows and camera framing that follows the scene's character grouping.
 - Added deterministic ambient particles for forest fireflies, cave/night dust, beach motes and space stars, plus a cinematic grade/vignette pass.
+- Replaced the per-scene dip-to-black with a 240 ms cross-dissolve, rendered through offscreen buffers so adjacent animated shots blend smoothly.
 - Shared the atmosphere and grade pass with 2D and blocky cartoon styles so the finish is consistent across render looks.
 - Kept the pure-canvas engine: no external runtime, GPU dependency or large asset download. The current renderer still uses procedural geometry rather than imported rigged 3D character assets; this is a quality improvement, not a claim of studio-grade character animation.
 - Added source-level logic tests. A real MP4 render and visual review on the target browser are still required before merge.
