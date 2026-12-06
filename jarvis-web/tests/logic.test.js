@@ -256,6 +256,13 @@ test("a long run of tool calls never produces an empty transcript or loses the t
 
 
 // ---------- understanding how people actually ask ----------
+test("neutral character poses retain subtle motion instead of freezing", () => {
+  const a = J.scenes._i.pose("stand", 0.2, 0.5);
+  const b = J.scenes._i.pose("stand", 1.1, 0.5);
+  assert.notEqual(a.dx, b.dx);
+  assert.notEqual(a.bob, b.bob);
+  assert.notEqual(a.aL, b.aL);
+});
 test("more ways of asking for an agent are understood, including a job to carry over", () => {
   const c = { pending: null, active: "jarvis" };
   for (const t of ["get ultron", "Grab Ultron please", "hey ultron", "get me ultron", "i need ultron", "pull up ultron", "yo khonshu", "can you get khonshu"])
