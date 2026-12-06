@@ -1092,6 +1092,13 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.equal(q.get("x"), "1"); assert.equal(q.get("type"), "cafe"); assert.equal(q.get("wa"), null); assert.equal(q.get("review"), null); assert.equal(q.get("fb"), null); assert.ok(bad.warn.length >= 3);
     assert.equal(J.nfc.linkFor("http://insecure.example", { name: "X" }).url, ""); assert.equal(J.nfc.linkFor(base, { name: " " }).url, "");
   });
+  test("KHONSHU story judge parser clamps scores and safely rejects malformed reviews", () => {
+    const S = J.shorts;
+    assert.deepEqual(S.parseStoryJudge('{"score": 120, "problems":["random twist"], "fixes":["foreshadow it"]}'), { score: 100, problems: ["random twist"], fixes: ["foreshadow it"] });
+    assert.equal(S.parseStoryJudge('{"score": -4}').score, 0);
+    assert.equal(S.parseStoryJudge("not json"), null);
+    assert.match(S.storyJudgeRules(), /cause-and-effect|cause and effect/i);
+  });
   test("shorts quality scoring detects static storyboards and rewards purposeful visual variety", () => {
     const S = J.shorts;
     const weak = { title: "x", script: "The door was open. " + "I walked across the room. ".repeat(30), story: { scenes: Array.from({length:10}, (_,i) => ({ text: "I walked across the room " + i + ".", bg: "street", cam: "push_in", chars: [{id:"c1", act:"talk", prop:"none"}] })) } };
