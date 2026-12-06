@@ -39,13 +39,22 @@
     ];
     const stop = ticking("VISION is comparing Roblox trends, story formats and creator techniques");
     try {
-      const found = await Promise.all(qs.map(async q => { try { return (await J.build.webSearch(q)).slice(0, 3); } catch (e) { return []; } }));
-      const urls = [...new Set(found.flat())].slice(0, 10);
-      if (!urls.length) return "";
-      const pages = await Promise.all(urls.map(async u => {
+      const found = await Promise.all(qs.map(async q => { try { return await J.build.webSearchDetailed(q); } catch (e) { return { results: [], diagnostics: ["search failed"] }; } }));
+      // Preserve titles/snippets/engine provenance from the search result, not just bare URLs.
+      const byUrl = new Map();
+      found.forEach((batch, qi) => (batch.results || []).slice(0, 4).forEach(r => {
+        if (!r || !r.url) return;
+        const prior = byUrl.get(r.url);
+        if (prior) { prior.queries.push(qs[qi]); if (!prior.title && r.title) prior.title = r.title; if (!prior.snippet && r.snippet) prior.snippet = r.snippet; }
+        else byUrl.set(r.url, { url: r.url, title: r.title || "", snippet: r.snippet || "", engine: r.engine || "web", queries: [qs[qi]] });
+      }));
+      const sources = [...byUrl.values()].slice(0, 10);
+      if (!sources.length) return "";
+      const pages = await Promise.all(sources.map(async source => {
         try {
-          const body = String(await J.build.readUrl(u) || "").trim();
-          return body.length > 100 ? "SOURCE URL: " + u + "\nSOURCE TEXT:\n" + body.slice(0, 2600) : "";
+          const body = String(await J.build.readUrl(source.url) || "").trim();
+          if (body.length <= 100) return "";
+          return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + (source.title || "not supplied") + "\nSEARCH SNIPPET: " + (source.snippet || "not supplied") + "\nFOUND BY: " + source.engine + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3000);
         } catch (e) { return ""; }
       }));
       const notes = pages.filter(Boolean).join("\n\n---\n\n");
@@ -61,7 +70,7 @@
         "7. AVOID / WEAK EVIDENCE: overused tropes, unsupported claims and source gaps.\n" +
         "End with 3-5 actionable rules for our own original Roblox stories. Cite each non-obvious finding with its source URL. If evidence is missing, say so. Keep under 420 words.";
       const brief = String(await agentAsk("vision", rules, "RESEARCH DATE: " + new Date().toISOString() + "\nCompare these independent search results and source extracts:\n\n" + notes, { maxTokens: 1800, timeout: 60000 }) || "").trim();
-      if (brief.length > 150) store.set("jarvis.shortsResearch", { t: Date.now(), text: brief, sources: urls, version: 2 });
+      if (brief.length > 150) store.set("jarvis.shortsResearch", { t: Date.now(), text: brief, sources: sources.map(x => x.url), version: 3 });
       return brief;
     } catch (e) { return ""; } finally { stop(); }
   }
