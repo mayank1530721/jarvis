@@ -96,6 +96,14 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(body["truncated"])
         self.assertEqual(len(body["content"]), agent.MAX_READ)
 
+    def test_negative_read_limit_is_rejected(self):
+        with open(os.path.join(self.root, "negative-limit.txt"), "w") as f:
+            f.write("secret" * 100)
+        s, body, _ = self.call("/fs/read", {"path": "negative-limit.txt", "max_bytes": -1})
+        self.assertEqual(s, 400)
+        self.assertIn("positive integer", body["error"])
+
+
     def test_run_captures_output_and_exit_code(self):
         s, body, _ = self.call("/run", {"command": "echo hello && echo oops 1>&2 && exit 3"})
         self.assertEqual(s, 200)
@@ -153,6 +161,26 @@ class AgentTests(unittest.TestCase):
         self.assertIn("POST", h.get("Access-Control-Allow-Methods", ""))
         _, _, h = self.call("/health", token=None, origin="https://evil.example")
         self.assertIsNone(h.get("Access-Control-Allow-Origin"))
+
+    def test_negative_content_length_is_rejected(self):
+        import socket
+        sock = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        request = (
+            "POST /run HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n"
+            "Authorization: Bearer testtoken\\r\\nContent-Length: -1\\r\\n"
+            "Connection: close\\r\\n\\r\\n"
+        )
+        sock.sendall(request.encode())
+        sock.shutdown(socket.SHUT_WR)
+        response = b""
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            response += chunk
+        sock.close()
+        self.assertIn(b"400 Bad Request", response)
+        self.assertIn(b"Content-Length cannot be negative", response)
 
     def test_bad_json_and_unknown_route(self):
         req = urllib.request.Request("http://127.0.0.1:%d/run" % self.port, data=b"not json", method="POST")
