@@ -178,7 +178,7 @@
       x += travel; var flip = x > 10 && n > 1;
       var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * 60 : 0;
       var yaw = n > 1 ? (x < 0 ? 0.5 : x > 0 ? -0.5 : 0) : 0.15, z = (a.pos === "center" ? 20 : 0) - (i % 2) * 20;
-      var m = avatar(list, cam, { x: x + slide, z: z, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: S().COLORS[c.color] || "#3b82f6", hairColor: (/pig|long|bunny/.test(c.accessory || "") ? (c.color === "pink" || c.color === "pastelpink" ? "#ffd1e3" : c.color === "lavender" || c.color === "purple" ? "#e9dcff" : "#f3e6ee") : null), name: c.name, accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
+      var m = avatar(list, cam, { x: x + slide, z: z, jump: a.move === "jump" ? Math.sin(p * Math.PI) * 150 : 0, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: S().COLORS[c.color] || "#3b82f6", hairColor: (/pig|long|bunny/.test(c.accessory || "") ? (c.color === "pink" || c.color === "pastelpink" ? "#ffd1e3" : c.color === "lavender" || c.color === "purple" ? "#e9dcff" : "#f3e6ee") : null), name: c.name, accessory: c.accessory, yaw: yaw, flip: flip, side: flip ? -1 : 1 });
       var sp = cam.to([x + slide, 0, z]); if (sp) list.push({ z: sp.z + 60, kind: "shadow", x: sp.x, y: sp.y, rx: 62 * sp.k, ry: 15 * sp.k });
       marks.push({ a: a, m: m, x: x, z: z, flip: flip });
     });
