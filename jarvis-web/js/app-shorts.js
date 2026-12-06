@@ -45,8 +45,13 @@
       found.forEach((batch, qi) => (batch.results || []).slice(0, 4).forEach(r => {
         if (!r || !r.url) return;
         const prior = byUrl.get(r.url);
-        if (prior) { prior.queries.push(qs[qi]); if (!prior.title && r.title) prior.title = r.title; if (!prior.snippet && r.snippet) prior.snippet = r.snippet; }
-        else byUrl.set(r.url, { url: r.url, title: r.title || "", snippet: r.snippet || "", engine: r.engine || "web", queries: [qs[qi]] });
+        if (prior) {
+          prior.queries.push(qs[qi]);
+          prior.engines = [...new Set((prior.engines || [prior.engine]).concat(r.engines || [r.engine || "web"]))];
+          if (!prior.title && r.title) prior.title = r.title;
+          if (!prior.snippet && r.snippet) prior.snippet = r.snippet;
+        }
+        else byUrl.set(r.url, { url: r.url, title: r.title || "", snippet: r.snippet || "", engine: r.engine || "web", engines: r.engines || [r.engine || "web"], queries: [qs[qi]] });
       }));
       const sources = [...byUrl.values()].slice(0, 10);
       if (!sources.length) return "";
