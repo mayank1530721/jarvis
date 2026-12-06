@@ -39,9 +39,13 @@
       .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
   }
   async function getText(url, f, options) {
-    var go = f || root.fetch, res = await go(url, options);
-    if (!res.ok) throw new Error("answered " + res.status);
-    return res.text();
+    var go = f || root.fetch, ctl = !options && typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null, res;
+    try {
+      res = await go(url, options || (ctl ? { signal: ctl.signal } : undefined));
+      if (!res.ok) throw new Error("answered " + res.status);
+      return await res.text();
+    } finally { if (timer) clearTimeout(timer); }
   }
   // Page text for one address. Tries the Jina reader first, then a plain-HTML proxy; returns "" when neither works.
   async function readUrl(url, f) {
