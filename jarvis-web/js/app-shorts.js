@@ -12,7 +12,7 @@
     const d = store.get("jarvis.shortsDraft", null);
     if (d && !$("shScript").value) fillScript(d);
     if (!$("shVoice").options.length) J.shorts.VOICES.forEach(v => { const o = el("option", "", v); o.value = v; $("shVoice").appendChild(o); });
-    if (!$("shStyle").options.length) Object.keys(J.shorts.STYLES).forEach(k => { const o = el("option", "", { emotional: "Emotional twist (recommended)", pet: "Pet / animal fantasy", mystery: "Mystery", funny: "Funny", adventure: "Adventure", scary: "Scary (original, no ghosts)" }[k] || k); o.value = k; $("shStyle").appendChild(o); });
+    if (!$("shStyle").options.length) Object.keys(J.shorts.STYLES).forEach(k => { const o = el("option", "", { rule: "\"In this world...\" rule story (recommended)", emotional: "Emotional twist", pet: "Pet / animal fantasy", mystery: "Mystery", funny: "Funny", adventure: "Adventure", scary: "Scary (original, no ghosts)" }[k] || k); o.value = k; $("shStyle").appendChild(o); });
     renderSeries();
     shMsg(geminiKey() ? "" : "The voice needs your Gemini key (Settings). Scripts need any AI key."); $("shortsDlg").showModal();
   }

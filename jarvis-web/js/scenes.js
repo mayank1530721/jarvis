@@ -10,14 +10,14 @@
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
   var GROUND = 0.6;   // ground line as a share of the height
-  var LOOKS = { stickman: "Stickman cartoon", blocky: "Blocky Roblox-style cartoon" };
+  var LOOKS = { roblox3d: "3D Roblox-style", stickman: "Stickman cartoon", blocky: "Blocky Roblox-style cartoon (flat)" };
 
   function pick(v, list, dflt) { v = String(v || "").toLowerCase().replace(/[^a-z_]/g, ""); return list.indexOf(v) >= 0 ? v : dflt; }
   function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right"; }
 
   function chars(list) {
     var out = [];
-    (Array.isArray(list) ? list : []).slice(0, 4).forEach(function (c, i) { out.push({ id: String(c && c.id || ("c" + (i + 1))).slice(0, 20), name: String(c && c.name || ("Hero " + (i + 1))).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap"], "none") }); });
+    (Array.isArray(list) ? list : []).slice(0, 4).forEach(function (c, i) { out.push({ id: String(c && c.id || ("c" + (i + 1))).slice(0, 20), name: String(c && c.name || ("Hero " + (i + 1))).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet"], "none") }); });
     return out.length ? out : [{ id: "c1", name: "Hero", color: "blue", accessory: "none" }];
   }
   // Cleans whatever the model returned into scenes that can always be drawn.
@@ -25,10 +25,10 @@
     if (!j || !Array.isArray(j.scenes)) return null;
     var chars = {}, list = [];
     (Array.isArray(j.characters) ? j.characters : []).slice(0, 4).forEach(function (c, i) {
-      var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap"], "none") }; list.push(chars[id]);
+      var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet"], "none") }; list.push(chars[id]);
     });
     if (!list.length) { chars.c1 = { id: "c1", name: "Hero", color: "blue", accessory: "none" }; list.push(chars.c1); }
-    var scenes = j.scenes.slice(0, 10).map(function (s) {
+    var scenes = j.scenes.slice(0, 22).map(function (s) {
       var text = String(s && s.text || "").replace(/\s+/g, " ").trim(); if (!text) return null;
       var acts = (Array.isArray(s.chars) ? s.chars : []).slice(0, 3).map(function (a, i) {
         var id = chars[a && a.id] ? a.id : list[Math.min(i, list.length - 1)].id;
@@ -289,6 +289,7 @@
   // One frame of a scene. `p` is progress through the scene (0..1), `t` is the video time, `lt` is time since this scene began.
   function drawScene(g, W, H, look, story, scene, t, p, lt) {
     lt = lt == null ? t : lt;
+    if (look === "roblox3d" && J.world3d && typeof document !== "undefined") { J.world3d.drawScene(g, W, H, story, scene, t, p, lt); return; }
     var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0;
     if (cam === "push_in") z = 1 + 0.06 * p; else if (cam === "zoom_in") z = 1 + 0.16 * Math.min(1, lt / 1.2); else if (cam === "zoom_out") z = 1.16 - 0.16 * Math.min(1, lt / 1.2);
     else if (cam === "shake") { z = 1.04; sx = Math.sin(t * 61) * 7; sy = Math.cos(t * 53) * 7; }
@@ -307,6 +308,6 @@
     if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
 
-  J.scenes = { chars: chars, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop };
+  J.scenes = { chars: chars, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

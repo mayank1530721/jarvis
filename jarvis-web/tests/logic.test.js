@@ -1444,6 +1444,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
       assert.strictEqual(n.scenes[0].chars[0].prop, "rat");
     });
     test("captions never end on a hyphenated half-phrase", () => { const c = J.shorts.splitCaptions("The five-hundred debt was waiting for the poor little rat today."); assert.ok(c.every(x => !/-[a-z]+$/i.test(x) || x === c[c.length - 1])); });
+    test("3D look is selectable, rule style exists, scene counts for 30 s are 9-11", () => { assert.ok(J.scenes.LOOKS.roblox3d && J.shorts.STYLES.rule); assert.ok(/9 to 11 SCENES/.test(J.shorts.animatedRules("rule", 30))); assert.ok(J.scenes.normalize({ characters: [{ id: "a", accessory: "hair" }], scenes: [{ text: "Hi.", chars: [] }] }).characters[0].accessory === "hair"); });
     test("shorts: idea sparks differ and series rules mention the episode count", () => { const r = J.shorts.ideaRules("emotional"); assert.ok(/SPARKS:\n1\. want:/.test(r)); assert.ok(/exactly 12 episodes/.test(J.shorts.seriesRules(12, 30, "emotional", ""))); });
   })();
 

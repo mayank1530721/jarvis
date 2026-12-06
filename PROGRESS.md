@@ -9,6 +9,13 @@ Free multi-agent business automation. Businesses: Roblox game (on hold), Roblox 
 Outreach plan: VISION finds cafes with NO website or a DULL website; FRIDAY drafts a message (never wrong; user approves; sends in small daily batches because fully automatic cold DMs risk an Instagram ban); ULTRON builds a sample site. Full scheduler waits for the new laptop.
 Later / not now: sellable product with no API keys for buyers; clip-finder from video audio spikes; leads list (CRM); more free API providers spread across agents (ULTRON=Groq, KHONSHU=Gemini, find better free ones for JARVIS/FRIDAY/VISION).
 
+## Build AR (branch claude/world3d): real 3D look + researched script rules
+- Research saved in `docs/RESEARCH-shorts.md` (sources, findings, decisions). Key: the user's Roblox reference is the "In this town/world, one rule" format (rule + daily life + odd character + conflict + cliffhanger); change something every 2-3 s; loop line; hook formulas.
+- Script: new default style "In this world..." rule story; CRAFT rules 7 (retention), 8 (hook formulas), 9 (loop); scenes now ~3 s each (9-11 for 30 s, was 4-6; max 22).
+- Video: `js/world3d.js` = own dependency-free 3D engine (perspective, shaded boxes, jointed Roblox-noob style avatars with faces/hair/helmet/cap, perspective floor tiles/planks, orbiting/dolly camera, props as sprites, shadows, effects). New look "3D Roblox-style" (first in the Look list, default). ~15 ms/frame in software test; frames are built offline at 30 fps. three.js not used (CDNs unreachable from the build sandbox; cannot test).
+- Accessories: none (classic noob: yellow, green legs), hat, glasses, cap, hair, helmet.
+- Checked by contact sheets (walk, scared, happy, laugh, fall, dance, think, props, 14 backgrounds). Tests 195. Not done: lip-sync, character voices, real Roblox gameplay (new laptop + Studio).
+
 ## Build AQ (branch claude/roblox-look): closer to the Roblox reference + NFC template address
 - Reference (user's screenshot): Roblox 3D third-person, wooden-plank interior, white/yellow rounded caption "AND SOME ONLY TURN". Blocky look now: shaded 3D-style parts (light top, dark side, outline) on head/torso/limbs, perspective floor lines + depth shading on every background, slow camera sway/tilt, rounded bold caption font with thick outline (white + yellow key word). Still 2D canvas, not real 3D gameplay.
 - NFC: user's hosted template https://beautiful-klepon-d511a5.netlify.app/ is now the default base in the NFC tag link box (`jarvis.nfcBase` still overrides). Page title "Business links"; its source could not be read from the cloud shell. STILL TO CHECK: does it escape `name` etc. (test by opening `?name=<b>x</b>`; tags must show as text) and does it use https-only links.
