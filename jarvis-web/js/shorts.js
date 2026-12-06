@@ -119,7 +119,7 @@
   function quality(s, sec) {
     var P = plan(sec), text = String(s && s.script || ""), scenes = s && s.story && Array.isArray(s.story.scenes) ? s.story.scenes : [];
     var sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean), first = sentences[0] || "", wc = words(text).length;
-    var score = 100, issues = [], bgs = {}, acts = {}, cams = {}, props = {}, exact = {}, consecutive = 0, sameCam = 0, dialogue = (text.match(/["“][^"”]{2,90}["”]/g) || []).length;
+    var score = 100, issues = [], bgs = {}, acts = {}, cams = {}, props = {}, exact = {}, consecutive = 0, sameCam = 0, missingObjects = 0, dialogue = (text.match(/["“][^"”]{2,90}["”]/g) || []).length;
     function penalize(points, msg) { score -= points; issues.push(msg); }
     if (words(first).length > 8) penalize(12, "opening hook is too long");
     if (wc < P.min || wc > P.max) penalize(18, "spoken length is outside the target");
@@ -135,7 +135,18 @@
         bgs[x.bg] = 1; cams[x.cam] = 1;
         var line = String(x.text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); exact[line] = (exact[line] || 0) + 1;
         var lead = x.chars && x.chars[0] ? x.chars[0].act : "stand";
-        (x.chars || []).forEach(function(c){ acts[c.act] = 1; if(c.prop && c.prop !== "none") props[c.prop] = 1; });
+        var sceneProps = {};
+        (x.chars || []).forEach(function(c){ acts[c.act] = 1; if(c.prop && c.prop !== "none") { props[c.prop] = 1; sceneProps[c.prop] = 1; } });
+        var objectRules = [
+          { re: /\\b(cat|kitten|pet)\\b/i, ok: ["cat","dog"] }, { re: /\\b(dog|puppy)\\b/i, ok: ["dog"] },
+          { re: /\\b(rat|mouse)\\b/i, ok: ["rat"] }, { re: /\\b(bird)\\b/i, ok: ["bird"] },
+          { re: /\\b(key)\\b/i, ok: ["key"] }, { re: /\\b(door|gate)\\b/i, ok: ["door"] },
+          { re: /\\b(note|letter|message)\\b/i, ok: ["note","chat","screen"] }, { re: /\\b(phone|texted|text message)\\b/i, ok: ["phone","chat","screen"] },
+          { re: /\\b(coin|coins|money|cash)\\b/i, ok: ["coin","coin_stack","money_bag"] }, { re: /\\b(gift|present)\\b/i, ok: ["gift"] },
+          { re: /\\b(egg)\\b/i, ok: ["egg","glow_egg"] }, { re: /\\b(clock|timer|countdown)\\b/i, ok: ["clock"] },
+          { re: /\\b(trophy|prize)\\b/i, ok: ["trophy","gem","crown"] }
+        ];
+        objectRules.forEach(function(rule){ if(rule.re.test(x.text) && !rule.ok.some(function(name){ return sceneProps[name]; })) missingObjects++; });
         if (i && scenes[i-1].chars && scenes[i-1].chars[0] && x.chars && x.chars[0] && scenes[i-1].chars[0].act === lead) consecutive++;
         if (i && scenes[i-1].cam === x.cam) sameCam++; else sameCam = 0;
       });
@@ -143,13 +154,14 @@
       if (Object.keys(acts).length < 5) penalize(8, "characters need more distinct actions");
       if (Object.keys(cams).length < 3) penalize(7, "shot plan needs more camera variety");
       if (Object.keys(props).length < 3) penalize(5, "story needs more meaningful visual objects");
+      if (missingObjects) penalize(Math.min(18, missingObjects * 4), missingObjects + " story object mention(s) have no matching visible prop in their scene");
       if (consecutive > Math.floor(scenes.length / 4)) penalize(7, "lead character repeats actions too often");
       if (Object.keys(exact).some(function(k){ return k && exact[k] > 1; })) penalize(12, "storyboard repeats an identical scene line");
       if (sameCam > 2) penalize(5, "camera repeats for too many consecutive scenes");
       if (scenes.length >= 9 && scenes.filter(function(x){ return (x.chars || []).every(function(c){ return c.act === "stand" || c.act === "talk"; }); }).length > scenes.length * 0.45) penalize(8, "too many scenes are static talking poses");
     }
     if (dialogue < 2) penalize(3, "add a couple of short character dialogue lines where they improve the story");
-    return { score: Math.max(0, Math.round(score)), issues: issues, metrics: { words: wc, sentences: sentences.length, scenes: scenes.length, backgrounds: Object.keys(bgs).length, actions: Object.keys(acts).length, cameras: Object.keys(cams).length, props: Object.keys(props).length, dialogueLines: dialogue } };
+    return { score: Math.max(0, Math.round(score)), issues: issues, metrics: { words: wc, sentences: sentences.length, scenes: scenes.length, backgrounds: Object.keys(bgs).length, actions: Object.keys(acts).length, cameras: Object.keys(cams).length, props: Object.keys(props).length, dialogueLines: dialogue, missingObjectProps: missingObjects } };
   }
   // Plain-English problems with a script (empty list = fine to voice).
   function check(s, sec) {
