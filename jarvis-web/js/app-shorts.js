@@ -150,7 +150,18 @@
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
       let s = parse(await agentAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
-      if (bad.length) { shMsg("Fixing: " + bad.join("; ")); const s2 = parse(await agentAsk("friday", rules, brief + "\n\nYour last version had these problems: " + bad.join("; ") + ". Write it again and fix them.")); if (s2 && J.shorts.check(s2, $("shLen").value).length < bad.length) { s = s2; bad = J.shorts.check(s2, $("shLen").value); } }
+      let bestScore = s && s.story ? J.shorts.quality(s, $("shLen").value).score : (s ? Math.max(0, 100 - bad.length * 12) : 0);
+      // Two bounded editor passes: keep the strongest complete draft, never replace it with a weaker rewrite.
+      for (let pass = 0; bad.length && pass < 2; pass++) {
+        const critique = bad.slice(0, 10).join("; ");
+        shMsg("Editor pass " + (pass + 1) + "/2: improving " + critique);
+        const repairBrief = brief + "\n\nEDITOR NOTES: " + critique + ". Rewrite the complete story, not just the notes. Strengthen cause and effect, character choices, escalation, twist setup/payoff and visual specificity. Keep the premise and series continuity. Do not pad the word count.";
+        const candidate = parse(await agentAsk("friday", rules, repairBrief));
+        if (!candidate) continue;
+        const candidateBad = J.shorts.check(candidate, $("shLen").value);
+        const candidateScore = candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12);
+        if (candidateScore > bestScore || (candidateScore === bestScore && candidateBad.length < bad.length)) { s = candidate; bad = candidateBad; bestScore = candidateScore; }
+      }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
       if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + (extra.ep.n < extra.series.episodes.length ? "Part " + extra.ep.n + " of " + extra.series.episodes.length + ". Follow for part " + (extra.ep.n + 1) + "!" : "The final part. Thanks for watching the whole story!")).trim(); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
