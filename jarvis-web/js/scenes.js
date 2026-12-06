@@ -9,11 +9,12 @@
   var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket"];
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4", lavender: "#c9b6f2", mint: "#a8e6cf", peach: "#ffc2a2", babyblue: "#a5d8ff", cream: "#fff1d6", pastelpink: "#ffc2d9" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
+  var MOVES = ["none", "enter_left", "enter_right", "exit_left", "exit_right", "cross_left", "cross_right", "jump"];
   var GROUND = 0.6;   // ground line as a share of the height
   var LOOKS = { roblox3d: "3D Roblox-style", stickman: "Stickman cartoon", blocky: "Blocky Roblox-style cartoon (flat)" };
 
   function pick(v, list, dflt) { v = String(v || "").toLowerCase().replace(/[^a-z_]/g, ""); return list.indexOf(v) >= 0 ? v : dflt; }
-  function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right"; }
+  function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right\nmovement: " + MOVES.join(", "); }
 
   function chars(list) {
     var out = [];
@@ -32,7 +33,7 @@
       var text = String(s && s.text || "").replace(/\s+/g, " ").trim(); if (!text) return null;
       var acts = (Array.isArray(s.chars) ? s.chars : []).slice(0, 3).map(function (a, i) {
         var id = chars[a && a.id] ? a.id : list[Math.min(i, list.length - 1)].id;
-        return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: pick(a && a.act, ACTS, "stand"), prop: pick(a && a.prop, PROPS, "none") };
+        return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: pick(a && a.act, ACTS, "stand"), prop: pick(a && a.prop, PROPS, "none"), move: pick(a && a.move, MOVES, "none") };
       });
       if (!acts.length) acts.push({ id: list[0].id, pos: "center", act: "talk", prop: "none" });
       return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), chars: acts };
@@ -302,10 +303,18 @@
     background(g, W, H, scene.bg, t); if (look === "blocky") floor3d(g, W, H, t);
     var gy = H * GROUND, n = scene.chars.length, ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease);
     scene.chars.forEach(function (a, i) {
-      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = W * (POS[a.pos] || 0.5), flip = x > W / 2 && n > 1;
-      var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * -80 : 0;
-      g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(x + slide, gy + 156, 74 * (n > 2 ? 0.8 : 1), 14, 0, 0, 6.3); g.fill();
-      var f = figure(g, { look: look, x: x + slide, y: gy + 150 + drop, s: n > 2 ? 1.0 : 1.3, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: c.color, accessory: c.accessory, flip: flip });
+      var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = W * (POS[a.pos] || 0.5);
+      var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * -80 : 0, travel = 0, lift = 0;
+      if (a.move === "enter_left") travel = (1 - ease) * -W * 0.42;
+      else if (a.move === "enter_right") travel = (1 - ease) * W * 0.42;
+      else if (a.move === "exit_left") travel = -ease * W * 0.42;
+      else if (a.move === "exit_right") travel = ease * W * 0.42;
+      else if (a.move === "cross_left") travel = (0.5 - p) * W * 0.34;
+      else if (a.move === "cross_right") travel = (p - 0.5) * W * 0.34;
+      else if (a.move === "jump") lift = -Math.sin(p * Math.PI) * 100;
+      x += travel; var flip = x > W / 2 && n > 1;
+      g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(x + slide, gy + 156 + lift, 74 * (n > 2 ? 0.8 : 1), 14, 0, 0, 6.3); g.fill();
+      var f = figure(g, { look: look, x: x + slide, y: gy + 150 + drop + lift, s: n > 2 ? 1.0 : 1.3, act: a.act, t: a.act === "jump_scare" ? lt : t + i * 0.37, p: p, color: c.color, accessory: c.accessory, flip: flip });
       if (a.act !== "sleep" && a.act !== "fall") effects(g, a.act, f.handX, f.handY - 120, t);
       if (a.prop && a.prop !== "none") { if (a.act === "hold_up") prop(g, a.prop, f.handX, f.handY - 10, 0.8, t); else prop(g, a.prop, a.prop === "eye" ? W / 2 : x + (flip ? -170 : 170), a.prop === "eye" ? gy : gy + 150, a.prop === "eye" ? 1.6 : 1.7, t); }
     });
@@ -313,6 +322,6 @@
     if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
 
-  J.scenes = { chars: chars, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
