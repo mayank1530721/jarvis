@@ -24,21 +24,45 @@
   function updateCount() { const n = (($("shScript").value.match(/\S+/g)) || []).length; $("shCount").textContent = n + " words, about " + Math.round(n / 2.6) + " seconds"; }
   function readDraft() { return { story: curStory, title: $("shTitle").value.trim(), script: $("shScript").value.trim(), description: $("shDesc").value.trim(), tags: $("shTags").value.split(/[\s,#]+/).filter(Boolean) }; }
 
-  // ---- VISION research: what is working right now (cached 12 hours so it is only slow once) ----
+  // ---- VISION research: multi-query, multi-engine evidence brief (cached for 6 hours) ----
   async function researchBrief(force) {
     const c = store.get("jarvis.shortsResearch", null);
-    if (!force && c && c.text && Date.now() - c.t < 12 * 3600 * 1000) return c.text;
-    const qs = ["viral roblox story shorts what hooks work 2026", "trending roblox games this week", "most viewed roblox animated story youtube shorts format", "roblox story series youtube shorts cliffhanger episodes"];
-    const stop = ticking("VISION is researching what is getting views right now (about a minute, only needed once every 12 hours)");
+    if (!force && c && c.text && Date.now() - c.t < 6 * 3600 * 1000) return c.text;
+    const year = new Date().getFullYear();
+    const qs = [
+      "Roblox animated story Shorts recent popular formats creator examples " + year,
+      "Roblox storytime animation Shorts high view videos storytelling format " + year,
+      "Roblox games trending now official charts popular experiences " + year,
+      "YouTube Shorts storytelling retention hook pacing visual changes creator guidance " + year,
+      "Roblox animated series short episodes cliffhanger recurring characters examples",
+      "Roblox animation Shorts voice acting dialogue sound design editing techniques"
+    ];
+    const stop = ticking("VISION is comparing Roblox trends, story formats and creator techniques");
     try {
-      const found = await Promise.all(qs.map(async q => { try { const l = await J.build.webSearch(q); return l.slice(0, 2); } catch (e) { return []; } }));
-      const urls = [...new Set(found.flat())].slice(0, 6);
-      const pages = await Promise.all(urls.map(async u => { try { return "SOURCE " + u + ":\n" + String(await J.build.readUrl(u)).slice(0, 1800); } catch (e) { return ""; } }));
-      const notes = pages.filter(Boolean).join("\n\n");
-      if (notes.length < 400) return "";
-      const text = String(await agentAsk("vision", "You are VISION. From ONLY the notes below, write a research brief of at most 220 words with four headings: TRENDING (games and topics named in the notes), FORMATS THAT GET VIEWS, HOOK PATTERNS, AVOID. If the notes do not support a point, leave it out. No story ideas, no invented facts.", notes) || "").trim();
-      if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), text });
-      return text;
+      const found = await Promise.all(qs.map(async q => { try { return (await J.build.webSearch(q)).slice(0, 3); } catch (e) { return []; } }));
+      const urls = [...new Set(found.flat())].slice(0, 10);
+      if (!urls.length) return "";
+      const pages = await Promise.all(urls.map(async u => {
+        try {
+          const body = String(await J.build.readUrl(u) || "").trim();
+          return body.length > 100 ? "SOURCE URL: " + u + "\nSOURCE TEXT:\n" + body.slice(0, 2600) : "";
+        } catch (e) { return ""; }
+      }));
+      const notes = pages.filter(Boolean).join("\n\n---\n\n");
+      if (notes.length < 600) return "";
+      const rules = "You are VISION, the research analyst for an animated Roblox Shorts production studio. Analyse ONLY the source notes supplied. Do not invent view counts, rankings, dates, creator names, game trends or causal claims. Distinguish directly observed evidence from your interpretation. Compare sources instead of treating one page as proof. Prioritise recent, specific examples; flag undated or weak sources. Do not copy another creator's plot, dialogue or distinctive characters.\n" +
+        "Return a useful production research brief with these headings:\n" +
+        "1. CURRENT ROBLOX TOPICS: game names and topics actually supported by sources; include dates/source URLs where available.\n" +
+        "2. STORY FORMATS: recurring structures and why they may hold attention.\n" +
+        "3. HOOKS & PACING: concrete opening, escalation, reveal and loop techniques.\n" +
+        "4. VISUAL DIRECTION: shot changes, character acting, camera, captions and scene rhythm.\n" +
+        "5. AUDIO: dialogue, voice performance, music and sound-effect patterns.\n" +
+        "6. SERIES DESIGN: continuity, episode arcs and cliffhanger techniques.\n" +
+        "7. AVOID / WEAK EVIDENCE: overused tropes, unsupported claims and source gaps.\n" +
+        "End with 3-5 actionable rules for our own original Roblox stories. Cite each non-obvious finding with its source URL. If evidence is missing, say so. Keep under 420 words.";
+      const brief = String(await agentAsk("vision", rules, "RESEARCH DATE: " + new Date().toISOString() + "\nCompare these independent search results and source extracts:\n\n" + notes, { maxTokens: 1800, timeout: 60000 }) || "").trim();
+      if (brief.length > 150) store.set("jarvis.shortsResearch", { t: Date.now(), text: brief, sources: urls, version: 2 });
+      return brief;
     } catch (e) { return ""; } finally { stop(); }
   }
 
