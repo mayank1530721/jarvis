@@ -84,18 +84,34 @@
     var swing = (o.act === "walk" || o.act === "run" || o.act === "sneak"), bob = P.bob * 0.5;
     function at(v) { return add(base, app(Rb, v)); }
     var hipY = 80, shY = 160 + bob, tilt = P.tilt * 0.35;
-    // legs
+    // Articulated block rig: upper/lower limbs, joint caps and chunky shoes read much closer to a game avatar.
     var legL = swing ? rotX(P.lL) : rotZ(-P.lL * 0.6), legR = swing ? rotX(P.lR) : rotZ(-P.lR * 0.6);
-    box(list, cam, at([-20, hipY, 0]), mul(Rb, legL), 38, 80, 38, pants, true);
-    box(list, cam, at([20, hipY, 0]), mul(Rb, legR), 38, 80, 38, pants, true);
-    // torso
-    box(list, cam, at([0, (hipY + shY) / 2, 0]), mul(Rb, rotZ(tilt * 0.4)), 80, shY - hipY, 40, look, false);
-    // arms
+    var hipL = at([-20, hipY, 0]), hipR = at([20, hipY, 0]), kneeL = add(hipL, app(mul(Rb, legL), [0, -38, 0])), kneeR = add(hipR, app(mul(Rb, legR), [0, -38, 0]));
+    box(list, cam, hipL, mul(Rb, legL), 38, 80, 38, pants, true);
+    box(list, cam, hipR, mul(Rb, legR), 38, 80, 38, pants, true);
+    box(list, cam, kneeL, mul(Rb, legL), 39, 12, 39, shade2(pants), false);
+    box(list, cam, kneeR, mul(Rb, legR), 39, 12, 39, shade2(pants), false);
+    var footL = add(kneeL, app(mul(Rb, legL), [0, -42, 12])), footR = add(kneeR, app(mul(Rb, legR), [0, -42, 12]));
+    box(list, cam, footL, mul(Rb, legL), 42, 22, 62, "#252b38", false);
+    box(list, cam, footR, mul(Rb, legR), 42, 22, 62, "#252b38", false);
+    // layered torso, neck and a subtle shirt panel
+    var torsoR = mul(Rb, rotZ(tilt * 0.4)), torsoC = at([0, (hipY + shY) / 2, 0]);
+    box(list, cam, torsoC, torsoR, 80, shY - hipY, 40, look, false);
+    box(list, cam, at([0, shY - 4, 0]), Rb, 26, 16, 28, skin, false);
+    box(list, cam, at([0, (hipY + shY) / 2 - 4, 21]), Rb, 42, 44, 5, shade2(look), false);
+    // two-part arms with elbows and palms; gesture arcs are more readable in close shots
     var armL = swing ? rotX(P.aL) : rotZ(-P.aL), armR = swing ? rotX(P.aR) : rotZ(-P.aR);
-    box(list, cam, at([-60, shY - 6, 0]), mul(Rb, armL), 38, 78, 38, skin, true);
-    box(list, cam, at([60, shY - 6, 0]), mul(Rb, armR), 38, 78, 38, skin, true);
+    var shoulderL = at([-60, shY - 6, 0]), shoulderR = at([60, shY - 6, 0]), armRL = mul(Rb, armL), armRR = mul(Rb, armR);
+    var elbowL = add(shoulderL, app(armRL, [0, -38, 0])), elbowR = add(shoulderR, app(armRR, [0, -38, 0]));
+    box(list, cam, shoulderL, armRL, 34, 43, 34, skin, true);
+    box(list, cam, shoulderR, armRR, 34, 43, 34, skin, true);
+    box(list, cam, elbowL, armRL, 30, 39, 30, skin, true);
+    box(list, cam, elbowR, armRR, 30, 39, 30, skin, true);
+    box(list, cam, add(elbowL, app(armRL, [0, -40, 0])), armRL, 32, 18, 32, skin, false);
+    box(list, cam, add(elbowR, app(armRR, [0, -40, 0])), armRR, 32, 18, 32, skin, false);
     // head (front face carries the face decal)
-    var Rh = mul(Rb, mul(rotZ(-tilt), rotX(Math.sin(o.t * 1.3) * 0.04 + (P.mouth < 0 ? 0.08 : 0))));
+    var lookTurn = o.act === "look_around" ? Math.sin(o.t * 2.2) * 0.22 : o.act === "think" ? Math.sin(o.t * 1.2) * 0.08 : Math.sin(o.t * 0.7) * 0.025;
+    var Rh = mul(Rb, mul(rotY(lookTurn), mul(rotZ(-tilt), rotX(Math.sin(o.t * 1.3) * 0.04 + (P.mouth < 0 ? 0.08 : 0)))));
     var headC = at([0, shY + 34 + 4, 0]);
     box(list, cam, headC, Rh, 64, 64, 64, skin, false, { P: P, acc: o.accessory, color: look });
     if (o.accessory === "cap") { box(list, cam, add(headC, app(Rh, [0, 36, 0])), Rh, 68, 14, 68, look, false); box(list, cam, add(headC, app(Rh, [0, 30, 40])), Rh, 60, 6, 30, look, false); }
@@ -142,6 +158,27 @@
     var c = document.createElement("canvas"); c.width = 420; c.height = 420; c.getContext("2d").drawImage(spCv, 0, 0); return c;
   }
 
+  function atmosphere(g, W, H, bg, t, intensity) {
+    var count = bg === "space" ? 72 : bg === "forest" || bg === "haunted" ? 38 : bg === "cave" || bg === "night" ? 26 : bg === "beach" ? 16 : 0;
+    if (!count) return;
+    g.save(); g.globalCompositeOperation = bg === "space" || bg === "night" ? "screen" : "source-over";
+    for (var i = 0; i < count; i++) {
+      var seed = i * 127.1 + 19.7, x = ((seed * 13.37 + Math.sin(t * (0.18 + (i % 5) * 0.04) + i) * 34) % W + W) % W;
+      var y = ((seed * 7.91 + t * (bg === "forest" ? -8 : 4 + i % 7) * (0.4 + (i % 4) * 0.2)) % H + H) % H;
+      var r = bg === "space" ? 1 + (i % 3) * 0.7 : bg === "forest" ? 2 + (i % 2) : 1.2 + (i % 3) * 0.7;
+      var alpha = (0.18 + 0.22 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2))) * (intensity || 1);
+      g.globalAlpha = alpha; g.fillStyle = bg === "forest" ? "#caff78" : bg === "space" ? "#c5dfff" : bg === "beach" ? "#fff2c4" : "#d7eaff";
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      if (bg === "space" && i % 9 === 0) { g.globalAlpha = alpha * 0.3; g.beginPath(); g.arc(x, y, r * 4, 0, Math.PI * 2); g.fill(); }
+    }
+    g.restore();
+  }
+  function cinematicGrade(g, W, H, bg, t) {
+    g.save();
+    var top = g.createLinearGradient(0, 0, 0, H); top.addColorStop(0, "rgba(8,14,28,.10)"); top.addColorStop(0.55, "rgba(8,14,28,0)"); top.addColorStop(1, "rgba(4,8,18,.24)"); g.fillStyle = top; g.fillRect(0, 0, W, H);
+    var vignette = g.createRadialGradient(W / 2, H * 0.48, H * 0.28, W / 2, H * 0.48, H * 0.78); vignette.addColorStop(0, "rgba(0,0,0,0)"); vignette.addColorStop(1, bg === "haunted" || bg === "night" ? "rgba(0,0,0,.38)" : "rgba(0,0,0,.20)"); g.fillStyle = vignette; g.fillRect(0, 0, W, H);
+    g.restore();
+  }
   function drawScene(g, W, H, story, scene, t, p, lt, idx) {
     lt = lt == null ? t : lt; var I = S()._i, cam0 = scene.cam || "push_in", n = scene.chars.length, dir = (scene.text.length % 2) ? 1 : -1;
     var dist = 800, theta = dir * 0.30, hgt = 185, shx = 0, shy = 0;
@@ -192,8 +229,9 @@
     drawFaces(g, list);
     marks.forEach(function (mk) { if (mk.a.act !== "sleep" && mk.a.act !== "fall" && mk.m.head) I.effects(g, mk.a.act, mk.m.head.x, mk.m.head.y + 40 * mk.m.head.k, t); });
     marks.forEach(function (mk) { var nm = mk.a && story.characters.filter(function (x) { return x.id === mk.a.id; })[0]; if (!nm || !mk.m.head || !nm.name || mk.a.act === "sleep") return; var k = Math.max(0.6, mk.m.head.k * 0.5); g.save(); g.font = "bold " + Math.round(34 * k) + "px 'Arial Rounded MT Bold', Arial, sans-serif"; g.textAlign = "center"; g.lineWidth = 6 * k; g.strokeStyle = "rgba(0,0,0,.55)"; g.lineJoin = "round"; g.strokeText(nm.name, mk.m.head.x, mk.m.head.y - 6); g.fillStyle = "#fff"; g.fillText(nm.name, mk.m.head.x, mk.m.head.y - 6); g.restore(); });
-    if (scene.bg === "night" || scene.bg === "haunted" || scene.bg === "cave") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
+    atmosphere(g, W, H, scene.bg, t, 1);
+    cinematicGrade(g, W, H, scene.bg, t);
   }
-  J.world3d = { drawScene: drawScene, camera: camera };
+  J.world3d = { drawScene: drawScene, camera: camera, atmosphere: atmosphere, cinematicGrade: cinematicGrade };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
