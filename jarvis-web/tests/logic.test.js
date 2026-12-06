@@ -256,6 +256,19 @@ test("a long run of tool calls never produces an empty transcript or loses the t
 
 
 // ---------- understanding how people actually ask ----------
+test("storyboard normalization adds movement when every scene omits it", () => {
+  const draft = J.scenes.normalize({
+    characters: [{ id: "hero", name: "Hero", color: "blue" }],
+    scenes: Array.from({ length: 7 }, (_, i) => ({
+      text: i === 2 ? "The hero runs to the door." : "The hero looks at the strange message.",
+      bg: ["room", "street", "city", "forest", "shop", "night", "rooftop"][i],
+      chars: [{ id: "hero", pos: "center", act: "stand", prop: "none" }]
+    }))
+  });
+  assert.ok(draft.scenes.some(x => x.chars[0].move !== "none"));
+  assert.ok(draft.scenes.some(x => x.chars[0].act === "walk" || x.chars[0].act === "run"));
+  assert.equal(draft.scenes.length, 7);
+});
 test("neutral character poses retain subtle motion instead of freezing", () => {
   const a = J.scenes._i.pose("stand", 0.2, 0.5);
   const b = J.scenes._i.pose("stand", 1.1, 0.5);
