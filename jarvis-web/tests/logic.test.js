@@ -1165,6 +1165,14 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const t = "[a](//duckduckgo.com/l/?uddg=https%3A%2F%2Fbluedoor.example%2F&rut=x) [b](//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.instagram.com%2Fbluedoor) [c](//duckduckgo.com/l/?uddg=https%3A%2F%2Fzomato.example%2Fbluedoor)";
     assert.deepEqual(J.build.parseSearchLinks(t), ["https://bluedoor.example/", "https://zomato.example/bluedoor"]);
   });
+  test("build: search links normalise redirects, remove tracking and reject search subdomains", () => {
+    const t = 'https://www.google.com/url?q=https%3A%2F%2Fbad.example%2F&sa=x [a](https://news.example/story?utm_source=search&fbclid=abc) https://news.example/story?utm_source=search';
+    assert.deepEqual(J.build.parseSearchLinks(t), ["https://news.example/story"]);
+  });
+  test("build: search ranking prefers URLs that match the query", () => {
+    const r = J.build.rankSearchLinks(["https://example.com/other", "https://mocafe.in/amravati/menu"], "MoCafe Amravati");
+    assert.equal(r[0], "https://mocafe.in/amravati/menu");
+  });
   test("build: html is extracted from fenced, unfenced and cut-off replies and checked", () => {
     const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"width=device-width\"><style>body{}</style></head><body>" + "x".repeat(1600) + "</body></html>";
     assert.equal(J.build.extractHtml("Here:\n```html\n" + good + "\n```\nDone"), good);
