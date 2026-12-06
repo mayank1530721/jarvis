@@ -111,7 +111,12 @@ def do_read(root, rel, max_bytes=None):
     full = resolve_in_workspace(root, rel)
     if not os.path.isfile(full):
         raise ApiError(404, "No such file.")
-    limit = min(int(max_bytes or MAX_READ), MAX_READ)
+    if max_bytes is None:
+        limit = MAX_READ
+    elif isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+        raise ApiError(400, "max_bytes must be a positive integer.")
+    else:
+        limit = min(max_bytes, MAX_READ)
     size = os.path.getsize(full)
     with open(full, "rb") as f:
         raw = f.read(limit)
@@ -208,20 +213,45 @@ def do_run(root, command, cwd_rel="", timeout=None):
         kwargs["start_new_session"] = True
     started = time.time()
     proc = subprocess.Popen(command, **kwargs)
+    # Drain stdout continuously but retain only the tail. communicate() would buffer unlimited
+    # output in memory before the old post-hoc truncation could run.
+    output_tail = bytearray()
+    output_size = [0]
+
+    def drain_output():
+        while True:
+            chunk = proc.stdout.read(65536)
+            if not chunk:
+                break
+            output_size[0] += len(chunk)
+            output_tail.extend(chunk)
+            if len(output_tail) > MAX_OUTPUT:
+                del output_tail[:-MAX_OUTPUT]
+
+    reader = threading.Thread(target=drain_output, daemon=True)
+    reader.start()
     timed_out = False
     try:
-        out, _ = proc.communicate(timeout=secs)
+        proc.wait(timeout=secs)
     except subprocess.TimeoutExpired:
         timed_out = True
         _kill_tree(proc)
         try:
-            out, _ = proc.communicate(timeout=5)
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    reader.join(timeout=5)
+    if reader.is_alive():
+        try:
+            proc.stdout.close()
         except Exception:
-            out = b""
-    text = (out or b"").decode("utf-8", errors="replace")
-    clipped = len(text) > MAX_OUTPUT
+            pass
+        reader.join(timeout=1)
+    text = bytes(output_tail).decode("utf-8", errors="replace")
+    clipped = output_size[0] > MAX_OUTPUT
     if clipped:
-        text = "[output clipped, showing the last %d characters]\n%s" % (MAX_OUTPUT, text[-MAX_OUTPUT:])
+        text = "[output clipped, showing the last %d characters]\\n%s" % (MAX_OUTPUT, text)
     return {"ok": True, "exit_code": None if timed_out else proc.returncode, "timed_out": timed_out,
             "seconds": round(time.time() - started, 2), "output": text, "clipped": clipped}
 
@@ -257,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             raise ApiError(400, "Bad Content-Length.")
+        if n < 0:
+            raise ApiError(400, "Content-Length cannot be negative.")
         if n > MAX_BODY:
             raise ApiError(413, "Request too large.")
         raw = self.rfile.read(n) if n else b"{}"
