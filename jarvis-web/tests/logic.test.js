@@ -1066,7 +1066,7 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     await assert.rejects(() => J.shorts.speak("", "x"), /Gemini key/);
   });
   test("scenes: unknown names are replaced, text is re-cut across scenes, timing adds up", () => {
-    const sc = J.scenes, n = sc.normalize({ characters: [{ id: "a", color: "RED" }], scenes: [{ text: "One two. Three four.", bg: "weird", chars: [{ id: "zzz", act: "dance", pos: "left" }] }, { text: "Five.", bg: "night", chars: [] }, { text: "" }] });
+    const sc = J.scenes, n = sc.normalize({ characters: [{ id: "a", color: "RED" }], scenes: [{ text: "One two. Three four.", bg: "weird", chars: [{ id: "zzz", act: "moonwalk", pos: "left" }] }, { text: "Five.", bg: "night", chars: [] }, { text: "" }] });
     assert.equal(n.scenes.length, 2); assert.equal(n.scenes[0].bg, "street"); assert.equal(n.scenes[0].chars[0].act, "stand"); assert.equal(n.scenes[0].chars[0].id, "a"); assert.equal(n.scenes[1].chars.length, 1);
     assert.equal(sc.normalize({}), null); assert.equal(sc.normalize({ scenes: [{ text: "" }] }), null);
     const re = sc.rescene("A one. B two. C three. D four.", [{ text: "x y", bg: "night", chars: [] }, { text: "z w q r", bg: "room", chars: [] }]);
@@ -1437,6 +1437,13 @@ test("the vault text shown to the private chat agent is capped: newest entries k
       const s = Buffer.from(out).toString("latin1");
       assert.strictEqual(s.slice(4, 8), "ftyp"); assert.ok(s.indexOf("moov") > 0 && s.indexOf("moov") < s.indexOf("mdat")); assert.ok(s.includes("avcC") && s.includes("esds") && s.includes("stss"));
     });
+    test("scenes: more props, backgrounds, poses; no 3 same backgrounds in a row", () => {
+      const S = J.scenes; assert.ok(S.PROPS.includes("rat") && S.BGS.includes("shop") && S.ACTS.includes("dance"));
+      const n = S.normalize({ characters: [{ id: "c1" }], scenes: [1, 2, 3, 4, 5].map(i => ({ text: "Line " + i + ".", bg: "room", chars: [{ id: "c1", prop: "rat" }] })) });
+      for (let i = 2; i < n.scenes.length; i++) assert.ok(!(n.scenes[i].bg === n.scenes[i - 1].bg && n.scenes[i].bg === n.scenes[i - 2].bg));
+      assert.strictEqual(n.scenes[0].chars[0].prop, "rat");
+    });
+    test("captions never end on a hyphenated half-phrase", () => { const c = J.shorts.splitCaptions("The five-hundred debt was waiting for the poor little rat today."); assert.ok(c.every(x => !/-[a-z]+$/i.test(x) || x === c[c.length - 1])); });
     test("shorts: idea sparks differ and series rules mention the episode count", () => { const r = J.shorts.ideaRules("emotional"); assert.ok(/SPARKS:\n1\. want:/.test(r)); assert.ok(/exactly 12 episodes/.test(J.shorts.seriesRules(12, 30, "emotional", ""))); });
   })();
 

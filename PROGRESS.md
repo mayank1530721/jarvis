@@ -9,6 +9,11 @@ Free multi-agent business automation. Businesses: Roblox game (on hold), Roblox 
 Outreach plan: VISION finds cafes with NO website or a DULL website; FRIDAY drafts a message (never wrong; user approves; sends in small daily batches because fully automatic cold DMs risk an Instagram ban); ULTRON builds a sample site. Full scheduler waits for the new laptop.
 Later / not now: sellable product with no API keys for buyers; clip-finder from video audio spikes; leads list (CRM); more free API providers spread across agents (ULTRON=Groq, KHONSHU=Gemini, find better free ones for JARVIS/FRIDAY/VISION).
 
+## Build AP (branch claude/visuals): many more visuals (user: "add so many things", after seeing a real video: same room every scene, no rat, stiff characters)
+- 6 new backgrounds (shop, arena, rooftop, lobby, cave, space; 14 total), 17 new props (rat, bird, money_bag, coin_stack, trophy, chat, screen, portal, sword, crown, bomb, gem, fire, star, question, exclaim, rocket; 36 total), 6 new poses (shrug, laugh, angry, think, dance, facepalm; 21 total), ground shadows, effects (sweat, sparkles, anger puffs, thought bubble), props bigger.
+- `varyBg`: never the same background 3 scenes in a row, at least 3 different in longer stories. Writer prompt asks for variety, matching props and expressive actions. Captions no longer end on hyphenated halves ("five-hundred") or numbers/last/first.
+- Checked by contact sheets of every bg/prop/pose (Playwright). Tests 194. Not done: character voices, real 3D, animal characters as full figures (animals are props).
+
 ## Build AO (branch claude/post): FRIDAY posts Shorts via Uplika
 - Shorts studio result area: tick Instagram/YouTube, optional "Post at" time, button "FRIDAY: post via Uplika". Shows caption (description + hashtags) in the approval dialog; then presign -> browser PUT of the video -> complete -> post (`J.uplika.publishVideo`, new `scheduledAt`). Episode marked `posted`. Needs the Uplika key in Settings; accounts connected: instagram coreclips, youtube ClipCore.
 - Uplika video rules: mp4/quicktime only (no webm), IG reel default, YT title required. Recorder prefers H.264 MP4; if the browser records VP9 the dialog warns Instagram may reject it.

@@ -45,7 +45,7 @@
     return ctxBlock(ctx) + "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
       CRAFT + "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "4 to 6" : "5 to 8") + " SCENES. Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
       "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
-      "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap}. For every scene choose a background, a camera (use shake or zoom_in for scary or shocking moments, push_in otherwise) and what each character on screen does (an action, a position, and a prop that SHOWS the key object of that scene's words: if the words say egg use egg or glow_egg, a red eye use eye, a note use note). Use a different action in consecutive scenes and use jump_scare for the biggest shock.\n" +
+      "Give 1 to 3 characters, each {\"id\",\"name\",\"color\",\"accessory\": none|hat|glasses|cap}. For every scene choose a background, a camera (use shake or zoom_in for scary or shocking moments, push_in otherwise) and what each character on screen does (an action, a position, and a prop that SHOWS the key object of that scene's words: if the words say egg use egg or glow_egg, a red eye use eye, a note use note). Use a different action in consecutive scenes and use jump_scare for the biggest shock. Use at least 3 DIFFERENT backgrounds and never the same background in 3 scenes in a row (a shop, arena, rooftop, lobby, cave and space exist besides the basic ones). Whenever the words name an animal, thing or feeling, show it with the matching prop (rat, bird, cat, dog, money_bag, coin_stack, trophy, chat, screen, portal, sword, crown, bomb, gem, fire, star, question, exclaim, rocket) and give the characters expressive actions (laugh, angry, think, shrug, dance, facepalm, scared, happy), not just stand or talk.\n" +
       "Reply with ONLY a JSON object: {\"title\":\"under 70 characters\",\"description\":\"one line plus a call to comment\",\"summary\":\"one sentence: what happened in this story, for continuity\",\"tags\":[\"5 to 8 words\"],\"characters\":[...],\"scenes\":[{\"text\":\"what the narrator says in this scene\",\"bg\":\"street\",\"cam\":\"push_in\",\"chars\":[{\"id\":\"c1\",\"pos\":\"center\",\"act\":\"talk\",\"prop\":\"none\"}]}]}";
   }
   function parseStory(text, forceChars) {
@@ -125,13 +125,13 @@
   // Caption chunks of at most 4 words, breaking at punctuation first.
   function splitCaptions(script) {
     var out = [], parts = String(script || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?,;:])\s+/);
-    var DANGLE = /^(a|an|the|at|of|to|in|on|and|but|or|is|it|its|my|his|her|their|your|our|for|with|that|this|was|were|I|i|me|he|she|we|they)$/i;
+    var DANGLE = /^(a|an|the|at|of|to|in|on|and|but|or|is|it|its|my|his|her|their|your|our|for|with|that|this|was|were|I|i|me|he|she|we|they|last|first|very|so|no|not|then|when|if|as|from|into|by|each|every|one|two|three|four|five|six|seven|eight|nine|ten)$|-[a-z]+$/i;
     parts.forEach(function (p) {
       var w = words(p), i = 0;
       while (i < w.length) {
         var take = Math.min(4, w.length - i), rest = w.length - i - take;
         if (rest > 0 && rest < 2) take = Math.min(w.length - i, take + (rest ? 0 : 0));   // do not leave a lone word behind
-        while (take > 1 && rest > 0 && DANGLE.test(w[i + take - 1].replace(/\W/g, ""))) { take--; rest++; }   // keep "at a" with what follows
+        while (take > 1 && rest > 0 && DANGLE.test(w[i + take - 1].replace(/[^\w-]/g, ""))) { take--; rest++; }   // keep "at a" with what follows
         out.push(w.slice(i, i + take).join(" ")); i += take;
       }
     });
