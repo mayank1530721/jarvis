@@ -1076,6 +1076,12 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const st = J.shorts.parseStory(JSON.stringify({ title: "T", tags: ["a"], characters: [], scenes: [{ text: "Hello there.", bg: "room", chars: [] }, { text: "Bye now.", bg: "beach", chars: [] }] }));
     assert.equal(st.script, "Hello there. Bye now."); assert.equal(st.story.scenes.length, 2);
   });
+  test("scene motion names are normalized and character entrances/exits are preserved", () => {
+    const n = J.scenes.normalize({ characters: [{id:"a"}], scenes: [{text:"Enter.", chars:[{id:"a", move:"enter_left"}]}, {text:"Leave.", chars:[{id:"a", move:"exit_right"}]}, {text:"Invalid.", chars:[{id:"a", move:"teleport"}]}] });
+    assert.equal(n.scenes[0].chars[0].move, "enter_left");
+    assert.equal(n.scenes[1].chars[0].move, "exit_right");
+    assert.equal(n.scenes[2].chars[0].move, "none");
+  });
   test("nfc tag link: only checked values go into the template link", () => {
     const base = "https://nfc.example/t/", ok = J.nfc.linkFor(base, { name: "Cafe X & Co", type: "cafe", city: "Nagpur", wa: "+91 98765 43210", review: "https://g.page/r/abc/review", insta: "@cafex", fb: "https://facebook.com/cafex" });
     const u = new URL(ok.url); assert.equal(u.searchParams.get("name"), "Cafe X & Co"); assert.equal(u.searchParams.get("wa"), "919876543210"); assert.equal(u.searchParams.get("insta"), "https://instagram.com/cafex"); assert.equal(u.searchParams.get("review"), "https://g.page/r/abc/review"); assert.deepEqual(ok.warn, []);
