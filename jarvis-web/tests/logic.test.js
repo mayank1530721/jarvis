@@ -1095,6 +1095,8 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const strong = { title: "x", script: "My teammate hid the only key. " + "I tried the gate, but the lock rejected me. ".repeat(6) + '"Run!" Mia shouted. ' + '"Not without you!" I answered.', story: { scenes: Array.from({length:10}, (_,i) => ({ text: "Beat " + i + " changes the plan.", bg: ["street","shop","rooftop","cave","arena"][i%5], cam: ["wide","zoom_in","pan_left","over_shoulder","orbit"][i%5], chars: [{id:"c1", act:["run","point","think","hold_up","happy","sneak"][i%6], prop:["key","note","phone","coin","gift"][i%5]}] })) } };
     assert.ok(S.quality(weak, 30).score < S.quality(strong, 30).score);
     assert.ok(S.quality(weak, 30).issues.some(x => /location variety|camera variety|static talking/.test(x)));
+    weak.story.scenes[0].text = "The door was open.";
+    assert.ok(S.quality(weak, 30).issues.some(x => /no matching visible prop/.test(x)));
     assert.equal(S.quality(strong, 30).metrics.backgrounds, 5);
   });
   test("shorts v2: hooks, judge, filler words and captions that do not end on a dangling word", () => {
