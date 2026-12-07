@@ -312,7 +312,7 @@
   }
 
   // One frame of a scene. `p` is progress through the scene (0..1), `t` is the video time, `lt` is time since this scene began.
-  function drawScene(g, W, H, look, story, scene, t, p, lt) {
+  function drawSceneRaw(g, W, H, look, story, scene, t, p, lt) {
     lt = lt == null ? t : lt;
     if (look === "roblox3d" && J.world3d && typeof document !== "undefined") { J.world3d.drawScene(g, W, H, story, scene, t, p, lt); return; }
     var cam = scene.cam || "push_in", z = 1, sx = 0, sy = 0, tilt = 0;
@@ -347,6 +347,17 @@
     else if (scene.bg === "night" || scene.bg === "haunted") { var vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
   }
 
-  J.scenes = { chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  // Self-healing draw: a bug or odd data in one frame must never kill a whole render. Falls back 3D -> blocky -> stickman -> plain.
+  var health = { fallbacks: 0, last: "" };
+  function drawScene(g, W, H, look, story, scene, t, p, lt) {
+    var order = look === "roblox3d" ? ["roblox3d", "blocky", "stickman"] : look === "blocky" ? ["blocky", "stickman"] : [look || "stickman", "stickman"];
+    for (var i = 0; i < order.length; i++) {
+      try { g.save(); drawSceneRaw(g, W, H, order[i], story, scene, t, p, lt); g.restore(); if (i) health.fallbacks++; return order[i]; }
+      catch (err) { health.last = String(err && err.message || err); try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; } catch (e2) { /* ignore */ } }
+    }
+    try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#1b2433"; g.fillRect(0, 0, W, H); } catch (e3) { /* ignore */ }
+    health.fallbacks++; return "plain";
+  }
+  J.scenes = { health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

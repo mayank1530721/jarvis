@@ -269,7 +269,7 @@
       g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, H - 10, W * Math.min(1, t / dur), 10);
     };
     if (!vid) {   // cartoon / plain: build the video frame by frame at an exact 30 fps (smooth, MP4, not tied to the computer speed)
-      try { const out = await renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress); if (out) { try { await ac.close(); } catch (e) { /* fine */ } return out; } } catch (e) { console.warn("offline render failed, recording live instead:", e); if (onProgress) onProgress(0, "fallback", e); }
+      J.scenes.health.fallbacks = 0; try { const out = await renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress); if (out) { try { await ac.close(); } catch (e) { /* fine */ } return out; } } catch (e) { console.warn("offline render failed, recording live instead:", e); if (onProgress) onProgress(0, "fallback", e); }
     }
     const stream = cv.captureStream(30), dest = ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]);
     const src = ac.createBufferSource(); src.buffer = buf; src.connect(dest);
@@ -303,7 +303,7 @@
       shMsg("Building the video...");
       const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
-      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); madeOk = true; logEv("made", { title: $("shTitle").value, series: curEp ? curEp.sid : "", ep: curEp ? curEp.n : 0 }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + "). Scroll down: watch it, then download or post."); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
+      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); madeOk = true; logEv("made", { title: $("shTitle").value, series: curEp ? curEp.sid : "", ep: curEp ? curEp.n : 0 }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + "). Scroll down: watch it, then download or post." + (J.scenes.health.fallbacks ? " (" + J.scenes.health.fallbacks + " frame(s) used a simpler look after a drawing problem: " + J.scenes.health.last + ")" : "")); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
     } catch (e) { shMsg("Could not make the video: " + e.message); logEv("failed", { title: $("shTitle").value, note: "video: " + e.message }); } finally { shortBusy = false; $("shMake").disabled = false; $("shMake").textContent = "Make video"; bar(false); }
     return madeOk;
   }
