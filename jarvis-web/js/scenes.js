@@ -6,7 +6,7 @@
   var BG_ALT = { street: ["city", "shop", "rooftop"], room: ["shop", "lobby", "night"], forest: ["cave", "beach", "street"], school: ["street", "arena", "lobby"], city: ["rooftop", "street", "shop"], night: ["rooftop", "space", "cave"], beach: ["forest", "street", "rooftop"], haunted: ["cave", "night", "room"], shop: ["street", "room", "city"], arena: ["lobby", "city", "space"], rooftop: ["city", "night", "arena"], lobby: ["arena", "space", "room"], cave: ["forest", "haunted", "night"], space: ["lobby", "night", "arena"] };
   var ACTS = ["stand", "talk", "walk", "run", "wave", "scared", "sad", "happy", "fall", "hold_up", "point", "sleep", "sneak", "jump_scare", "look_around", "shrug", "laugh", "angry", "think", "dance", "facepalm"];
   var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still", "orbit", "pan_left", "pan_right", "over_shoulder", "wide"];
-  var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket"];
+  var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket", "tire", "balloon", "shoe", "car", "plane"];
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4", lavender: "#c9b6f2", mint: "#a8e6cf", peach: "#ffc2a2", babyblue: "#a5d8ff", cream: "#fff1d6", pastelpink: "#ffc2d9" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
   var MOVES = ["none", "enter_left", "enter_right", "exit_left", "exit_right", "cross_left", "cross_right", "jump"];
@@ -51,7 +51,8 @@
       if (!acts.length) acts.push({ id: list[0].id, pos: "center", act: "talk", prop: "none" });
       return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), chars: acts };
     }).filter(Boolean);
-    return scenes.length ? { characters: list, scenes: varyBg(scenes) } : null;
+    var wi = j.whatif && typeof j.whatif === "object" ? { label: String(j.whatif.label || "").toUpperCase().replace(/[^A-Z0-9 :!?'-]/g, "").slice(0, 22), seconds: Math.max(3, Math.min(60, Math.round(Number(j.whatif.seconds) || 10))) } : null;
+    return scenes.length ? (wi && wi.label ? { characters: list, scenes: varyBg(scenes), whatif: wi } : { characters: list, scenes: varyBg(scenes) }) : null;
   }
   // Never three scenes in a row on the same background, and at least 3 different ones in a longer story.
   function varyBg(scenes) {
@@ -310,6 +311,11 @@
     else if (name === "fire") { for (var fl = 0; fl < 3; fl++) { var fh = 70 - fl * 18 + Math.sin(t * 9 + fl * 2) * 10, fw = 34 - fl * 8; g.fillStyle = ["#ff5a1f", "#ff9f1c", "#ffe066"][fl]; g.beginPath(); g.moveTo(-fw, 0); g.quadraticCurveTo(-fw - 8, -fh * 0.6, 0, -fh - 20); g.quadraticCurveTo(fw + 8, -fh * 0.6, fw, 0); g.closePath(); g.fill(); } }
     else if (name === "star") { g.translate(0, -50 + Math.sin(t * 3) * 6); g.rotate(Math.sin(t * 2) * 0.2); g.fillStyle = "#ffd23f"; g.strokeStyle = "#b8860b"; g.lineWidth = 4; g.beginPath(); for (var sk = 0; sk < 10; sk++) { var sa = -1.57 + sk * 0.628, sr = sk % 2 ? 16 : 38; g.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr); } g.closePath(); g.fill(); g.stroke(); }
     else if (name === "question" || name === "exclaim") { var q = name === "question"; g.translate(0, -150 + Math.sin(t * 4) * 8); g.fillStyle = q ? "#3b82f6" : "#e5484d"; g.strokeStyle = "#fff"; g.lineWidth = 6; g.font = "900 120px Impact, Arial Black, sans-serif"; g.textAlign = "center"; g.strokeText(q ? "?" : "!", 0, 0); g.fillText(q ? "?" : "!", 0, 0); }
+    else if (name === "tire") { g.translate(0, -Math.abs(Math.sin(t * 1.5)) * 4); g.rotate(t * 0.8); g.fillStyle = "#23262d"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.arc(0, -46, 46, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = "#9aa3b2"; g.beginPath(); g.arc(0, -46, 20, 0, 6.3); g.fill(); g.stroke(); g.strokeStyle = "#4a4f5a"; g.lineWidth = 4; for (var tk = 0; tk < 10; tk++) { var ta = tk * 0.628; g.beginPath(); g.moveTo(Math.cos(ta) * 36, -46 + Math.sin(ta) * 36); g.lineTo(Math.cos(ta) * 44, -46 + Math.sin(ta) * 44); g.stroke(); } }
+    else if (name === "balloon") { g.translate(Math.sin(t * 1.5) * 8, -100 + Math.sin(t * 2) * 8); g.fillStyle = "#e5484d"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.ellipse(0, 0, 36, 44, 0, 0, 6.3); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-6, 44); g.lineTo(6, 44); g.lineTo(0, 54); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = "#444"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 54); g.quadraticCurveTo(10, 90, -4, 120); g.stroke(); g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.ellipse(-12, -16, 7, 12, -0.4, 0, 6.3); g.fill(); }
+    else if (name === "shoe") { g.fillStyle = "#f4f4f4"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.moveTo(-50, -8); g.lineTo(-50, -52); g.quadraticCurveTo(-20, -60, -4, -40); g.quadraticCurveTo(24, -34, 46, -18); g.lineTo(52, -8); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#3b82f6"; g.beginPath(); g.moveTo(-50, -34); g.quadraticCurveTo(-24, -44, -8, -30); g.lineTo(-8, -20); g.lineTo(-50, -20); g.closePath(); g.fill(); g.fillStyle = "#23262d"; g.fillRect(-54, -10, 108, 12); g.strokeRect(-54, -10, 108, 12); }
+    else if (name === "car") { g.translate(0, -Math.abs(Math.sin(t * 6)) * 2); g.fillStyle = "#e5484d"; g.strokeStyle = ink; g.lineWidth = 5; rr(g, -92, -62, 184, 40, 12); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-52, -62); g.lineTo(-34, -96); g.lineTo(34, -96); g.lineTo(56, -62); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#cfe8ff"; g.beginPath(); g.moveTo(-40, -64); g.lineTo(-28, -90); g.lineTo(-2, -90); g.lineTo(-2, -64); g.closePath(); g.fill(); g.beginPath(); g.moveTo(6, -64); g.lineTo(6, -90); g.lineTo(30, -90); g.lineTo(46, -64); g.closePath(); g.fill(); [-52, 52].forEach(function (wx) { g.fillStyle = "#23262d"; g.beginPath(); g.arc(wx, -22, 22, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = "#9aa3b2"; g.beginPath(); g.arc(wx, -22, 9, 0, 6.3); g.fill(); }); }
+    else if (name === "plane") { g.translate(Math.sin(t * 1.2) * 30, -150 + Math.sin(t * 2) * 8); g.rotate(-0.12); g.fillStyle = "#f4f4f4"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.ellipse(0, 0, 90, 20, 0, 0, 6.3); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-8, -4); g.lineTo(-44, -52); g.lineTo(-22, -52); g.lineTo(24, -4); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-8, 4); g.lineTo(-44, 44); g.lineTo(-22, 44); g.lineTo(24, 4); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#e5484d"; g.beginPath(); g.moveTo(-80, -8); g.lineTo(-96, -34); g.lineTo(-70, -10); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#cfe8ff"; g.beginPath(); g.ellipse(58, -4, 14, 8, 0, 0, 6.3); g.fill(); }
     else if (name === "rocket") { g.translate(0, -Math.abs(Math.sin(t * 2)) * 14); g.fillStyle = "#f4f4f4"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -150); g.quadraticCurveTo(40, -100, 28, -30); g.lineTo(-28, -30); g.quadraticCurveTo(-40, -100, 0, -150); g.fill(); g.stroke(); g.fillStyle = "#e5484d"; g.beginPath(); g.moveTo(0, -150); g.quadraticCurveTo(22, -126, 24, -112); g.lineTo(-24, -112); g.quadraticCurveTo(-22, -126, 0, -150); g.fill(); g.fillStyle = "#7fd1ff"; g.beginPath(); g.arc(0, -84, 13, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = "#e5484d"; g.beginPath(); g.moveTo(-28, -50); g.lineTo(-52, -20); g.lineTo(-28, -30); g.moveTo(28, -50); g.lineTo(52, -20); g.lineTo(28, -30); g.fill(); g.fillStyle = "#ffb703"; g.beginPath(); g.moveTo(-16, -30); g.lineTo(0, -4 + Math.sin(t * 25) * 14); g.lineTo(16, -30); g.fill(); }
     g.restore();
   }
@@ -361,16 +367,30 @@
   }
 
   // Self-healing draw: a bug or odd data in one frame must never kill a whole render. Falls back 3D -> blocky -> stickman -> plain.
+  // Countdown clock for "what if" stories: hidden on the hook, counts the seconds through the middle scenes, "BACK TO NORMAL" on the last.
+  function clockFor(story, scene) {
+    var w = story && story.whatif, sc = story && story.scenes; if (!w || !sc) return null;
+    var n = sc.length, i = sc.indexOf(scene); if (i <= 0 || n < 3) return null;
+    if (i === n - 1) return { text: "00:00", sub: "BACK TO NORMAL", done: true };
+    var sec = 1 + Math.floor((i - 1) * w.seconds / Math.max(1, n - 2)); return { text: "00:" + (sec < 10 ? "0" : "") + sec, sub: w.label, done: false };
+  }
+  function hud(g, W, H, story, scene, lt) {
+    var c = clockFor(story, scene); if (!c) return;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; var x = W / 2, y = H * 0.075, w = 300, h = 96, a = Math.min(1, (lt == null ? 1 : lt) / 0.2);
+    g.globalAlpha = a; g.fillStyle = "rgba(10,12,20,.78)"; rr(g, x - w / 2, y - h / 2, w, h, 20); g.fill(); g.lineWidth = 4; g.strokeStyle = c.done ? "#35d07f" : "#ff3b3b"; g.stroke();
+    g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 54px 'Courier New', monospace"; g.fillStyle = c.done ? "#35d07f" : (Math.floor((lt || 0) * 2) % 2 ? "#ff3b3b" : "#ff8a8a"); g.fillText(c.text, x, y - 10);
+    g.font = "800 22px Arial, sans-serif"; g.fillStyle = "#fff"; g.fillText(c.sub || "", x, y + 30); g.restore();
+  }
   var health = { fallbacks: 0, last: "" };
   function drawScene(g, W, H, look, story, scene, t, p, lt) {
     var order = look === "roblox3d" ? ["roblox3d", "blocky", "stickman"] : look === "blocky" ? ["blocky", "stickman"] : [look || "stickman", "stickman"];
     for (var i = 0; i < order.length; i++) {
-      try { g.save(); drawSceneRaw(g, W, H, order[i], story, scene, t, p, lt); g.restore(); if (i) health.fallbacks++; return order[i]; }
+      try { g.save(); drawSceneRaw(g, W, H, order[i], story, scene, t, p, lt); g.restore(); try { hud(g, W, H, story, scene, lt); } catch (eh) { /* the clock is a bonus */ } if (i) health.fallbacks++; return order[i]; }
       catch (err) { health.last = String(err && err.message || err); try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; } catch (e2) { /* ignore */ } }
     }
     try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#1b2433"; g.fillRect(0, 0, W, H); } catch (e3) { /* ignore */ }
     health.fallbacks++; return "plain";
   }
-  J.scenes = { talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

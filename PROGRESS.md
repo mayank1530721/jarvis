@@ -1,5 +1,12 @@
 # Jarvis progress log
 
+## Build BA (branch claude/whatif, on top of AZ): "What if..." countdown videos + retention rules
+- New style "What if... countdown" (user: animate "what if rubber disappeared for 10 sec"). Writer rules: hook "What if X disappeared for N seconds?", real consequences second by second (tires, shoe soles, seals, balloons, planes...), escalate small to catastrophe, twist at the end; hypothetical, never claimed as real news. Story JSON carries `whatif:{label,seconds}`; the app draws a live countdown clock (hidden on the hook, 00:01.. through the middle, green "BACK TO NORMAL" on the last scene) on every look.
+- 5 new props: tire, balloon, shoe, car, plane (matching words in the script are enforced like other props). Checked by contact sheet (3D look).
+- Retention (user: scripts boring, cannot keep people on YouTube): new CRAFT rule 10 (every sentence one job, 6-12 word average, open loop in first 5 s, re-hook at ~40%, speak to "you", exact specifics, no greeting, payoff ending); quality score now flags slow/long sentences and never saying you/your (advisory, does not block). Cannot measure real retention here: needs YouTube analytics after posting (idea: pull per-video retention from Uplika insights into the daily update).
+- Reference-script box for Instagram creators still waits for pasted scripts from the user (Instagram blocks automated reading).
+- Tests 217.
+
 ## Build AZ (branch claude/engine2): music, sound effects, word-by-word captions
 - New `js/music.js`: procedural music bed per style (funny/adventure/pet bright major with arpeggio + kick/hat; emotional/mystery/scary slow minor; default "rule" story minor groove), bass + pad chords, fades out; whoosh into every cut; pop when a scene brings in a prop. Pure Web Audio, no files, no copyright. Checked in headless Chromium by offline render (audible, peak ~0.12 so it sits under the voice, fades to silence).
 - Captions: the word being spoken is highlighted yellow, the key word orange (timing estimated from word length, not true audio alignment).

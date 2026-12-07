@@ -1144,6 +1144,20 @@ test("captions: the highlighted word advances through the chunk", () => {
   const w = ["I", "FOUND", "A", "KEY"]; assert.equal(J.shorts.wordAt(w, 0), 0); assert.equal(J.shorts.wordAt(w, 0.999), 3);
   let last = -1; for (let q = 0; q <= 1; q += 0.05) { const i = J.shorts.wordAt(w, q); assert.ok(i >= last); last = i; }
 });
+test("what-if style: writer rules, countdown clock and new props", () => {
+  assert.ok(J.shorts.STYLES.whatif); assert.match(J.shorts.animatedRules("whatif", 30), /WHAT-IF FORMAT[\s\S]*whatif/); assert.ok(!/WHAT-IF FORMAT/.test(J.shorts.animatedRules("rule", 30)));
+  for (const n of ["tire", "balloon", "shoe", "car", "plane"]) assert.ok(J.scenes.PROPS.includes(n), n);
+  const mk = n => ({ text: "Line " + n + ".", bg: "street", cam: "push_in", chars: [{ id: "a", act: "talk", prop: "none" }] });
+  const story = J.scenes.normalize({ characters: [{ id: "a" }], whatif: { label: "rubber: gone!", seconds: 10 }, scenes: [1, 2, 3, 4, 5, 6].map(mk) });
+  assert.equal(story.whatif.label, "RUBBER: GONE!"); assert.equal(story.whatif.seconds, 10);
+  const c = story.scenes.map(s => J.scenes.clockFor(story, s)); assert.equal(c[0], null); assert.equal(c[1].text, "00:01"); assert.equal(c[5].text, "00:00"); assert.ok(c[5].done);
+  assert.equal(J.scenes.normalize({ characters: [{ id: "a" }], scenes: [1, 2].map(mk) }).whatif, undefined);
+});
+test("retention: long slow sentences and never addressing the viewer are flagged", () => {
+  const slow = "I walked into the old building that stood behind the quiet school on the very edge of town and then I looked around for a while. ".repeat(8);
+  const q = J.shorts.quality({ script: slow, story: { scenes: [] } }, 30); assert.ok(q.issues.some(x => /too long and slow/.test(x))); assert.ok(q.issues.some(x => /speaks to the viewer/.test(x)));
+  assert.match(J.shorts.animatedRules("rule", 30), /RETENTION[\s\S]*RE-HOOK/);
+});
 test("daily: time sense, log, weekly counts, ask phrases and the briefing", () => {
   const D = J.daily, now = new Date("2026-12-07T09:30:00Z").getTime();
   assert.match(D.nowText(new Date(now)), /2026/);
