@@ -173,7 +173,7 @@
     return { score: Math.max(0, Math.round(score)), issues: issues, metrics: { words: wc, sentences: sentences.length, scenes: scenes.length, backgrounds: Object.keys(bgs).length, actions: Object.keys(acts).length, cameras: Object.keys(cams).length, props: Object.keys(props).length, dialogueLines: dialogue, missingObjectProps: missingObjects } };
   }
   // Plain-English problems with a script (empty list = fine to voice).
-  function check(s, sec) {
+  function check(s, sec, hardOnly) {
     var P = plan(sec), bad = [], t = String((s && s.script) || ""), n = words(t).length, first = (t.split(/(?<=[.!?])\s+/)[0] || "");
     if (n < P.min) bad.push("too short (" + n + " words; it should be about " + P.lo + " to " + P.hi + " for " + P.sec + " seconds)");
     if (n > P.max) bad.push("too long (" + n + " words; over about " + Math.round(n / 2.6) + " seconds, the target is " + P.sec + ")");
@@ -202,7 +202,7 @@
       if (scenes.length >= 8 && Object.keys(props).length < 2) bad.push("visual plan needs at least 2 meaningful props");
       if (Object.keys(texts).some(function (k) { return k && texts[k] > 1; })) bad.push("repeats a scene line instead of advancing the story");
     }
-    if (s && s.story && Array.isArray(s.story.scenes)) quality(s, sec).issues.forEach(function(issue){ if (bad.indexOf(issue) < 0) bad.push(issue); });
+    if (!hardOnly && s && s.story && Array.isArray(s.story.scenes)) quality(s, sec).issues.forEach(function(issue){ if (bad.indexOf(issue) < 0) bad.push(issue); });
     return bad;
   }
   // Caption chunks of at most 4 words, breaking at punctuation first.

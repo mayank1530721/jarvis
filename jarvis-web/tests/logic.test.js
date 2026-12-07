@@ -1118,6 +1118,23 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.match(source, /world3d\.atmosphere/);
     assert.match(source, /world3d\.cinematicGrade/);
   });
+test("scenes: a broken frame falls back to a simpler look instead of crashing", () => {
+  const g = new Proxy({}, { get: (o, k) => k === "save" || k === "restore" || k === "setTransform" ? () => {} : (() => { throw new Error("boom"); }), set: () => true });
+  J.scenes.health.fallbacks = 0;
+  const r = J.scenes.drawScene(g, 100, 100, "roblox3d", { characters: [] }, { chars: [], bg: "room" }, 0, 0, 0);
+  assert.equal(r, "plain"); assert.ok(J.scenes.health.fallbacks > 0);
+});
+test("lip-sync: mouth level follows the loudness of the voice", () => {
+  const rate = 600, x = new Float32Array(rate * 2); for (let i = 0; i < rate; i++) x[i] = Math.sin(i / 3) * 0.8;
+  const e = J.scenes.envelope(x, rate); assert.ok(e(0.5) > 0.7); assert.ok(e(1.5) < 0.05); assert.equal(e(99), 0);
+  J.scenes.talk.level = 0.9; assert.ok(J.scenes._i.pose("talk", 1, 0.5).mouth > 0.7); assert.ok(J.scenes._i.pose("stand", 1, 0.5).mouth < 0.7);
+  J.scenes.talk.level = null;
+});
+test("shorts: style-only storyboard notes never block making the video", () => {
+  const S = J.shorts, body = "I joined a server; every player froze. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(5) + "Would you stay?";
+  const story = { characters: [{ id: "a" }], scenes: [{ text: "Hi", bg: "room", cam: "push_in", chars: [{ id: "a", act: "stand" }] }] };
+  assert.ok(S.check({ title: "x", script: body, story }, 30).length > 0); assert.ok(S.check({ title: "x", script: body, story }, 30, true).every(x => !/dialogue/.test(x)));
+});
 test("daily: time sense, log, weekly counts, ask phrases and the briefing", () => {
   const D = J.daily, now = new Date("2026-12-07T09:30:00Z").getTime();
   assert.match(D.nowText(new Date(now)), /2026/);

@@ -178,7 +178,20 @@
   }
 
   // ---- characters ----
+  // Lip-sync: the real voice loudness drives the mouths of speaking characters. envelope() is pure; the renderer sets talkLevel per frame.
+  var talk = { level: null }, TALKISH = { talk: 1, point: 1, wave: 1, hold_up: 1, angry: 1 };
+  function envelope(samples, rate) {
+    var win = Math.max(1, Math.round(rate / 60)), n = Math.floor(samples.length / win), v = new Float32Array(n), i, j, sum;
+    for (i = 0; i < n; i++) { sum = 0; for (j = 0; j < win; j++) { var x = samples[i * win + j]; sum += x * x; } v[i] = Math.sqrt(sum / win); }
+    var sorted = Array.prototype.slice.call(v).sort(function (a, b) { return a - b; }), ref = sorted[Math.floor(sorted.length * 0.95)] || 1e-6;
+    return function (t) { var k = Math.floor(t * 60); if (k < 0 || k >= n) return 0; var m = (v[k] + (v[k + 1] || v[k])) / 2 / ref; return Math.max(0, Math.min(1, m)); };
+  }
   function pose(act, t, p) {
+    var s = Math.sin, P = pose0(act, t, p);
+    if (talk.level != null && TALKISH[act]) P.mouth = talk.level < 0.08 ? 0 : 0.2 + talk.level * 0.8;
+    return P;
+  }
+  function pose0(act, t, p) {
     var s = Math.sin, P = { bob: 0, dx: 0, dy: 0, rot: 0, aL: 0.15, aR: -0.15, lL: 0.08, lR: -0.08, tilt: 0, mouth: 0, eyes: 1 };
     if (act === "talk") { P.mouth = Math.abs(s(t * 11)); P.aR = -0.5 + s(t * 3) * 0.3; P.aL = 0.2; P.bob = s(t * 2) * 2; }
     else if (act === "walk" || act === "run") { var f = act === "run" ? 11 : 6.5, k = act === "run" ? 0.95 : 0.6; P.lL = s(t * f) * k; P.lR = -s(t * f) * k; P.aL = -s(t * f) * k * 0.9; P.aR = s(t * f) * k * 0.9; P.bob = Math.abs(s(t * f)) * -8; P.dx = (p - 0.5) * (act === "run" ? 320 : 170); P.tilt = act === "run" ? 0.12 : 0.02; }
@@ -358,6 +371,6 @@
     try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#1b2433"; g.fillRect(0, 0, W, H); } catch (e3) { /* ignore */ }
     health.fallbacks++; return "plain";
   }
-  J.scenes = { health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

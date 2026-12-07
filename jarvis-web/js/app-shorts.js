@@ -242,7 +242,9 @@
     const ga = sceneA.getContext("2d"), gb = sceneB.getContext("2d");
     let vid = null, vurl = "";
     if (footage) { vid = document.createElement("video"); vurl = URL.createObjectURL(footage); vid.src = vurl; vid.muted = true; vid.loop = true; vid.playsInline = true; await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error("That video file could not be opened.")); }); try { await vid.play(); } catch (e) { /* drawn anyway */ } }
+    let env = null; try { env = J.scenes.envelope(buf.getChannelData(0), buf.sampleRate); } catch (e) { env = null; }
     const drawAt = t => {
+      J.scenes.talk.level = env && t < dur ? env(t) : null;
       if (timeline) {
         const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], idx = timeline.indexOf(k), lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
         if (idx > 0 && lt < 0.24) {
@@ -291,7 +293,7 @@
   }
 
   async function makeVideo() {
-    if (shortBusy) return false; const d = readDraft(); if (d.story && Array.isArray(d.story.scenes)) d.story.scenes = J.scenes.rescene(d.script, d.story.scenes); const bad = J.shorts.check(d).filter(x => !/too short|too long/.test(x)), look = $("shLook").value;
+    if (shortBusy) return false; const d = readDraft(); if (d.story && Array.isArray(d.story.scenes)) d.story.scenes = J.scenes.rescene(d.script, d.story.scenes); const bad = J.shorts.check(d, undefined, true).filter(x => !/too short|too long|animated story needs/.test(x)), look = $("shLook").value;
     if (!d.script) { shMsg("Write or paste a script first."); return false; }
     if (look !== "footage" && !d.story) { shMsg("Press Write script first: the cartoon needs the scenes it creates (or choose the own-footage look)."); return false; }
     if (bad.length) { shMsg("Fix this first: " + bad.join("; ")); return false; }

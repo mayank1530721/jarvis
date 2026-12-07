@@ -1,5 +1,12 @@
 # Jarvis progress log
 
+## Build AY (branch claude/reliability2): error-less pipeline + lip-sync
+- FRIDAY/OpenRouter: a 400 "toolcall model requires non-empty tools array" now retries the same model with an unused no-op tool (call to it is dropped); 403 moves to the next model (message explains); 429 "per day/quota" cools the provider 10 min (other 429s 45 s). Regression tests for 400/403/429. Not yet seen live against OpenRouter.
+- Self-healing drawing: `J.scenes.drawScene` falls back 3D -> blocky -> stickman -> plain background if a frame throws; the READY message tells you if frames used a simpler look.
+- Style-only storyboard notes (dialogue, variety) no longer block "Make video"; only real script problems do (this also stops autopilot failing on taste notes). Notes still show after writing.
+- Lip-sync: mouth of talking/pointing/waving/angry characters follows the real loudness of the voice track (`J.scenes.envelope`), not a fixed wobble.
+- Tests 213.
+
 ## Build AX (branch claude/autopilot2): time sense, "hey jarvis you there", daily update, weekly graph, YouTube-only autopilot
 - New `js/daily.js` (pure logic, tested) + `js/app-progress.js`. Every agent's system prompt now starts with the real date/time. Opening the app greets you after 2.5 s with a spoken briefing; typing/saying "hey jarvis you there", "update me", "daily update" gives it again. Quick actions: "Progress & autopilot", "Daily update"; `/progress` opens the dialog with a 7-day made/posted/failed graph and the event list.
 - Autopilot (off by default): picks the next unfinished episode of a chosen series, writes, renders and posts ONE video per day to YouTube via Uplika from the chosen hour; stops after 3 failures; marks the episode not-done if it fails. Works only while the page is open and the computer awake.
