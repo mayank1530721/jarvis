@@ -1,5 +1,11 @@
 # Jarvis progress log
 
+## Build BB (branch claude/fx, on top of BA): scene effects + cloud renderer
+- User: the drawn-character animation lags and is "not enough"; wants something completely different. Two changes:
+- Scene effects (`fx` per scene, any look): quake (ground shake), crowd (18 people run/panic), debris (falling pieces + shake), burst (pop/explosion ring), flash, closeup (spotlight + big view of the scene's prop). The writer may pick them; otherwise they are inferred from the narration (pop, crash, everyone, quake...). The world now reacts instead of just characters talking.
+- Cloud renderer `tools/cloud-render/render.js` + workflow `.github/workflows/render-short.yml`: renders every frame in headless Chromium with the app's own drawing code and encodes with ffmpeg (x264 high, AAC): exactly 30 fps, no browser lag, works on a free GitHub runner. Tested here: 24 s video, 724 frames, 38 s to render. Not yet wired to an app button, Uplika posting or a daily schedule (next: app commits draft+voice, dispatches the workflow, posts the MP4 to YouTube, so videos get made with the laptop closed). If the user's laptop shows the "records live instead (can look choppy)" message, that fallback is the likely cause of lag.
+- Tests 218.
+
 ## Build BA (branch claude/whatif, on top of AZ): "What if..." countdown videos + retention rules
 - New style "What if... countdown" (user: animate "what if rubber disappeared for 10 sec"). Writer rules: hook "What if X disappeared for N seconds?", real consequences second by second (tires, shoe soles, seals, balloons, planes...), escalate small to catastrophe, twist at the end; hypothetical, never claimed as real news. Story JSON carries `whatif:{label,seconds}`; the app draws a live countdown clock (hidden on the hook, 00:01.. through the middle, green "BACK TO NORMAL" on the last scene) on every look.
 - 5 new props: tire, balloon, shoe, car, plane (matching words in the script are enforced like other props). Checked by contact sheet (3D look).

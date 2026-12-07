@@ -9,12 +9,22 @@
   var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket", "tire", "balloon", "shoe", "car", "plane"];
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4", lavender: "#c9b6f2", mint: "#a8e6cf", peach: "#ffc2a2", babyblue: "#a5d8ff", cream: "#fff1d6", pastelpink: "#ffc2d9" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
+  // Scene effects drawn on top of any look (so they work for 3D, blocky and stickman): the world reacting, not just characters talking.
+  var FX = ["none", "quake", "crowd", "debris", "flash", "burst", "closeup"];
+  function inferFx(line) {
+    line = String(line || "").toLowerCase();
+    if (/\b(pop|pops|popped|burst|bursts|bang|explode|explodes)\b/.test(line)) return "burst";
+    if (/\b(crash|crashes|collapse|collapses|falls? apart|destroy|destroyed|wreck|shatter|crumble)/.test(line)) return "debris";
+    if (/\b(everyone|everybody|people|crowd|panic|millions|billions|city|streets)\b/.test(line)) return "crowd";
+    if (/\b(shake|shakes|quake|rumble|trembl)/.test(line)) return "quake";
+    return "none";
+  }
   var MOVES = ["none", "enter_left", "enter_right", "exit_left", "exit_right", "cross_left", "cross_right", "jump"];
   var GROUND = 0.6;   // ground line as a share of the height
   var LOOKS = { roblox3d: "3D Roblox-style", stickman: "Stickman cartoon", blocky: "Blocky Roblox-style cartoon (flat)" };
 
   function pick(v, list, dflt) { v = String(v || "").toLowerCase().replace(/[^a-z_]/g, ""); return list.indexOf(v) >= 0 ? v : dflt; }
-  function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right\nmovement: " + MOVES.join(", "); }
+  function lib() { return "backgrounds: " + BGS.join(", ") + "\ncamera (per scene): " + CAMS.join(", ") + "\nactions: " + ACTS.join(", ") + "\nprops: " + PROPS.join(", ") + "\ncolors: " + Object.keys(COLORS).join(", ") + "\npositions: left, center, right\neffects (per scene, optional \"fx\"; the world reacting): " + FX.join(", ") + " (quake=ground shakes, crowd=many people run and panic, debris=things fall apart, burst=pop or explosion, closeup=big view of the scene's prop, flash=white flash)\nmovement: " + MOVES.join(", "); }
 
   function chars(list) {
     var out = [];
@@ -49,7 +59,7 @@
         return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: act, prop: pick(a && a.prop, PROPS, "none"), move: move };
       });
       if (!acts.length) acts.push({ id: list[0].id, pos: "center", act: "talk", prop: "none" });
-      return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), chars: acts };
+      return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), fx: pick(s.fx, FX, inferFx(text)), chars: acts };
     }).filter(Boolean);
     var wi = j.whatif && typeof j.whatif === "object" ? { label: String(j.whatif.label || "").toUpperCase().replace(/[^A-Z0-9 :!?'-]/g, "").slice(0, 22), seconds: Math.max(3, Math.min(60, Math.round(Number(j.whatif.seconds) || 10))) } : null;
     return scenes.length ? (wi && wi.label ? { characters: list, scenes: varyBg(scenes), whatif: wi } : { characters: list, scenes: varyBg(scenes) }) : null;
@@ -367,6 +377,36 @@
   }
 
   // Self-healing draw: a bug or odd data in one frame must never kill a whole render. Falls back 3D -> blocky -> stickman -> plain.
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function fxLayer(g, W, H, scene, t, lt) {
+    var fx = scene && scene.fx; if (!fx || fx === "none") return;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; var i;
+    if (fx === "crowd") {
+      var cols = ["#e5484d", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#ec4899"];
+      for (i = 0; i < 18; i++) {
+        var dir = i % 2 ? 1 : -1, sp = 70 + rnd(i) * 120, x = (((rnd(i + 9) * W + dir * lt * sp) % (W + 80)) + W + 80) % (W + 80) - 40, row = i % 3, y = H * (0.60 + row * 0.045), sc = 0.8 + row * 0.25, k = lt * 9 + i;
+        g.save(); g.translate(x + Math.sin(k * 1.7) * 3, y); g.scale(sc, sc);
+        g.strokeStyle = "#1c1c28"; g.lineWidth = 4; g.fillStyle = cols[i % 6]; g.beginPath(); g.moveTo(0, -34); g.lineTo(0, -12); g.stroke();
+        g.beginPath(); g.moveTo(0, -12); g.lineTo(-8 * Math.sin(k * 1.3), 8); g.moveTo(0, -12); g.lineTo(8 * Math.sin(k * 1.3), 8); g.stroke();
+        g.beginPath(); g.moveTo(0, -28); g.lineTo(-11, -44 + Math.sin(k) * 5); g.moveTo(0, -28); g.lineTo(11, -44 - Math.sin(k) * 5); g.stroke();
+        g.beginPath(); g.arc(0, -42, 9, 0, 6.3); g.fill(); g.stroke(); g.restore();
+      }
+    } else if (fx === "debris") {
+      for (i = 0; i < 46; i++) { var h = rnd(i), fall = (lt * (240 + h * 360) + h * H) % (H + 80) - 40, px = rnd(i + 31) * W + Math.sin(lt * 2 + i) * 14, sz = 7 + rnd(i + 5) * 13;
+        g.save(); g.translate(px, fall); g.rotate(lt * (2 + h * 5) + i); g.fillStyle = ["#2b2d35", "#4a4f5a", "#6b5a45", "#8a8f9c"][i % 4]; g.fillRect(-sz / 2, -sz / 3, sz, sz * 0.66); g.restore(); }
+    } else if (fx === "flash") { g.fillStyle = "rgba(255,255,255," + Math.max(0, 0.75 - lt * 2.2) + ")"; g.fillRect(0, 0, W, H);
+    } else if (fx === "burst") {
+      var q = Math.min(1, lt / 0.7), cx = W / 2, cy = H * 0.45;
+      if (q < 1) { g.strokeStyle = "rgba(255,230,120," + (1 - q) + ")"; g.lineWidth = 16 * (1 - q) + 2; g.beginPath(); g.arc(cx, cy, 40 + q * 380, 0, 6.3); g.stroke();
+        for (i = 0; i < 22; i++) { var a = i * 0.2856 + rnd(i) * 0.3, d = 30 + q * (260 + rnd(i + 3) * 220); g.fillStyle = ["#ff5a1f", "#ffd23f", "#ffffff"][i % 3]; g.globalAlpha = 1 - q; g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 12 * (1 - q) + 3, 0, 6.3); g.fill(); }
+        g.globalAlpha = 1; g.fillStyle = "rgba(255,255,255," + Math.max(0, 0.6 - lt * 2) + ")"; g.fillRect(0, 0, W, H); }
+    } else if (fx === "closeup") {
+      var name = null; (scene.chars || []).forEach(function (c) { if (!name && c.prop && c.prop !== "none") name = c.prop; });
+      var rg = g.createRadialGradient(W / 2, H * 0.5, H * 0.1, W / 2, H * 0.5, H * 0.7); rg.addColorStop(0, "rgba(0,0,0,0.05)"); rg.addColorStop(1, "rgba(0,0,0,0.72)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      if (name) { var e = Math.min(1, lt / 0.35); e = 1 - Math.pow(1 - e, 3); g.save(); g.translate(0, Math.sin(lt * 2) * 6); prop(g, name, W / 2, H * 0.62, (2.4 + 0.8 * e) * (W / 720), lt); g.restore(); }
+    }
+    g.restore();
+  }
   // Countdown clock for "what if" stories: hidden on the hook, counts the seconds through the middle scenes, "BACK TO NORMAL" on the last.
   function clockFor(story, scene) {
     var w = story && story.whatif, sc = story && story.scenes; if (!w || !sc) return null;
@@ -385,12 +425,12 @@
   function drawScene(g, W, H, look, story, scene, t, p, lt) {
     var order = look === "roblox3d" ? ["roblox3d", "blocky", "stickman"] : look === "blocky" ? ["blocky", "stickman"] : [look || "stickman", "stickman"];
     for (var i = 0; i < order.length; i++) {
-      try { g.save(); drawSceneRaw(g, W, H, order[i], story, scene, t, p, lt); g.restore(); try { hud(g, W, H, story, scene, lt); } catch (eh) { /* the clock is a bonus */ } if (i) health.fallbacks++; return order[i]; }
+      try { g.save(); if (scene && (scene.fx === "quake" || scene.fx === "debris" || scene.fx === "burst")) { var amp = (scene.fx === "quake" ? 11 : 5) * (1 - Math.min(1, (lt == null ? t : lt) / 2.5)) + (scene.fx === "quake" ? 3 : 0); g.translate(Math.sin(t * 47) * amp, Math.cos(t * 41) * amp); } drawSceneRaw(g, W, H, order[i], story, scene, t, p, lt); g.restore(); try { fxLayer(g, W, H, scene, t, lt == null ? t : lt); } catch (ef) { /* effects are a bonus */ } try { hud(g, W, H, story, scene, lt); } catch (eh) { /* the clock is a bonus */ } if (i) health.fallbacks++; return order[i]; }
       catch (err) { health.last = String(err && err.message || err); try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; } catch (e2) { /* ignore */ } }
     }
     try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#1b2433"; g.fillRect(0, 0, W, H); } catch (e3) { /* ignore */ }
     health.fallbacks++; return "plain";
   }
-  J.scenes = { clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { FX: FX, inferFx: inferFx, clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

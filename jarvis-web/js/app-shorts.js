@@ -273,6 +273,16 @@
       if (story && t < 0.14) { g.fillStyle = "rgba(255,255,255," + (0.8 * (1 - t / 0.14)) + ")"; g.fillRect(0, 0, W, H); }   // opening flash
       g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, H - 10, W * Math.min(1, t / dur), 10);
     };
+    if (window.__cloudFrames) {   // cloud renderer (tools/cloud-render): hand the frame painter and the mixed sound to the outside script instead of encoding here
+      window.__cloud = { drawAt, W, H, dur, fps: 30, cv, mix: async () => {
+        const SR = 44100, oc = new OfflineAudioContext(1, Math.ceil((dur + 0.5) * SR), SR), vs = oc.createBufferSource(); vs.buffer = buf; vs.connect(oc.destination); vs.start(0);
+        if (timeline && opt.sfx) addBed(oc, oc.destination, timeline, dur, 0, opt.style);
+        const out = (await oc.startRendering()).getChannelData(0), pcm = new Uint8Array(out.length * 2), dv = new DataView(pcm.buffer);
+        for (let i = 0; i < out.length; i++) dv.setInt16(i * 2, Math.max(-1, Math.min(1, out[i])) * 32767, true);
+        const wavBytes = J.shorts.pcmToWav(pcm, SR); let bin = ""; for (let i = 0; i < wavBytes.length; i += 8192) bin += String.fromCharCode.apply(null, wavBytes.subarray(i, i + 8192)); return btoa(bin);
+      } };
+      try { await ac.close(); } catch (e) { /* fine */ } return new Blob([], { type: "video/mp4" });
+    }
     if (!vid) {   // cartoon / plain: build the video frame by frame at an exact 30 fps (smooth, MP4, not tied to the computer speed)
       J.scenes.health.fallbacks = 0; try { const out = await renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress); if (out) { try { await ac.close(); } catch (e) { /* fine */ } return out; } } catch (e) { console.warn("offline render failed, recording live instead:", e); if (onProgress) onProgress(0, "fallback", e); }
     }

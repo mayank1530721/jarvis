@@ -1158,6 +1158,11 @@ test("retention: long slow sentences and never addressing the viewer are flagged
   const q = J.shorts.quality({ script: slow, story: { scenes: [] } }, 30); assert.ok(q.issues.some(x => /too long and slow/.test(x))); assert.ok(q.issues.some(x => /speaks to the viewer/.test(x)));
   assert.match(J.shorts.animatedRules("rule", 30), /RETENTION[\s\S]*RE-HOOK/);
 });
+test("scene effects: names are validated and sensible ones are inferred from the narration", () => {
+  const mk = (text, fx) => ({ text, bg: "street", cam: "push_in", fx, chars: [{ id: "a", act: "talk", prop: "none" }] });
+  const n = J.scenes.normalize({ characters: [{ id: "a" }], scenes: [mk("Everyone panics in the streets.", undefined), mk("The tire pops loudly.", undefined), mk("Plain line.", "nonsense"), mk("Quiet.", "quake")] });
+  assert.deepEqual(n.scenes.map(s => s.fx), ["crowd", "burst", "none", "quake"]); assert.ok(J.scenes.FX.includes("closeup")); assert.match(J.scenes.lib(), /effects/);
+});
 test("daily: time sense, log, weekly counts, ask phrases and the briefing", () => {
   const D = J.daily, now = new Date("2026-12-07T09:30:00Z").getTime();
   assert.match(D.nowText(new Date(now)), /2026/);

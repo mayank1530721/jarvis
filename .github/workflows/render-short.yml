@@ -1,0 +1,28 @@
+name: Render a Short in the cloud
+# Renders a Short on a free GitHub runner (exact 30 fps H.264 + AAC), so a slow laptop is never involved.
+# Put draft.json and voice.wav under renders/<name>/ in the repo, then run this workflow with that name.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Folder under renders/ that holds draft.json and voice.wav"
+        required: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install renderer
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          ffmpeg -version | head -1
+      - name: Render
+        run: node tools/cloud-render/render.js --draft "renders/${{ inputs.name }}/draft.json" --voice "renders/${{ inputs.name }}/voice.wav" --out "short-${{ inputs.name }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: short-${{ inputs.name }}
+          path: short-${{ inputs.name }}.mp4
