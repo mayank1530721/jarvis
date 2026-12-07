@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1134,6 +1134,15 @@ test("shorts: style-only storyboard notes never block making the video", () => {
   const S = J.shorts, body = "I joined a server; every player froze. " + "Nobody moved and the music had stopped so I ran away quickly. ".repeat(5) + "Would you stay?";
   const story = { characters: [{ id: "a" }], scenes: [{ text: "Hi", bg: "room", cam: "push_in", chars: [{ id: "a", act: "stand" }] }] };
   assert.ok(S.check({ title: "x", script: body, story }, 30).length > 0); assert.ok(S.check({ title: "x", script: body, story }, 30, true).every(x => !/dialogue/.test(x)));
+});
+test("music: each style has its own tempo/scale and the score stays inside the video", () => {
+  const M = J.music; assert.ok(M.plan("scary").bpm < M.plan("funny").bpm); assert.notEqual(M.plan("funny").scale, M.plan("scary").scale);
+  const ev = M.score("funny", 10); assert.ok(ev.length > 20); assert.ok(ev.every(e => e.t < 10 && e.t >= 0)); assert.ok(ev.some(e => e.kind === "kick") && ev.some(e => e.kind === "bass"));
+  assert.ok(!M.score("scary", 10).some(e => e.kind === "kick")); assert.equal(M.plan("whatever").name, "rule");
+});
+test("captions: the highlighted word advances through the chunk", () => {
+  const w = ["I", "FOUND", "A", "KEY"]; assert.equal(J.shorts.wordAt(w, 0), 0); assert.equal(J.shorts.wordAt(w, 0.999), 3);
+  let last = -1; for (let q = 0; q <= 1; q += 0.05) { const i = J.shorts.wordAt(w, q); assert.ok(i >= last); last = i; }
 });
 test("daily: time sense, log, weekly counts, ask phrases and the briefing", () => {
   const D = J.daily, now = new Date("2026-12-07T09:30:00Z").getTime();

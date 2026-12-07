@@ -1,5 +1,10 @@
 # Jarvis progress log
 
+## Build AZ (branch claude/engine2): music, sound effects, word-by-word captions
+- New `js/music.js`: procedural music bed per style (funny/adventure/pet bright major with arpeggio + kick/hat; emotional/mystery/scary slow minor; default "rule" story minor groove), bass + pad chords, fades out; whoosh into every cut; pop when a scene brings in a prop. Pure Web Audio, no files, no copyright. Checked in headless Chromium by offline render (audible, peak ~0.12 so it sits under the voice, fades to silence).
+- Captions: the word being spoken is highlighted yellow, the key word orange (timing estimated from word length, not true audio alignment).
+- Checkbox text: "Music for the story's style, whooshes and pops". Tests 216. Not heard by a human yet; volume may need tuning.
+
 ## Build AY (branch claude/reliability2): error-less pipeline + lip-sync
 - FRIDAY/OpenRouter: a 400 "toolcall model requires non-empty tools array" now retries the same model with an unused no-op tool (call to it is dropped); 403 moves to the next model (message explains); 429 "per day/quota" cools the provider 10 min (other 429s 45 s). Regression tests for 400/403/429. Not yet seen live against OpenRouter.
 - Self-healing drawing: `J.scenes.drawScene` falls back 3D -> blocky -> stickman -> plain background if a frame throws; the READY message tells you if frames used a simpler look.

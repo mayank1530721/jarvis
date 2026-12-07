@@ -6,7 +6,7 @@
   document.body.dataset.agent = "jarvis";
   setState("idle");
   paintSpeakBtn();
-  const VERSION = "2026-12-05 build AY";
+  const VERSION = "2026-12-05 build AZ";
   $("sVersion").textContent = "Jarvis version " + VERSION + " (if this is older than what I told you, press Ctrl+Shift+R to reload)";
   renderAll();
   showPausedBanner();

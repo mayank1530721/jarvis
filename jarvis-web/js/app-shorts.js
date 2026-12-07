@@ -198,6 +198,8 @@
       if (big) { const ns = ac.createBufferSource(), ng = ac.createGain(), hp = ac.createBiquadFilter(); ns.buffer = nb; hp.type = "highpass"; hp.frequency.value = 1500; ng.gain.setValueAtTime(0.18, at); ng.gain.exponentialRampToValueAtTime(0.001, at + 0.25); ns.connect(hp); hp.connect(ng); ng.connect(mix); ns.start(at); }
     });
   }
+  // Everything under the voice: tension drone (dark styles), cut thumps, then the style's music bed plus whooshes and pops.
+  function addBed(ac, dest, timeline, dur, t0, style) { addSound(ac, dest, timeline, dur, t0, /scary|mystery/.test(style || "")); try { J.music.add(ac, dest, timeline, dur, t0, style || ""); } catch (e) { console.warn("music skipped", e); } }
   // Frame-by-frame renderer: exact 30 fps, H.264 + AAC in an MP4 (what Instagram and YouTube want). Returns null if this browser cannot do it.
   const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   async function renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress) {
@@ -210,7 +212,7 @@
     if (!vcfg || !aok) return null;
     if (onProgress) onProgress(0, "audio");
     const oc = new OfflineAudioContext(1, Math.ceil(total * SR), SR), vs = oc.createBufferSource(); vs.buffer = buf; vs.connect(oc.destination); vs.start(0);
-    if (timeline && opt.sfx) addSound(oc, oc.destination, timeline, dur, 0, /scary|mystery/.test(opt.style || ""));
+    if (timeline && opt.sfx) addBed(oc, oc.destination, timeline, dur, 0, opt.style);
     const mixed = (await oc.startRendering()).getChannelData(0);
     let err = null, avcC = null, asc = null; const vsamples = [], asamples = [];
     const venc = new VideoEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); vsamples.push({ data: d, dur: 3000, key: c.type === "key" }); if (m && m.decoderConfig && m.decoderConfig.description) avcC = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description); }, error: e => { err = e; } });
@@ -261,9 +263,10 @@
         const pop = Math.min(1, (t - c.start) / 0.12), hookBig = story && t < 2.4, sz = Math.round((hookBig ? 98 : 78) * (0.9 + 0.1 * pop));
         const rob = story && opt.look === "blocky"; g.font = rob ? "800 " + Math.round(sz * 0.8) + "px 'Arial Rounded MT Bold', 'Trebuchet MS', Verdana, system-ui, sans-serif" : "900 " + sz + "px Impact, 'Arial Black', system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
         const lines = wrapText(g, c.text.toUpperCase(), W - 100), lh = sz * 1.15, y0 = H * capY - (lines.length - 1) * lh / 2, key = opt.caps === "highlight" ? c.text.toUpperCase().split(" ").reduce((m, w) => w.replace(/\W/g, "").length > m.replace(/\W/g, "").length ? w : m, "") : "";
+        let lineStart = 0;
         lines.forEach((ln, i) => {
-          const y = y0 + i * lh, ws = ln.split(" "), sp = g.measureText(" ").width, wd = ws.map(x => g.measureText(x).width), tot = wd.reduce((x, y2) => x + y2, 0) + sp * (ws.length - 1); let x = W / 2 - tot / 2; g.textAlign = "left";
-          ws.forEach((wrd, j) => { g.lineWidth = rob ? 12 : 14; g.strokeStyle = "#000"; g.strokeText(wrd, x, y); g.fillStyle = key && wrd === key ? "#ffd400" : "#fff"; g.fillText(wrd, x, y); x += wd[j] + sp; });
+          const y = y0 + i * lh, ws = ln.split(" "), ls0 = lineStart, sp = g.measureText(" ").width, wd = ws.map(x => g.measureText(x).width), tot = wd.reduce((x, y2) => x + y2, 0) + sp * (ws.length - 1); let x = W / 2 - tot / 2; g.textAlign = "left";
+          lineStart += ws.length; ws.forEach((wrd, j) => { g.lineWidth = rob ? 12 : 14; g.strokeStyle = "#000"; g.strokeText(wrd, x, y); const spoken = opt.caps === "highlight" && wrd.replace(/\W/g, "") && J.shorts.wordAt(c.text.toUpperCase().split(" "), (t - c.start) / Math.max(0.1, c.end - c.start)) === ls0 + j; g.fillStyle = spoken ? "#ffd400" : key && wrd === key ? "#ff9f1c" : "#fff"; g.fillText(wrd, x, y); x += wd[j] + sp; });
           g.textAlign = "center";
         });
       }
@@ -285,7 +288,7 @@
       drawAt(t); if (onProgress) onProgress(Math.min(1, t / dur), "live");
       requestAnimationFrame(frame);
     };
-    await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addSound(ac, dest, timeline, dur, t0, /scary|mystery/.test(opt.style || "")); requestAnimationFrame(frame);
+    await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addBed(ac, dest, timeline, dur, t0, opt.style); requestAnimationFrame(frame);
     await new Promise(res => { src.onended = res; });
     await sleep(500); stop = true; rec.stop(); const blob = await done;
     if (vid) { vid.pause(); URL.revokeObjectURL(vurl); } try { await ac.close(); } catch (e) { /* fine */ }

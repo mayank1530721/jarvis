@@ -205,6 +205,11 @@
     if (!hardOnly && s && s.story && Array.isArray(s.story.scenes)) quality(s, sec).issues.forEach(function(issue){ if (bad.indexOf(issue) < 0) bad.push(issue); });
     return bad;
   }
+  // Which word of a caption chunk is being spoken at progress q (0..1): longer words take longer.
+  function wordAt(list, q) {
+    var w = list.map(function (x) { return Math.max(2, String(x).replace(/\W/g, "").length + 1); }), tot = w.reduce(function (a, b) { return a + b; }, 0), acc = 0, i;
+    q = Math.max(0, Math.min(0.9999, q)) * tot; for (i = 0; i < w.length; i++) { acc += w[i]; if (q < acc) return i; } return w.length - 1;
+  }
   // Caption chunks of at most 4 words, breaking at punctuation first.
   function splitCaptions(script) {
     var out = [], parts = String(script || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?,;:])\s+/);
@@ -270,6 +275,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { quality: quality, storyJudgeRules: storyJudgeRules, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { wordAt: wordAt, quality: quality, storyJudgeRules: storyJudgeRules, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
