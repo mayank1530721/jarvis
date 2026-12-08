@@ -47,6 +47,11 @@ test("StoryForge allows only zero-price provider routes and blocks paid endpoint
   ];
   paid.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), false, JSON.stringify(c)));
 });
+test("StoryForge may continue season planning after optional research fails, but not after cancellation", () => {
+  assert.equal(J.storyforge.isResearchCancellation(new Error("Network problem")), false);
+  assert.equal(J.storyforge.isResearchCancellation(Object.assign(new Error("Cancelled by user"), { cancelled: true })), true);
+  assert.equal(J.storyforge.isResearchCancellation({ name: "AbortError" }), true);
+});
 test("StoryForge free failover keeps only free models on the same provider", () => {
   const google = { base:"https://generativelanguage.googleapis.com/v1beta/openai", model:"gemini-3.6-flash" };
   assert.deepEqual(J.storyforge.freeFallbacks(google,
@@ -1273,6 +1278,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const f = async (u) => { calls.push(u); return u.includes("interactions") ? { ok: false, status: 404, json: async () => ({ error: { message: "no model" } }) } : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: pcm, mimeType: "audio/L16;rate=24000" } }] } }] }) }; };
     const w = await J.shorts.speak("k", "hello", "Puck", "", f); assert.equal(calls.length, 2); assert.equal(w.length, 444);
     await assert.rejects(() => J.shorts.speak("", "x"), /Gemini key/);
+    await testAsync("speech generation aborts promptly and does not try the backup TTS endpoint", async () => {
+      const controller = new AbortController(); let calls = 0;
+      const pending = J.shorts.speak("k", "hello", "Puck", "", (url, options) => {
+        calls++;
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => { const e = new Error("aborted"); e.name = "AbortError"; reject(e); }, { once: true });
+        });
+      }, controller.signal);
+      setTimeout(() => controller.abort(), 10);
+      await assert.rejects(() => pending, /Cancelled by user/);
+      assert.equal(calls, 1);
+    });
   });
   test("scenes: unknown names are replaced, text is re-cut across scenes, timing adds up", () => {
     const sc = J.scenes, n = sc.normalize({ characters: [{ id: "a", color: "RED" }], scenes: [{ text: "One two. Three four.", bg: "weird", chars: [{ id: "zzz", act: "moonwalk", pos: "left" }] }, { text: "Five.", bg: "night", chars: [] }, { text: "" }] });
