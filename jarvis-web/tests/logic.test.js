@@ -97,6 +97,43 @@ test("StoryForge continuity prompt carries bible, blueprint, mysteries and prior
   for (const term of ["A promise","Who lied?","Rule A","The key was found","The key spoke"]) assert.ok(prompt.includes(term),term);
 });
 
+
+test("StoryForge cinematic audit rewards evolving motifs, fair-play clues and irreversible choices", () => {
+  const eps = Array.from({length:8}, (_,i) => ({
+    visualMotif: i % 2 ? "blue clock" : "cracked hourglass",
+    motifShift: "the symbol changes meaning after a sacrifice",
+    dramaticQuestion: "Can the hero trust the clock?",
+    irreversibleChoice: "Milo sacrifices his final memory to save Rin",
+    setPiece: "Milo crosses a collapsing clock tower while the floor breaks",
+    soundBridge: "three clock chimes continue over the cut",
+    timeLayer: "linear",
+    orientationCue: "the clock face marks the current day",
+    clues: ["the mayor has no shadow", "Rin avoids the chime"]
+  }));
+  const audit = J.storyforge.auditCinematicSeason({episodes:eps});
+  assert.ok(audit.score >= 90, JSON.stringify(audit));
+  assert.equal(audit.metrics.motifVariety, 2);
+});
+test("StoryForge cinematic audit catches repetitive motifs and missing fair-play craft", () => {
+  const audit = J.storyforge.auditCinematicSeason({episodes:Array.from({length:6}, () => ({
+    visualMotif:"same symbol", motifShift:"same", dramaticQuestion:"Will they escape?",
+    irreversibleChoice:"they walk forward", setPiece:"they stand in a room", clues:[], soundBridge:"",
+    timeLayer:"past"
+  }))});
+  assert.ok(audit.score < 80, JSON.stringify(audit));
+  assert.ok(audit.issues.some(x => /motif/i.test(x)));
+  assert.ok(audit.issues.some(x => /clue/i.test(x)));
+  assert.ok(audit.issues.some(x => /irreversible/i.test(x)));
+});
+test("StoryForge combined season gate uses the weaker of structural and cinematic audits", () => {
+  const audit = J.storyforge.auditFullSeason({episodes:[{visualMotif:"mirror",motifShift:"reflection breaks",dramaticQuestion:"Who is real?",irreversibleChoice:"she sacrifices her reflection",setPiece:"a mirror hall collapses",clues:["reversed name","missing shadow"],soundBridge:"bell rings",timeLayer:"linear"}]});
+  assert.equal(audit.score, Math.min(audit.structure.score, audit.cinematic.score));
+});
+test("StoryForge season prompt demands filmable set-pieces, fair-play clues and timeline clarity", () => {
+  const prompt = J.storyforge.seasonPrompt(8,30,"mystery","");
+  for (const term of ["visualMotif","irreversibleChoice","setPiece","fair-play","chronology ledger","orientationCue"]) assert.ok(prompt.includes(term), term);
+});
+
 // ---------- voices ----------
 test("female voices are never treated as male", () => {
   for (const n of ["Google UK English Female", "Microsoft Libby Online (Natural) - English (United Kingdom)",
