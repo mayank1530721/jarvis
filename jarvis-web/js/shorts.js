@@ -128,7 +128,7 @@
   }
   function parseIdeas(text) {
     var j = jsonOf(text); if (!Array.isArray(j)) return [];
-    return j.map(function (x) { return typeof x === "string" ? { idea: x, game: "" } : { idea: String(x && x.idea || "").trim(), game: String(x && x.game || "").trim() }; }).filter(function (x) { return x.idea; }).slice(0, 10);
+    return j.map(function (x) { return typeof x === "string" ? { idea: x, game: "" } : { idea: String(x && x.idea || "").trim(), game: String(x && x.game || "").trim(), hook: String(x && x.hook || "").trim(), worldRule: String(x && x.worldRule || "").trim(), heroWant: String(x && x.heroWant || "").trim(), episodeEngine: String(x && x.episodeEngine || "").trim(), emotion: String(x && x.emotion || "").trim(), visualSignature: String(x && x.visualSignature || "").trim(), evidenceNote: String(x && x.evidenceNote || "").trim(), scores: x && x.scores || {} }; }).filter(function (x) { return x.idea; }).slice(0, 10);
   }
   function words(s) { return (String(s || "").match(/\S+/g) || []); }
   // Deterministic draft score for comparing revisions; it is a useful gate, not a substitute for human taste.
