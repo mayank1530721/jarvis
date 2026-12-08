@@ -47,6 +47,18 @@ test("StoryForge allows only zero-price provider routes and blocks paid endpoint
   ];
   paid.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), false, JSON.stringify(c)));
 });
+test("StoryForge free failover keeps only free models on the same provider", () => {
+  const google = { base:"https://generativelanguage.googleapis.com/v1beta/openai", model:"gemini-3.6-flash" };
+  assert.deepEqual(J.storyforge.freeFallbacks(google,
+    "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gpt-4.1,openrouter/free"),
+    "gemini-3.5-flash-lite,gemini-3.1-flash-lite");
+  const openrouter = { base:"https://openrouter.ai/api/v1", model:"openrouter/free" };
+  assert.equal(J.storyforge.freeFallbacks(openrouter,
+    "meta-llama/llama-3.3-70b-instruct:free,anthropic/claude-sonnet,gpt-4.1"),
+    "meta-llama/llama-3.3-70b-instruct:free");
+  assert.equal(J.storyforge.freeFallbacks(
+    { base:"https://api.openai.com/v1", model:"gpt-4.1" }, "gpt-4.1,gemini-3.5-flash-lite"), "");
+});
 test("StoryForge research query plan targets hooks, viewer signals and series potential", () => {
   const q = J.storyforge.researchQueries("mystery school", "scary", 2026);
   assert.ok(q.length >= 7);
