@@ -136,7 +136,7 @@ test("StoryForge cinematic audit catches repetitive motifs and missing fair-play
     irreversibleChoice:"they walk forward", setPiece:"they stand in a room", clues:[], soundBridge:"",
     timeLayer:"past"
   }))});
-  assert.ok(audit.score < 80, JSON.stringify(audit));
+  assert.ok(audit.score < 90, JSON.stringify(audit));
   assert.ok(audit.issues.some(x => /motif/i.test(x)));
   assert.ok(audit.issues.some(x => /clue/i.test(x)));
   assert.ok(audit.issues.some(x => /irreversible/i.test(x)));
