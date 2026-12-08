@@ -106,7 +106,7 @@ test("StoryForge preserves cinematic fields when parsing a generated season", ()
     rules:["Time has a cost","A memory can be traded","A debt follows the trader"],
     mysteries:[{id:"m1",question:"Who changed the clock?",plantedIn:1,revealedIn:4,payoff:"Milo did it"}],
     seasonArc:{launch:"A clock breaks",midpoint:"Milo caused it",darkestPoint:"Rin leaves",finale:"Milo pays",finalPayoffs:["clock","memory"]},
-    episodes:Array.from({length:4},(_,i)=>({title:"Ep "+i,beat:"A full beat",visualMotif:"a cracked clock",motifShift:"the crack becomes a map",dramaticQuestion:"Can he trust time?",irreversibleChoice:"Milo sacrifices a memory",setPiece:"a clock tower collapses",soundBridge:"three chimes continue",timeLayer:"linear",orientationCue:"the clock shows the day",clues:["a missing gear","a backwards chime"]}))
+    episodes:Array.from({length:4},(_,i)=>({title:"Ep "+i,beat:"A full beat",visualMotif:"a cracked clock",motifShift:i%2?"the crack becomes a map":"the crack becomes a warning",dramaticQuestion:"Can he trust time?",irreversibleChoice:"Milo sacrifices a memory",setPiece:"a clock tower collapses",soundBridge:"three chimes continue",timeLayer:"linear",orientationCue:"the clock shows the day",clues:["a missing gear","a backwards chime"]}))
   };
   const season=J.storyforge.parseSeason(raw,4);
   assert.equal(season.episodes[0].visualMotif,"a cracked clock");
@@ -117,7 +117,7 @@ test("StoryForge preserves cinematic fields when parsing a generated season", ()
 test("StoryForge cinematic audit rewards evolving motifs, fair-play clues and irreversible choices", () => {
   const eps = Array.from({length:8}, (_,i) => ({
     visualMotif: i % 2 ? "blue clock" : "cracked hourglass",
-    motifShift: "the symbol changes meaning after a sacrifice",
+    motifShift: i % 2 ? "the symbol becomes a promise" : "the symbol begins as a warning",
     dramaticQuestion: "Can the hero trust the clock?",
     irreversibleChoice: "Milo sacrifices his final memory to save Rin",
     setPiece: "Milo crosses a collapsing clock tower while the floor breaks",
