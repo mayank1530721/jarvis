@@ -12,6 +12,17 @@
   function parse(text) { return J.shorts && J.shorts.jsonOf ? J.shorts.jsonOf(text) : null; }
 
   SF.version = 1;
+  // Hard zero-cost allowlist for this engine. Never permit a paid endpoint or paid fallback.
+  SF.isFreeProvider = function (config) {
+    config = config || {};
+    var base = String(config.base || "").toLowerCase(), model = String(config.model || "").toLowerCase();
+    if (/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/.test(base)) return true; // local Ollama
+    if (/generativelanguage\.googleapis\.com/.test(base) &&
+        /^gemini-(?:3\.8-flash|3\.6-flash|3\.5-flash|3\.1-flash(?:-lite)?|2\.5-flash(?:-lite)?(?:-preview)?)$/.test(model)) return true; // Google AI Studio free-tier Flash models only
+    if (/openrouter\.ai/.test(base) && (model === "openrouter/free" || /:free$/.test(model))) return true; // OpenRouter $0 model variants only
+    return false;
+  };
+
   SF.cacheKey = function (topic, style) {
     return clean(topic, 300).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + clean(style, 40).toLowerCase();
   };
