@@ -17,6 +17,8 @@ test("StoryForge allows only zero-price provider routes and blocks paid endpoint
   const free = [
     { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
     { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+    { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.6-flash" },
+    { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.5-flash-lite" },
     { base: "https://openrouter.ai/api/v1", model: "openrouter/free" },
     { base: "https://openrouter.ai/api/v1", model: "meta-llama/llama-3.3-70b-instruct:free" },
     { base: "http://localhost:11434/v1", model: "qwen2.5:7b" }
