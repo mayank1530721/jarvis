@@ -84,7 +84,19 @@
   }
   function renderEpisodes() {
     const s = activeSeries(), pick = $("shEpPick"); pick.innerHTML = "";
-    $("shSeriesInfo").textContent = s ? (s.logline || s.premise) + (s.centralQuestion ? "\nCentral question: " + s.centralQuestion : "") + (s.audit ? "\nStoryForge season quality: " + s.audit.score + "/100" : "") : ""; $("shEpRow").hidden = !s;
+    const bible = s ? [
+      s.logline || s.premise,
+      s.centralQuestion ? "SEASON QUESTION: " + s.centralQuestion : "",
+      s.theme ? "THEME: " + s.theme + " | TONE: " + (s.tone || "") : "",
+      s.world ? "WORLD: " + s.world : "",
+      s.rules && s.rules.length ? "RULES: " + s.rules.join(" • ") : "",
+      (s.characterBible || []).length ? "CAST: " + s.characterBible.map(c => c.name + " — wants " + (c.want || "…") + "; fear " + (c.fear || "…") + "; arc " + (c.arc || "…")).join(" | ") : "",
+      s.mysteries && s.mysteries.length ? "MYSTERY PAYOFFS: " + s.mysteries.map(m => m.question + " (Ep " + m.plantedIn + " → " + m.revealedIn + ")").join(" | ") : "",
+      s.seasonArc && s.seasonArc.midpoint ? "MIDPOINT: " + s.seasonArc.midpoint : "",
+      s.seasonArc && s.seasonArc.finale ? "FINALE: " + s.seasonArc.finale : "",
+      s.audit ? "STORYFORGE STRUCTURE AUDIT: " + s.audit.score + "/100" : ""
+    ].filter(Boolean).join("\n") : "";
+    $("shSeriesInfo").textContent = bible; $("shEpRow").hidden = !s;
     if (!s) return;
     s.episodes.forEach(e => { const o = el("option", "", (e.done ? "✓ " : e.draft ? "• " : "") + "Ep " + e.n + ": " + e.title); o.value = String(e.n); pick.appendChild(o); });
     const next = s.episodes.find(e => !e.done); if (next) pick.value = String(next.n);
@@ -166,7 +178,7 @@
         const critique = bad.slice(0, 10).join("; ");
         shMsg("Editor pass " + (pass + 1) + "/2: improving " + critique);
         const repairBrief = brief + "\n\nEDITOR NOTES: " + critique + ". Rewrite the complete story, not just the notes. Strengthen cause and effect, character choices, escalation, twist setup/payoff and visual specificity. Keep the premise and series continuity. Do not pad the word count.";
-        const candidate = parse(await agentAsk("friday", rules, repairBrief));
+        const candidate = parse(await storyforgeAsk("friday", rules, repairBrief));
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
         const candidateAudit = extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(candidate, $("shLen").value, extra.ep, ctx.prev) : null;
