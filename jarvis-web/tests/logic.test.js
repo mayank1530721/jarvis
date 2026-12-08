@@ -5,12 +5,51 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error("FAIL: " + name + "\n  " + e.message); process.exitCode = 1; } };
 const testAsync = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error("FAIL: " + name + "\n  " + e.message); process.exitCode = 1; } };
+
+// ---------- STORYFORGE ----------
+test("StoryForge research query plan targets hooks, viewer signals and series potential", () => {
+  const q = J.storyforge.researchQueries("mystery school", "scary", 2026);
+  assert.ok(q.length >= 7);
+  assert.ok(q.some(x => /opening hooks/i.test(x)));
+  assert.ok(q.some(x => /audience questions|comments/i.test(x)));
+  assert.ok(q.some(x => /cliffhanger|episode structure/i.test(x)));
+});
+test("StoryForge parses and audits a complete serial season", () => {
+  const raw = {
+    title: "The Borrowed Day", logline: "A kid borrows one day from tomorrow.", premise: "A town trades time.",
+    world: "Time is currency.", theme: "What do we owe each other?", centralQuestion: "Who is stealing tomorrow?",
+    characters: [{id:"c1",name:"Milo",color:"blue",accessory:"none"},{id:"c2",name:"Rin",color:"red",accessory:"hat"}],
+    rules: ["Time can be traded","A debt must be repaid","No one can see tomorrow"],
+    mysteries: [{id:"m1",question:"Who takes the hours?",plantedIn:1,revealedIn:8,payoff:"The mayor paid the town's debt."},{id:"m2",question:"Why is Rin unaffected?",plantedIn:2,revealedIn:9,payoff:"Rin has no tomorrow to lose."}],
+    seasonArc: {launch:"The first day is stolen",midpoint:"Milo caused the first trade",darkestPoint:"Rin disappears",finale:"Milo gives back his own future",finalPayoffs:["M1","M2","M3"]},
+    episodes: Array.from({length:10},(_,i)=>({n:i+1,title:"Episode "+(i+1),hook:"Why did day "+(i+1)+" disappear?",hookMechanism:"mechanism "+i,coldOpen:"A clock stops.",context:"Milo lives in town.",goal:"Find the missing hour.",conflict:"The mayor blocks him.",escalation:"The clock loses another hour.",reveal:"A friend made the trade.",consequence:"Milo loses a memory.",cliffhanger:"Who took tomorrow "+i+"?",payoffSeed:"A blue clock marks the debt.",beat:"Milo follows the clock and loses one hour."}))
+  };
+  const s = J.storyforge.parseSeason(JSON.stringify(raw), 10);
+  assert.ok(s); assert.equal(s.episodes.length, 10);
+  const a = J.storyforge.auditSeason(s);
+  assert.ok(a.score >= 70, JSON.stringify(a));
+  assert.equal(s.engine, "storyforge-v1");
+});
+test("StoryForge rejects a season with missing episode hooks or payoff structure", () => {
+  const s = {logline:"",centralQuestion:"",rules:[],characters:[],mysteries:[],seasonArc:{},episodes:[{title:"one",beat:"x"}]};
+  assert.equal(J.storyforge.auditSeason(s).score, 0);
+});
+test("StoryForge hook score rewards concrete short hooks and penalizes vague filler", () => {
+  assert.ok(J.storyforge.scoreHook("You have 10 seconds. Who took your name?").score >
+    J.storyforge.scoreHook("Something weird happened today").score);
+  const lab = J.storyforge.parseHookLab(JSON.stringify({hooks:[{text:"The clock charged me twice.",mechanism:"contradiction"},{text:"Who stole tomorrow from our town?",mechanism:"question"}],best:2,why:"specific"}));
+  assert.equal(lab.best, "Who stole tomorrow from our town?");
+});
+test("StoryForge continuity prompt carries bible, blueprint, mysteries and prior episodes", () => {
+  const prompt = J.storyforge.episodeRules({series:{logline:"A promise",centralQuestion:"Who lied?",theme:"Trust",rules:["Rule A"],characterBible:[{name:"Milo"}],mysteries:[{question:"Who?"}],seasonArc:{midpoint:"A reveal"}},episode:{n:3,hook:"The door remembered me",cliffhanger:"The key spoke",beat:"A new consequence"},prev:[{n:2,summary:"The key was found"}]});
+  for (const term of ["A promise","Who lied?","Rule A","The key was found","The key spoke"]) assert.ok(prompt.includes(term),term);
+});
 
 // ---------- voices ----------
 test("female voices are never treated as male", () => {
