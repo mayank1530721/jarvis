@@ -128,10 +128,10 @@
       const n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
       const research = await researchBrief(true, seed, style);
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
-      let out; try { out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 10000, timeout: 90000 }); } finally { stop(); }
+      let out; try { out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 12000, timeout: 110000 }); } finally { stop(); }
       const s = J.storyforge.parseSeason(out, n); if (!s) { shMsg("FRIDAY did not return a valid StoryForge season bible. Nothing was saved; try again."); return; }
       s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditFullSeason(s);
-      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditFullSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
+      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 12000, timeout: 110000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditFullSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
       if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
       saveSeries([s].concat(allSeries())); renderSeries(s.id);
       shMsg("StoryForge season ready: \"" + s.title + "\" — " + s.episodes.length + " episodes, season bible, mysteries and payoff map. Quality gate: " + s.audit.score + "/100. Pick an episode and write it.");
