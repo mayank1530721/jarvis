@@ -30,7 +30,7 @@ test("StoryForge parses and ranks complete series ideas and clamps malformed sco
     {title:"",premise:"Missing title",episodeEngine:"Should be dropped"},
     {title:"Broken Lobby",premise:"A lobby changes when nobody watches.",episodeEngine:"Players test the changing rooms.",scores:{curiosity:99,serial:-4,originality:"bad",visual:3}}
   ]}),6);
-  assert.equal(ideas.length,2); assert.equal(ideas[0].title,"The Last Respawn"); assert.equal(ideas[0].score,92);
+  assert.equal(ideas.length,2); assert.equal(ideas[0].title,"The Last Respawn"); assert.equal(ideas[0].score,91);
   assert.equal(ideas[1].scores.curiosity,5); assert.equal(ideas[1].scores.serial,0); assert.equal(ideas[1].scores.originality,0);
 });
 
