@@ -4,7 +4,7 @@
 - Each idea includes a clickable promise, world rule, protagonist want, repeatable episode engine, emotional promise, visual signature, season payoff, evidence note and a weighted 0–100 fit score emphasizing serial depth and originality.
 - Added "Use as seed" and "Plan this series" actions. Selecting a concept passes the complete brief directly to FRIDAY and skips duplicate research; existing Plan a Series, season bible, episode count, audits, saved series and renderer remain intact.
 - Added prompt/parser regression tests and bumped the service-worker cache to v93. The ₹0-only provider restrictions are unchanged.
-- Validation pending. No live provider requests or browser UI tests have been run yet.
+- Validation: JavaScript syntax compilation passed for the changed StoryForge engine, Shorts controller, test file and service worker. Direct V8 smoke checks passed for original/research prompt modes, structured idea parsing, weighted scoring and score clamping. The full Node logic suite, live free-provider generation and browser UI/render checks have not been run.
 
 # Jarvis progress log
 
