@@ -70,7 +70,7 @@
   }
   function renderEpisodes() {
     const s = activeSeries(), pick = $("shEpPick"); pick.innerHTML = "";
-    $("shSeriesInfo").textContent = s ? (s.logline || s.premise) + (s.centralQuestion ? "\\nCentral question: " + s.centralQuestion : "") + (s.audit ? "\\nStoryForge season quality: " + s.audit.score + "/100" : "") : ""; $("shEpRow").hidden = !s;
+    $("shSeriesInfo").textContent = s ? (s.logline || s.premise) + (s.centralQuestion ? "\nCentral question: " + s.centralQuestion : "") + (s.audit ? "\nStoryForge season quality: " + s.audit.score + "/100" : "") : ""; $("shEpRow").hidden = !s;
     if (!s) return;
     s.episodes.forEach(e => { const o = el("option", "", (e.done ? "✓ " : e.draft ? "• " : "") + "Ep " + e.n + ": " + e.title); o.value = String(e.n); pick.appendChild(o); });
     const next = s.episodes.find(e => !e.done); if (next) pick.value = String(next.n);
@@ -110,7 +110,7 @@
       const out = await agentAsk("vision", J.storyforge.opportunityPrompt($("shStyle").value, notes), notes ? "Use this dossier to find differentiated opportunities. Return 10 ideas." : "Research could not be verified. Generate original timeless ideas and clearly label all trend claims as unknown.");
       const ideas = J.shorts.parseIdeas(out);
       if (!ideas.length) { shMsg("VISION did not return usable ideas. Try again, or type your own idea."); return; }
-      ideas.forEach(i => { const b = el("button", "link", i.idea + (i.game ? " (" + i.game + ")" : "")); b.type = "button"; b.onclick = () => { $("shTopic").value = i.idea + (i.game ? " Set in " + i.game + "." : ""); }; $("shIdeas").appendChild(b); });
+      ideas.forEach(i => { const b = el("button", "link", i.idea + (i.game ? " (" + i.game + ")" : "") + (i.episodeEngine ? " — " + i.episodeEngine : "")); b.type = "button"; b.onclick = () => { $("shTopic").value = i.idea + (i.game ? " Set in " + i.game + "." : "") + (i.hook ? " Opening hook direction: " + i.hook + "." : "") + (i.worldRule ? " World rule: " + i.worldRule + "." : "") + (i.heroWant ? " Hero wants: " + i.heroWant + "." : "") + (i.episodeEngine ? " Series engine: " + i.episodeEngine + "." : "") + (i.visualSignature ? " Visual signature: " + i.visualSignature + "." : ""); }; $("shIdeas").appendChild(b); });
       shMsg("Pick an idea (or type your own), then press Write script.");
     } catch (e) { shMsg("Could not get ideas: " + e.message); } finally { shortBusy = false; bar(false); }
   }
