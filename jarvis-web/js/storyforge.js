@@ -286,6 +286,8 @@
       if (count(field) < Math.ceil(eps.length * 0.75)) fail(5, "cinematic coverage is weak for " + field);
     });
     var motifs = unique(eps.map(function (e) { return clean(e && e.visualMotif, 180).toLowerCase(); }).filter(Boolean));
+    var motifShifts = unique(eps.map(function (e) { return clean(e && e.motifShift, 220).toLowerCase(); }).filter(Boolean));
+    if (motifs.length && motifShifts.length < 2) fail(6, "the recurring visual motif never changes meaning across the season");
     if (!motifs.length) fail(7, "the season needs at least one recurring visual motif");
     if (count("clues") < Math.ceil(eps.length * 0.4)) fail(5, "major reveals need observable clues planted before the reveal");
     if (count("soundBridge") < Math.ceil(eps.length * 0.5)) fail(4, "sound bridges should carry story information across key cuts");
@@ -294,7 +296,7 @@
     if (layers.length > 1 && count("orientationCue") < Math.ceil(eps.length * 0.7)) fail(8, "nonlinear episodes need clear visual/audio orientation cues");
     var choices = eps.filter(function (e) { return /\b(lose|loses|lost|sacrifice|sacrifices|sacrificed|give up|betray|betrays|confess|confesses|destroy|destroys|choose|chooses|risk|risks|cost|costs|leave|leaves|stay|stays|save|saves|abandon|abandons)\b/i.test(clean(e && e.irreversibleChoice, 220)); }).length;
     if (choices < Math.ceil(eps.length * 0.5)) fail(6, "character decisions need visible irreversible costs, not just plot events");
-    return { score: Math.max(0, score), issues: issues, metrics: { motifVariety: motifs.length, clueEpisodes: count("clues"), soundBridgeEpisodes: count("soundBridge"), timeLayers: layers.length, irreversibleChoices: choices } };
+    return { score: Math.max(0, score), issues: issues, metrics: { motifVariety: motifs.length, motifShifts: motifShifts.length, clueEpisodes: count("clues"), soundBridgeEpisodes: count("soundBridge"), timeLayers: layers.length, irreversibleChoices: choices } };
   };
   SF.auditFullSeason = function (season) {
     var structure = SF.auditSeason(season), cinematic = SF.auditCinematicSeason(season);
