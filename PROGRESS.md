@@ -2,8 +2,10 @@
 
 ## Vision free-tier quota recovery (branch fix/vision-free-tier-quota-fallback)
 - Root cause found in the merged StoryForge request wrapper: it forced `fallbacks: ""`, unintentionally disabling configured free Gemini Flash model fallbacks along with paid fallbacks. An exhausted Gemini daily quota therefore surfaced as a hard failure even when other free models were configured.
-- Fix in progress: restore only provider-verified free model fallbacks; retry remaining free provider configurations (including OpenRouter `:free` and local Ollama when configured) after a provider quota/rate-limit failure. Paid models/endpoints remain excluded by the StoryForge allowlist.
-- Added pure-logic coverage for same-provider fallback filtering and cache version bump. Validation and CI results to be recorded after checks; no live API quota has been consumed during this code inspection.
+- Fix implemented: restore only provider-verified free model fallbacks; retry remaining free provider configurations (including OpenRouter `:free` and local Ollama when configured) after a provider quota/rate-limit failure. Paid models/endpoints remain excluded by the StoryForge allowlist. Shared Gemini fallbacks are not leaked into OpenRouter or local Ollama configurations.
+- Daily quota exhaustion now produces a clear next-step message and stops the research flow from immediately making a second doomed AI request.
+- Added pure-logic coverage for same-provider free fallback filtering and bumped the service-worker cache to v90.
+- GitHub Actions passed on code commit `55e54d9e35e10ebc77d11070c37feeca30186652`: JavaScript syntax checks and the complete `node jarvis-web/tests/logic.test.js` suite both succeeded. No live provider calls were made; no API quota was consumed. Browser/live-provider verification remains outstanding.
 
 
 ## Build BD (branch claude/studio, on top of BC; user: "make a branch and make it till it's good"): this branch is for the video studio quality work, NOT merged until the user says so
