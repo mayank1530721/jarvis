@@ -113,6 +113,7 @@
       s.mysteries && s.mysteries.length ? "MYSTERY PAYOFFS: " + s.mysteries.map(m => m.question + " (Ep " + m.plantedIn + " → " + m.revealedIn + ")").join(" | ") : "",
       s.seasonArc && s.seasonArc.midpoint ? "MIDPOINT: " + s.seasonArc.midpoint : "",
       s.seasonArc && s.seasonArc.finale ? "FINALE: " + s.seasonArc.finale : "",
+      s.episodes && s.episodes.length ? "CINEMATIC MOTIFS: " + [...new Set(s.episodes.map(e => e.visualMotif).filter(Boolean))].join(" → ") : "",
       s.audit ? "STORYFORGE STRUCTURE AUDIT: " + s.audit.score + "/100" : ""
     ].filter(Boolean).join("\n") : "";
     $("shSeriesInfo").textContent = bible; $("shEpRow").hidden = !s;
@@ -129,8 +130,8 @@
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
       let out; try { out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 10000, timeout: 90000 }); } finally { stop(); }
       const s = J.storyforge.parseSeason(out, n); if (!s) { shMsg("FRIDAY did not return a valid StoryForge season bible. Nothing was saved; try again."); return; }
-      s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditSeason(s);
-      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
+      s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditFullSeason(s);
+      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditFullSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
       if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
       saveSeries([s].concat(allSeries())); renderSeries(s.id);
       shMsg("StoryForge season ready: \"" + s.title + "\" — " + s.episodes.length + " episodes, season bible, mysteries and payoff map. Quality gate: " + s.audit.score + "/100. Pick an episode and write it.");
