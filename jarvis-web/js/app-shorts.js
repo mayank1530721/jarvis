@@ -269,7 +269,7 @@
             const notes = review.fixes.concat(review.problems).slice(0, 6);
             bad.push("KHONSHU story review " + review.score + "/100: " + notes.join("; "));
           }
-        } catch (e) { console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
+        } catch (e) { if (isCancelled(e)) throw e; console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
       }
       let episodeAudit = s && extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(s, $("shLen").value, extra.ep, ctx.prev) : null;
       if (episodeAudit && episodeAudit.issues.length) bad = bad.concat(episodeAudit.issues);
@@ -280,7 +280,9 @@
         const critique = bad.slice(0, 10).join("; ");
         shMsg("Editor pass " + (pass + 1) + "/2: improving " + critique);
         const repairBrief = brief + "\n\nEDITOR NOTES: " + critique + ". Rewrite the complete story, not just the notes. Strengthen cause and effect, character choices, escalation, twist setup/payoff and visual specificity. Keep the premise and series continuity. Do not pad the word count.";
+        if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
         const candidate = parse(await storyforgeAsk("friday", rules, repairBrief, { signal: job.signal }));
+        if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
         if (hookMismatch(candidate)) candidateBad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
