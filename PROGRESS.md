@@ -6,7 +6,7 @@
 - Plan a series now works with an empty story seed and asks FRIDAY to invent an original Roblox series concept from scratch. It reuses a recent six-hour VISION research dossier when available.
 - Added one bounded format-recovery pass when FRIDAY returns malformed or incomplete season JSON; it explicitly requests the exact episode count and complete series bible. Existing structural/cinematic quality audit and minimum score gate remain in place.
 - Added tests for abort propagation/no fallback after cancellation, VISION web-search cancellation, speech cancellation, optional-research error classification and the season format-recovery prompt. Service-worker cache bumped to v92.
-- Validation pending for this update. Live provider and browser interaction testing remain outstanding; the ₹0-only provider gate and free-only fallback restrictions remain unchanged.
+- Validation: GitHub Actions passed on final branch head `f87f668015835ef5b0f7128db7464a46088ed9fb` — JavaScript syntax checks and all 240 logic checks passed. Live provider and browser interaction testing remain outstanding; the ₹0-only provider gate and free-only fallback restrictions remain unchanged.
 
 ## Vision free-tier quota recovery (branch fix/vision-free-tier-quota-fallback)
 - Root cause found in the merged StoryForge request wrapper: it forced `fallbacks: ""`, unintentionally disabling configured free Gemini Flash model fallbacks along with paid fallbacks. An exhausted Gemini daily quota therefore surfaced as a hard failure even when other free models were configured.
