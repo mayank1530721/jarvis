@@ -18,7 +18,7 @@
     var base = String(config.base || "").toLowerCase(), model = String(config.model || "").toLowerCase();
     if (/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/.test(base)) return true; // local Ollama
     if (/generativelanguage\.googleapis\.com/.test(base) &&
-        /^gemini-(?:3\.8-flash|3\.6-flash|3\.5-flash|3\.1-flash(?:-lite)?|2\.5-flash(?:-lite)?(?:-preview)?)$/.test(model)) return true; // Google AI Studio free-tier Flash models only
+        /^gemini-(?:3\.8-flash|3\.6-flash|3\.5-flash(?:-lite)?|3\.1-flash(?:-lite)?|3-flash-preview|2\.5-flash(?:-lite)?)$/.test(model)) return true; // Google AI Studio free-tier Flash models only
     if (/openrouter\.ai/.test(base) && (model === "openrouter/free" || /:free$/.test(model))) return true; // OpenRouter $0 model variants only
     return false;
   };
