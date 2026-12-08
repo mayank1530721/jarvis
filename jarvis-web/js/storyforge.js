@@ -55,6 +55,10 @@
       }).join(",");
   };
 
+  SF.isResearchCancellation = function (error) {
+    return !!(error && (error.cancelled || error.name === "AbortError" || /cancelled by user/i.test(String(error.message || ""))));
+  };
+
   SF.cacheKey = function (topic, style) {
     return clean(topic, 300).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + clean(style, 40).toLowerCase();
   };
