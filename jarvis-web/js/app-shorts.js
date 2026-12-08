@@ -189,7 +189,7 @@
       let research = "";
       try { research = await researchBrief(false, seed, style, { signal: job.signal }); }
       catch (researchError) {
-        if (isCancelled(researchError) || job.signal.aborted) throw researchError;
+        if (J.storyforge.isResearchCancellation(researchError) || job.signal.aborted) throw researchError;
         // Trend research enriches a series, but it must never block the core planner.
         // FRIDAY may use a different configured free provider even when VISION's provider is out of quota.
         console.warn("StoryForge series planning will continue without a research dossier:", researchError);
