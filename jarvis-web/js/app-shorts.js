@@ -24,60 +24,37 @@
   function updateCount() { const n = (($("shScript").value.match(/\S+/g)) || []).length; $("shCount").textContent = n + " words, about " + Math.round(n / 2.6) + " seconds"; }
   function readDraft() { return { story: curStory, title: $("shTitle").value.trim(), script: $("shScript").value.trim(), description: $("shDesc").value.trim(), tags: $("shTags").value.split(/[\s,#]+/).filter(Boolean) }; }
 
-  // ---- VISION research: multi-query, multi-engine evidence brief (cached for 6 hours) ----
-  async function researchBrief(force) {
-    const c = store.get("jarvis.shortsResearch", null);
-    if (!force && c && c.version === 3 && c.text && Date.now() - c.t < 6 * 3600 * 1000) return c.text;
-    const year = new Date().getFullYear();
-    const qs = [
-      "Roblox animated story Shorts recent popular formats creator examples " + year,
-      "Roblox storytime animation Shorts high view videos storytelling format " + year,
-      "Roblox games trending now official charts popular experiences " + year,
-      "YouTube Shorts storytelling retention hook pacing visual changes creator guidance " + year,
-      "Roblox animated series short episodes cliffhanger recurring characters examples",
-      "Roblox animation Shorts voice acting dialogue sound design editing techniques"
-    ];
-    const stop = ticking("VISION is comparing Roblox trends, story formats and creator techniques");
+  // ---- STORYFORGE / VISION: evidence-led topic, hook and series intelligence ----
+  async function researchBrief(force, topic, style) {
+    topic = String(topic || $("shTopic").value || "").trim(); style = style || $("shStyle").value;
+    const key = J.storyforge.cacheKey(topic, style), cached = store.get("jarvis.shortsResearch", null);
+    if (!force && cached && cached.version === 4 && cached.key === key && cached.text && Date.now() - cached.t < 6 * 3600 * 1000) return cached.text;
+    const qs = J.storyforge.researchQueries(topic, style), stop = ticking("VISION is hunting topics, proven hook mechanics, viewer signals and series opportunities");
     try {
       const found = await Promise.all(qs.map(async q => { try { return await J.build.webSearchDetailed(q); } catch (e) { return { results: [], diagnostics: ["search failed"] }; } }));
-      // Preserve titles/snippets/engine provenance from the search result, not just bare URLs.
       const byUrl = new Map();
-      found.forEach((batch, qi) => (batch.results || []).slice(0, 4).forEach(r => {
+      found.forEach((batch, qi) => (batch.results || []).slice(0, 5).forEach(r => {
         if (!r || !r.url) return;
         const prior = byUrl.get(r.url);
-        if (prior) {
-          prior.queries.push(qs[qi]);
-          prior.engines = [...new Set((prior.engines || [prior.engine]).concat(r.engines || [r.engine || "web"]))];
-          if (!prior.title && r.title) prior.title = r.title;
-          if (!prior.snippet && r.snippet) prior.snippet = r.snippet;
-        }
+        if (prior) { prior.queries.push(qs[qi]); prior.engines = [...new Set((prior.engines || [prior.engine]).concat(r.engines || [r.engine || "web"]))]; if (!prior.title && r.title) prior.title = r.title; if (!prior.snippet && r.snippet) prior.snippet = r.snippet; }
         else byUrl.set(r.url, { url: r.url, title: r.title || "", snippet: r.snippet || "", engine: r.engine || "web", engines: r.engines || [r.engine || "web"], queries: [qs[qi]] });
       }));
-      const sources = [...byUrl.values()].slice(0, 10);
+      const sources = [...byUrl.values()].slice(0, 14);
       if (!sources.length) return "";
       const pages = await Promise.all(sources.map(async source => {
         try {
           const body = String(await J.build.readUrl(source.url) || "").trim();
-          if (body.length <= 100) return "";
-          return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + (source.title || "not supplied") + "\nSEARCH SNIPPET: " + (source.snippet || "not supplied") + "\nFOUND BY: " + (source.engines || [source.engine]).join(", ") + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3000);
-        } catch (e) { return ""; }
+          if (body.length <= 100) return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ");
+          return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ") + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3400);
+        } catch (e) { return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nPAGE EXTRACTION FAILED; snippet only."; }
       }));
-      const notes = pages.filter(Boolean).join("\n\n---\n\n");
-      if (notes.length < 600) return "";
-      const rules = "You are VISION, the research analyst for an animated Roblox Shorts production studio. Analyse ONLY the source notes supplied. Do not invent view counts, rankings, dates, creator names, game trends or causal claims. Distinguish directly observed evidence from your interpretation. Compare sources instead of treating one page as proof. Prioritise recent, specific examples; flag undated or weak sources. Do not copy another creator's plot, dialogue or distinctive characters.\n" +
-        "Return a useful production research brief with these headings:\n" +
-        "1. CURRENT ROBLOX TOPICS: game names and topics actually supported by sources; include dates/source URLs where available.\n" +
-        "2. STORY FORMATS: recurring structures and why they may hold attention.\n" +
-        "3. HOOKS & PACING: concrete opening, escalation, reveal and loop techniques.\n" +
-        "4. VISUAL DIRECTION: shot changes, character acting, camera, captions and scene rhythm.\n" +
-        "5. AUDIO: dialogue, voice performance, music and sound-effect patterns.\n" +
-        "6. SERIES DESIGN: continuity, episode arcs and cliffhanger techniques.\n" +
-        "7. AVOID / WEAK EVIDENCE: overused tropes, unsupported claims and source gaps.\n" +
-        "End with 3-5 actionable rules for our own original Roblox stories. Cite each non-obvious finding with its source URL. If evidence is missing, say so. Keep under 420 words.";
-      const brief = String(await agentAsk("vision", rules, "RESEARCH DATE: " + new Date().toISOString() + "\nCompare these independent search results and source extracts:\n\n" + notes, { maxTokens: 1800, timeout: 60000 }) || "").trim();
-      if (brief.length > 150) store.set("jarvis.shortsResearch", { t: Date.now(), text: brief, sources: sources.map(x => x.url), version: 3 });
-      return brief;
-    } catch (e) { return ""; } finally { stop(); }
+      const notes = pages.join("\n\n---\n\n");
+      if (notes.length < 450) return "";
+      const raw = String(await agentAsk("vision", J.storyforge.researchPrompt(topic, style), "RESEARCH DATE: " + new Date().toISOString() + "\nSEARCH QUERIES:\n" + qs.join("\n") + "\n\nINDEPENDENT SOURCE NOTES:\n" + notes, { maxTokens: 4200, timeout: 90000 }) || "").trim();
+      const parsed = J.shorts.jsonOf(raw), text = parsed ? J.storyforge.researchText(parsed) : raw.slice(0, 6000);
+      if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), key, text, dossier: parsed || null, sources: sources.map(x => x.url), version: 4 });
+      return text;
+    } catch (e) { console.warn("StoryForge research unavailable:", e); return ""; } finally { stop(); }
   }
 
   // ---- series: plan N connected episodes, then write them one at a time with the same characters ----
@@ -102,12 +79,16 @@
     if (shortBusy) return; const seed = $("shTopic").value.trim(); if (!seed) { shMsg("Type the story idea in the box first (or pick an idea), then press Plan a series."); return; }
     shortBusy = true;
     try {
-      const research = await researchBrief(false), n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
+      const n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
+      const research = await researchBrief(true, seed, style);
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
-      let out; try { out = await agentAsk("friday", J.shorts.seriesRules(n, sec, style, research), "Series idea: " + seed, { maxTokens: 6000, timeout: 60000 }); } finally { stop(); }
-      const s = J.shorts.parseSeries(out, n); if (!s) { shMsg("FRIDAY did not return a usable plan. Press Plan a series again."); return; }
-      s.style = style; s.sec = sec; saveSeries([s].concat(allSeries())); renderSeries(s.id);
-      shMsg("Series planned: \"" + s.title + "\" with " + s.episodes.length + " episodes. Pick an episode and press Write this episode.");
+      let out; try { out = await agentAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 10000, timeout: 90000 }); } finally { stop(); }
+      const s = J.storyforge.parseSeason(out, n); if (!s) { shMsg("FRIDAY did not return a valid StoryForge season bible. Nothing was saved; try again."); return; }
+      s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditSeason(s);
+      if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
+      if (s.audit.issues.length) { const repair = await agentAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
+      saveSeries([s].concat(allSeries())); renderSeries(s.id);
+      shMsg("StoryForge season ready: \"" + s.title + "\" — " + s.episodes.length + " episodes, season bible, mysteries and payoff map. Quality gate: " + s.audit.score + "/100. Pick an episode and write it.");
     } catch (e) { shMsg("Could not plan the series: " + e.message); } finally { shortBusy = false; }
   }
   async function writeEpisode() {
@@ -125,8 +106,8 @@
   async function findIdeas() {
     if (shortBusy) return; shortBusy = true; bar(null); $("shIdeas").innerHTML = ""; shMsg("⏳ VISION is working on ideas...");
     try {
-      const notes = await researchBrief(false);
-      const out = await agentAsk("vision", J.shorts.ideaRules($("shStyle").value), notes ? "RESEARCH BRIEF ON WHAT IS TRENDING AND WORKING:\n" + notes : "No research could be fetched, so give timeless Roblox story ideas and no facts about specific games.");
+      const notes = await researchBrief(true, $("shTopic").value, $("shStyle").value);
+      const out = await agentAsk("vision", J.storyforge.opportunityPrompt($("shStyle").value, notes), notes ? "Use this dossier to find differentiated opportunities. Return 10 ideas." : "Research could not be verified. Generate original timeless ideas and clearly label all trend claims as unknown.");
       const ideas = J.shorts.parseIdeas(out);
       if (!ideas.length) { shMsg("VISION did not return usable ideas. Try again, or type your own idea."); return; }
       ideas.forEach(i => { const b = el("button", "link", i.idea + (i.game ? " (" + i.game + ")" : "")); b.type = "button"; b.onclick = () => { $("shTopic").value = i.idea + (i.game ? " Set in " + i.game + "." : ""); }; $("shIdeas").appendChild(b); });
@@ -138,14 +119,18 @@
     if (shortBusy) return; const topic = $("shTopic").value.trim(); if (!topic) { shMsg("Type or pick a story idea first."); return; }
     shortBusy = true; bar(null); shMsg("⏳ FRIDAY is writing the script...");
     try {
-      const research = await researchBrief(false), ctx = { research };
-      if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-4).map(e => ({ n: e.n, summary: e.summary })); }
-      const anim = $("shLook").value !== "footage", rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx), parse = anim ? (t => J.shorts.parseStory(t, extra ? extra.series.characters : null)) : J.shorts.parseScript;
+      const research = extra && extra.series.research || await researchBrief(false, topic, $("shStyle").value), ctx = { research };
+      if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-5).map(e => ({ n: e.n, summary: e.summary, hook: e.actualHook || e.hook })); }
+      const anim = $("shLook").value !== "footage"; let rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx);
+      if (extra && extra.series.engine === "storyforge-v1") rules += J.storyforge.episodeRules({ series: extra.series, episode: extra.ep, prev: ctx.prev });
+      const parse = anim ? (t => J.shorts.parseStory(t, extra ? extra.series.characters : null)) : J.shorts.parseScript;
       // Step 1: six hooks and the strongest one picked (one call), step 2: the story is written around it.
       let hook = ""; const sec = $("shLen").value;
       try {
         shMsg("Step 1 of 2: FRIDAY is writing 6 hooks and picking the strongest...");
-        hook = J.shorts.parsePick(await agentAsk("friday", J.shorts.hookRules(sec), "Story idea: " + topic));
+        hook = extra && extra.series.engine === "storyforge-v1"
+          ? ((J.storyforge.parseHookLab(await agentAsk("friday", J.storyforge.hookPrompt(topic, research, extra.ep, ctx.prev), "Generate 8 distinct cold opens and select the strongest.")) || {}).best || "")
+          : J.shorts.parsePick(await agentAsk("friday", J.shorts.hookRules(sec), "Story idea: " + topic));
       } catch (e) { hook = ""; }
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
@@ -175,7 +160,7 @@
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
       if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + (extra.ep.n < extra.series.episodes.length ? "Part " + extra.ep.n + " of " + extra.series.episodes.length + ". Follow for part " + (extra.ep.n + 1) + "!" : "The final part. Thanks for watching the whole story!")).trim(); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
-      if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160) });
+      if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160), actualHook: s.script.split(/(?<=[.!?])\\s+/)[0] || "" });
       const qualityNote = anim && s.story ? " Storyboard quality: " + J.shorts.quality(s, $("shLen").value).score + "/100." : "";
       shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + "." + qualityNote + " You can edit it below." : "Script ready." + qualityNote + " Edit anything you like, then press Make video.");
     } catch (e) { shMsg("Could not write the script: " + e.message); } finally { shortBusy = false; bar(false); }
