@@ -24,6 +24,20 @@ test("StoryForge allows only zero-price provider routes and blocks paid endpoint
     { base: "http://localhost:11434/v1", model: "qwen2.5:7b" }
   ];
   free.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), true, JSON.stringify(c)));
+  const spoofed = [
+    { base: "https://generativelanguage.googleapis.com.attacker.example/v1beta/openai", model: "gemini-3.8-flash" },
+    { base: "https://generativelanguage.googleapis.com@attacker.example/v1beta/openai", model: "gemini-3.8-flash" },
+    { base: "https://openrouter.ai.attacker.example/api/v1", model: "openrouter/free" },
+    { base: "https://openrouter.ai@attacker.example/api/v1", model: "openrouter/free" },
+    { base: "http://openrouter.ai/api/v1", model: "openrouter/free" },
+    { base: "https://openrouter.ai:8443/api/v1", model: "openrouter/free" },
+    { base: "http://localhost.attacker.example:11434/v1", model: "qwen2.5:7b" },
+    { base: "https://192.168.1.22:11434/v1", model: "qwen2.5:7b" },
+    { base: "https://generativelanguage.googleapis.com/v1beta/openai?redirect=https://attacker.example", model: "gemini-3.8-flash" }
+  ];
+  spoofed.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), false, JSON.stringify(c)));
+  assert.equal(J.storyforge.isGoogleApiEndpoint({ base: "https://generativelanguage.googleapis.com/v1beta/openai" }), true);
+  assert.equal(J.storyforge.isGoogleApiEndpoint({ base: "https://generativelanguage.googleapis.com.attacker.example/v1beta/openai" }), false);
   const paid = [
     { base: "https://api.mistral.ai/v1", model: "mistral-large-latest" },
     { base: "https://api.openai.com/v1", model: "gpt-4.1" },

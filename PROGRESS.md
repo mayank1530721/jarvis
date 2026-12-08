@@ -254,3 +254,10 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - User explicitly authorized the merge. At release check, `main` was the exact merge base and `claude/storyforge` was 32 commits ahead / 0 behind; no branch divergence was present.
 - Fast-forward release includes the StoryForge engine, zero-budget provider guard, existing Plan a series integration, redesigned Roblox Shorts studio, associated UI/service-worker updates, and the other files already present in the development branch.
 - Verification remains accurately scoped: JavaScript syntax and targeted provider/UI smoke checks passed; the full `node jarvis-web/tests/logic.test.js` suite and live browser/visual/API tests were not run in this environment.
+## Build BE (branch `claude/storyforge-quality`, on top of main): provider endpoint hardening + automated regression checks
+- Hardened StoryForge's zero-budget provider allowlist to parse URLs and require exact trusted hostnames, HTTPS for Google/OpenRouter, expected API base paths, and only loopback addresses for local Ollama. Lookalike domains, embedded-userinfo tricks, HTTP OpenRouter, nonstandard hosted ports, query-redirect URLs and non-local private/LAN hosts are rejected.
+- Reused the exact Google-host verifier for Gemini TTS key detection so a custom endpoint containing Google's hostname as a substring is not presented as a valid Google TTS key.
+- Added regression tests for spoofed/malformed provider endpoints while retaining accepted free Gemini Flash, OpenRouter free and local Ollama cases.
+- Added GitHub Actions logic CI for pushes to main/development branches and pull requests to main. It runs the full `node jarvis-web/tests/logic.test.js` suite and JavaScript syntax checks on every app script and service worker. This is intended to expose failures that earlier source-only checks could not catch.
+- Bumped the service-worker shell cache to v88.
+- Verification pending: GitHub Actions must complete on this branch; CI will report whether the complete existing logic suite passes on Node 20. Live AI-provider, browser rendering and real-device video checks remain separate.

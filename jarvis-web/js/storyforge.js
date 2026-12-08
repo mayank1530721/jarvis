@@ -12,14 +12,33 @@
   function parse(text) { return J.shorts && J.shorts.jsonOf ? J.shorts.jsonOf(text) : null; }
 
   SF.version = 1;
+  // Parse endpoints structurally; substring checks can accidentally trust lookalike hosts such as
+  // generativelanguage.googleapis.com.attacker.example or openrouter.ai.attacker.example.
+  function endpointUrl(config) {
+    try {
+      var u = new URL(String(config && config.base || ""));
+      if (u.username || u.password || u.search || u.hash) return null;
+      return u;
+    } catch (e) { return null; }
+  }
+  function secureProviderHost(u, host) {
+    return !!u && u.protocol === "https:" && u.hostname === host && (!u.port || u.port === "443");
+  }
+  SF.isGoogleApiEndpoint = function (config) {
+    return secureProviderHost(endpointUrl(config), "generativelanguage.googleapis.com");
+  };
   // Hard zero-cost allowlist for this engine. Never permit a paid endpoint or paid fallback.
   SF.isFreeProvider = function (config) {
     config = config || {};
-    var base = String(config.base || "").toLowerCase(), model = String(config.model || "").toLowerCase();
-    if (/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/.test(base)) return true; // local Ollama
-    if (/generativelanguage\.googleapis\.com/.test(base) &&
-        /^gemini-(?:3\.8-flash|3\.6-flash|3\.5-flash(?:-lite)?|3\.1-flash(?:-lite)?|3-flash-preview|2\.5-flash(?:-lite)?)$/.test(model)) return true; // Google AI Studio free-tier Flash models only
-    if (/openrouter\.ai/.test(base) && (model === "openrouter/free" || /:free$/.test(model))) return true; // OpenRouter $0 model variants only
+    var u = endpointUrl(config), model = String(config.model || "").toLowerCase();
+    if (!u) return false;
+    // A loopback-only Ollama endpoint is local compute. A LAN or public host is not assumed free.
+    if ((u.protocol === "http:" || u.protocol === "https:") &&
+        (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]")) return true;
+    if (SF.isGoogleApiEndpoint(config) && /^\/(?:v1beta|v1)\/openai\/?$/.test(u.pathname) &&
+        /^gemini-(?:3\.8-flash|3\.6-flash|3\.5-flash(?:-lite)?|3\.1-flash(?:-lite)?|3-flash-preview|2\.5-flash(?:-lite)?)$/.test(model)) return true;
+    if (secureProviderHost(u, "openrouter.ai") && /^\/api\/v1\/?$/.test(u.pathname) &&
+        (model === "openrouter/free" || /:free$/.test(model))) return true;
     return false;
   };
 

@@ -6,7 +6,7 @@
   // Shows "<text> (12 s)" and keeps counting, so a slow step never looks like a frozen one.
   const bar = v => { const b = $("shBar"); if (!b) return; if (v === false) { b.hidden = true; return; } b.hidden = false; if (v == null) b.removeAttribute("value"); else b.value = Math.max(0, Math.min(100, v)); };   // v: false = hide, null = working (moving), number = percent
   function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg("⏳ " + text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg("⏳ " + text); bar(null); return () => { clearInterval(id); bar(false); }; }
-  const geminiKey = () => { const c = cfg(); return /generativelanguage\.googleapis\.com/i.test(c.base || "") ? c.key : ""; };
+  const geminiKey = () => { const c = cfg(); return J.storyforge.isGoogleApiEndpoint(c) ? c.key : ""; };
 
   function updateStoryforgeFreeStatus() {
     const box = $("shFreeStatus"); if (!box) return;
