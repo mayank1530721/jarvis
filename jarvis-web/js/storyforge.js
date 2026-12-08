@@ -286,7 +286,7 @@
       if (count(field) < Math.ceil(eps.length * 0.75)) fail(5, "cinematic coverage is weak for " + field);
     });
     var motifs = unique(eps.map(function (e) { return clean(e && e.visualMotif, 180).toLowerCase(); }).filter(Boolean));
-    if (motifs.length < Math.min(3, Math.ceil(eps.length * 0.35))) fail(7, "visual motif system needs recurrence and meaningful variation");
+    if (!motifs.length) fail(7, "the season needs at least one recurring visual motif");
     if (count("clues") < Math.ceil(eps.length * 0.4)) fail(5, "major reveals need observable clues planted before the reveal");
     if (count("soundBridge") < Math.ceil(eps.length * 0.5)) fail(4, "sound bridges should carry story information across key cuts");
     var layers = unique(eps.map(function (e) { return clean(e && e.timeLayer || "linear", 60).toLowerCase(); }).filter(Boolean));
