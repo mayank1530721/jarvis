@@ -115,7 +115,7 @@
     if (!force && cached && cached.version === 4 && cached.key === key && cached.text && Date.now() - cached.t < 6 * 3600 * 1000) return cached.text;
     const qs = J.storyforge.researchQueries(topic, style), stop = ticking("VISION is hunting topics, proven hook mechanics, viewer signals and series opportunities");
     try {
-      const found = await Promise.all(qs.map(async q => { if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; } try { return await J.build.webSearchDetailed(q); } catch (e) { if (isCancelled(e) || (signal && signal.aborted)) throw e; return { results: [], diagnostics: ["search failed"] }; } }));
+      const found = await Promise.all(qs.map(async q => { if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; } try { return await J.build.webSearchDetailed(q, undefined, signal); } catch (e) { if (isCancelled(e) || (signal && signal.aborted)) throw e; return { results: [], diagnostics: ["search failed"] }; } }));
       const byUrl = new Map();
       found.forEach((batch, qi) => (batch.results || []).slice(0, 5).forEach(r => {
         if (!r || !r.url) return;
@@ -128,7 +128,7 @@
       const pages = await Promise.all(sources.map(async source => {
         if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
         try {
-          const body = String(await J.build.readUrl(source.url) || "").trim();
+          const body = String(await J.build.readUrl(source.url, undefined, signal) || "").trim();
           if (body.length <= 100) return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ");
           return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ") + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3400);
         } catch (e) { if (isCancelled(e) || (signal && signal.aborted)) throw e; return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nPAGE EXTRACTION FAILED; snippet only."; }
