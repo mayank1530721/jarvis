@@ -116,7 +116,12 @@
       const parsed = J.shorts.jsonOf(raw), text = parsed ? J.storyforge.researchText(parsed) : raw.slice(0, 6000);
       if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), key, text, dossier: parsed || null, sources: sources.map(x => x.url), version: 4 });
       return text;
-    } catch (e) { console.warn("StoryForge research unavailable:", e); return ""; } finally { stop(); }
+    } catch (e) {
+      console.warn("StoryForge research unavailable:", e);
+      // Do not silently launch a second AI request after Google's daily quota is exhausted.
+      if (/free daily request quota is exhausted/i.test(String(e && e.message || e))) throw e;
+      return "";
+    } finally { stop(); }
   }
 
   // ---- series: plan N connected episodes, then write them one at a time with the same characters ----
