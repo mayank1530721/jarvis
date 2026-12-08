@@ -39,24 +39,35 @@
       .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
   }
   async function getText(url, f, options) {
-    var go = f || root.fetch, ctl = !options && typeof AbortController !== "undefined" ? new AbortController() : null;
+    var go = f || root.fetch, externalSignal = options && options.signal;
+    if (externalSignal && externalSignal.aborted) { var stopped = new Error("Cancelled by user"); stopped.cancelled = true; throw stopped; }
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var relay = function () { if (ctl) ctl.abort(); };
+    if (externalSignal && ctl) externalSignal.addEventListener("abort", relay, { once: true });
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null, res;
     try {
-      res = await go(url, options || (ctl ? { signal: ctl.signal } : undefined));
+      var init = Object.assign({}, options || {});
+      if (ctl) init.signal = ctl.signal;
+      res = await go(url, Object.keys(init).length ? init : undefined);
       if (!res.ok) throw new Error("answered " + res.status);
       return await res.text();
-    } finally { if (timer) clearTimeout(timer); }
+    } catch (e) {
+      if (externalSignal && externalSignal.aborted) { var cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
+      throw e;
+    } finally { if (timer) clearTimeout(timer); if (externalSignal && ctl) externalSignal.removeEventListener("abort", relay); }
   }
   // Page text for one address. Tries the Jina reader first, then a plain-HTML proxy; returns "" when neither works.
-  async function readUrl(url, f) {
+  async function readUrl(url, f, signal) {
     var tries = [
-      function () { return getText("https://r.jina.ai/" + url, f); },
-      function () { return getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f).then(htmlToText); },
-      function () { return getText("https://corsproxy.io/?url=" + encodeURIComponent(url), f).then(htmlToText); },
-      function () { return getText("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url), f).then(htmlToText); }
+      function () { return getText("https://r.jina.ai/" + url, f, { signal: signal }); },
+      function () { return getText("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), f, { signal: signal }).then(htmlToText); },
+      function () { return getText("https://corsproxy.io/?url=" + encodeURIComponent(url), f, { signal: signal }).then(htmlToText); },
+      function () { return getText("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url), f, { signal: signal }).then(htmlToText); }
     ];
     for (var i = 0; i < tries.length; i++) {
-      try { var t = String(await tries[i]() || "").trim(); if (t.length > 80) return t.slice(0, MAX_PAGE); } catch (e) { /* try the next reader */ }
+      if (signal && signal.aborted) { var stopped = new Error("Cancelled by user"); stopped.cancelled = true; throw stopped; }
+      try { var t = String(await tries[i]() || "").trim(); if (t.length > 80) return t.slice(0, MAX_PAGE); }
+      catch (e) { if (e.cancelled || (signal && signal.aborted)) throw e; /* try the next reader */ }
     }
     return "";
   }
@@ -140,8 +151,9 @@
   function rankSearchLinks(links, query) {
     return rankSearchResults(links.map(function (url) { return { url: url }; }), query).map(function (x) { return x.url; });
   }
-  async function webSearchDetailed(query, f) {
+  async function webSearchDetailed(query, f, signal) {
     query = String(query || "").trim();
+    if (signal && signal.aborted) { var stopped = new Error("Cancelled by user"); stopped.cancelled = true; throw stopped; }
     if (!query) { webSearchDetailed.last = ["empty query"]; return { results: [], diagnostics: ["empty query"] }; }
     var q = encodeURIComponent(query), ddg = "https://html.duckduckgo.com/html/?q=" + q;
     // Use independent search engines, with reader fallbacks per engine. One working engine no longer
@@ -156,17 +168,21 @@
       { name: "Brave", routes: [["https://r.jina.ai/https://search.brave.com/search?q=" + q, true]] }
     ], all = [], tried = [];
     for (var i = 0; i < groups.length; i++) {
+      if (signal && signal.aborted) { var cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
       var group = groups[i], found = [];
       for (var j = 0; j < group.routes.length; j++) {
         try {
+          if (signal && signal.aborted) { var cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
           var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          var relay = function () { if (ctl) ctl.abort(); };
+          if (signal && ctl) signal.addEventListener("abort", relay, { once: true });
           var timer = ctl ? setTimeout(function () { ctl.abort(); }, 12000) : null, body;
-          try { body = await getText(group.routes[j][0], f, ctl ? { signal: ctl.signal } : undefined); }
-          finally { if (timer) clearTimeout(timer); }
+          try { body = await getText(group.routes[j][0], f, ctl ? { signal: ctl.signal } : { signal: signal }); }
+          finally { if (timer) clearTimeout(timer); if (signal && ctl) signal.removeEventListener("abort", relay); }
           found = parseSearchResults(body, group.name);
           tried.push(group.name + " route " + (j + 1) + ": " + found.length);
           if (found.length) break;
-        } catch (e) { tried.push(group.name + " route " + (j + 1) + ": " + (e && e.name === "AbortError" ? "timeout" : "failed")); }
+        } catch (e) { if (e.cancelled || (signal && signal.aborted)) { var cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; } tried.push(group.name + " route " + (j + 1) + ": " + (e && e.name === "AbortError" ? "timeout" : "failed")); }
       }
       found.forEach(function (r) {
         var prior = all.filter(function (x) { return x.url === r.url; })[0];
