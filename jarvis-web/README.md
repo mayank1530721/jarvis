@@ -8,9 +8,9 @@ It is a small ecosystem: **JARVIS** is the command centre, and specialist agents
 |---|---|---|
 | JARVIS | Central intelligence, command centre | Live |
 | ULTRON | Software engineering | Live (writes code; with the desktop agent it can also edit files and run commands you approve) |
-| FRIDAY | Operations and social media | Planned |
+| FRIDAY | Operations, writing and Shorts production | Live |
 | KHONSHU | Strategy council (Steven, Marc, Jake). Formerly DAREDEVIL | Live (advice only; writes no code) |
-| VISION | Research | Planned |
+| VISION | Web and Shorts research | Live |
 
 ## What it does today
 - **Switch agents.** Say or type "Unleash ULTRON". JARVIS asks "Boss, are you certain you wish to release ULTRON?", you confirm (type yes, or press the button), the screen changes to ULTRON's crimson workspace and ULTRON takes over. Say "stand down" to return to JARVIS. Switching is scripted, so it is instant, free and works without an API key.
@@ -57,6 +57,15 @@ Facts the agents remember about you are no longer all stuffed into every prompt.
 ## Missions
 
 Press **Mission**, write one goal, and the team works on it in turn: VISION researches (and reads a real Wikipedia page for it), KHONSHU stress-tests it, FRIDAY turns it into numbered steps, ULTRON can add technical notes, and JARVIS writes one brief. Each step reads what the earlier ones wrote. It costs about one AI call per agent plus one, a failing agent does not stop the rest, and you can Stop it. Copy the brief, download it as a .md file, or reopen it later from Past missions. It is not available in private chat.
+
+
+## StoryForge — Roblox Shorts and connected seasons
+
+The built-in Roblox Shorts studio already has Plan a series. StoryForge upgrades that same button and saved-series workflow; it does not create a second planner. It researches topics and hook mechanics, produces a season bible, recurring character arcs, stable world rules, mysteries with planned payoffs, and episode-by-episode hooks, conflicts, consequences and cliffhangers. Episodes are then written one at a time from the saved bible and continuity notes.
+
+**Zero-budget rules:** StoryForge accepts only Google AI Studio free-tier Gemini Flash models, OpenRouter's openrouter/free or :free models, or local Ollama. It removes paid-provider fallbacks and stops when a free quota is exhausted. For Google, use an AI Studio Free Tier project with billing disabled. OpenRouter free models are rate-limited (currently 50 requests/day before credit purchases); no credits are needed for :free model IDs. Do not use Mistral API for this workflow: Mistral's current Free mode does not include API usage. Gemini TTS uses its free-tier TTS models and remains subject to Google's free quota. Public web research uses free search/reader routes and can fail when those services block browser requests.
+
+Video rendering in the browser is free. Optional GitHub cloud rendering is off by default; standard GitHub-hosted runners are free on public repositories, but the workflow uploads the draft and voice file to the repository's renders branch, so enable it only when you accept that exposure. Manual download and upload to YouTube are the zero-subscription publishing path. No paid AI video-generation service, stock subscription, or posting service is required.
 
 ## Video and YouTube packs (ULTRON)
 
