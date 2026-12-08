@@ -1846,5 +1846,28 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
     } finally { globalThis.fetch = realFetch; }
   });
 
+  await testAsync("cloud render: Cancel stops waiting and cancels the matching GitHub Actions run", async () => {
+    const controller = new AbortController(), calls = []; let renderName = "";
+    const realFetch = globalThis.fetch;
+    const json = body => ({ ok: true, status: 200, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) });
+    globalThis.fetch = async (url, options) => {
+      const method = options && options.method || "GET", path = url.replace("https://api.github.com", "");
+      calls.push(method + " " + path);
+      if (method === "GET" && /git\/ref\/heads\/renders/.test(path)) return json({ object: { sha: "abc" } });
+      if (method === "PUT") return json({ content: { sha: "file" } });
+      if (method === "POST" && /dispatches/.test(path)) { renderName = JSON.parse(options.body).inputs.name; return { ok: true, status: 204, json: async () => ({}) }; }
+      if (method === "GET" && /actions\/workflows\/render-short.yml\/runs/.test(path)) return json({ workflow_runs: [{ id: 456, created_at: new Date().toISOString(), display_title: "Render " + renderName, status: "in_progress" }] });
+      if (method === "POST" && /actions\/runs\/456\/cancel/.test(path)) return { ok: true, status: 202, json: async () => ({}) };
+      if (method === "GET" && /contents\/renders\//.test(path)) return json({ sha: "file" });
+      if (method === "DELETE") return { ok: true, status: 200, json: async () => ({}) };
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+    try {
+      await assert.rejects(() => J.cloud.render("tok", "o/r", { script: "hi" }, new Uint8Array([9]), {
+        signal: controller.signal, sleep: async () => controller.abort(), status: () => {}
+      }), /Cancelled by user/);
+      assert.ok(calls.some(x => x === "POST /repos/o/r/actions/runs/456/cancel"), "the matching remote workflow was cancelled");
+    } finally { globalThis.fetch = realFetch; }
+  });
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();
