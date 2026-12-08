@@ -212,7 +212,7 @@
   SF.hookMatches = function (script, hook) {
     function key(v) { return clean(v, 180).toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9]+/g, " ").trim(); }
     if (!key(hook)) return true;
-    var first = String(script || "").trim().split(/(?<=[.!?])\\s+/)[0] || "";
+    var first = String(script || "").trim().split(/(?<=[.!?])\s+/)[0] || "";
     return key(first) === key(hook);
   };
 
