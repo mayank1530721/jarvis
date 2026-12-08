@@ -1,11 +1,12 @@
 # Jarvis progress log
 
 ## StoryForge cancellation and series planner recovery (branch fix/storyforge-cancel-and-series-planner)
-- Added a visible Cancel control for VISION research, idea generation, season planning, script writing, and AI review/repair passes. Abort signals now reach the model fetch/stream, VISION web-search routes, and source-page extraction. Cancellation prevents model/provider fallback and prevents incomplete plans/scripts from being saved.
-- Fixed the misleading “optional starting point” behavior: Plan a series now works with an empty story seed and asks FRIDAY to invent an original Roblox series concept from scratch. It reuses a recent six-hour VISION research dossier when available instead of spending another research request.
-- Added one bounded format-recovery pass when FRIDAY returns malformed or incomplete season JSON; it explicitly requests the exact episode count and complete series bible. The existing structural/cinematic quality audit and minimum score gate remain in place.
-- Added tests for abort propagation/no fallback after cancellation, VISION web-search cancellation, and the season format-recovery prompt. Service-worker cache bumped to v91.
-- Validation: GitHub Actions passed on commit `ff388d9275b8bf719acfb1571ad93e2c6bdc176f` — JavaScript syntax checks and all 238 logic checks passed. ₹0-only provider gate and free-only fallback restrictions remain unchanged. Live provider and browser interaction testing are still outstanding.
+- Added a visible Cancel control for VISION research, idea generation, season planning, script writing, AI review/repair, speech generation and local video rendering. Abort signals reach model fetch/stream, VISION web-search/source extraction, TTS requests and the local renderer; cancellation prevents model/provider fallback and prevents incomplete plans/scripts/videos from being saved.
+- Fixed the series planner's optional research dependency: if VISION research is unavailable (including exhausted daily quota), FRIDAY still attempts to build a series using the other configured free providers or an original premise. User cancellation still stops the workflow.
+- Plan a series now works with an empty story seed and asks FRIDAY to invent an original Roblox series concept from scratch. It reuses a recent six-hour VISION research dossier when available.
+- Added one bounded format-recovery pass when FRIDAY returns malformed or incomplete season JSON; it explicitly requests the exact episode count and complete series bible. Existing structural/cinematic quality audit and minimum score gate remain in place.
+- Added tests for abort propagation/no fallback after cancellation, VISION web-search cancellation, speech cancellation, optional-research error classification and the season format-recovery prompt. Service-worker cache bumped to v92.
+- Validation pending for this update. Live provider and browser interaction testing remain outstanding; the ₹0-only provider gate and free-only fallback restrictions remain unchanged.
 
 ## Vision free-tier quota recovery (branch fix/vision-free-tier-quota-fallback)
 - Root cause found in the merged StoryForge request wrapper: it forced `fallbacks: ""`, unintentionally disabling configured free Gemini Flash model fallbacks along with paid fallbacks. An exhausted Gemini daily quota therefore surfaced as a hard failure even when other free models were configured.
