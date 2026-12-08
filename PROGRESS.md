@@ -1,5 +1,11 @@
 # Jarvis progress log
 
+## Build BD (branch claude/studio, on top of BC; user: "make a branch and make it till it's good"): this branch is for the video studio quality work, NOT merged until the user says so
+- Callouts: each scene may carry `callout` (1-4 words, e.g. "1.5 BILLION TIRES"), drawn as a bouncing yellow stamp in the upper third; the writer is told to use up to 4 per video.
+- Transitions: fade / whip-pan with motion trails / zoom-through / flash cut (hard cut for shake, quake, burst and jump-scare scenes), chosen per scene; the countdown clock is drawn once after the transition so it no longer ghosts.
+- Checked by contact sheet from the cloud renderer (test video 24 s, 34 s to render). Tests 221.
+- Ideas queue for this branch: parallax/background motion, richer character acts, inserts (maps, charts), character voices, AI images for backgrounds (needs research of free services), laptop-closed schedule (workflow cron + Uplika posting), per-video retention in the daily update.
+
 ## Build BC (branch claude/cloudwire): cloud render wired into the app + voice check + honest diagnostics
 - User: "no voice-over in the what-if video" and "frames still laggy". Found: this kind of browser (also my test Chromium) cannot encode AAC audio, so `renderOffline` returns null and the app silently falls back to LIVE recording (the choppy path). Now the READY message says which path was used and why ("Recorded LIVE ... cannot encode AAC").
 - Cloud render is wired in (`js/cloudrender.js`, checkbox "Build the video in the cloud on GitHub", default on when a GitHub token is saved): the app uploads draft.json + voice.wav to branch `renders` of `mayank1530721/jarvis` (setting `jarvis.cloudRepo`), dispatches workflow `render-short.yml` (on main), waits (polls the branch, notices failed runs), downloads `short.mp4` (real H.264 + AAC, exactly 30 fps; also what Uplika/YouTube accept best), cleans the uploaded files. If the cloud step fails for any reason it builds in the browser instead, with a message. Tested in a real browser with mocked GitHub; the real GitHub workflow has NOT run yet: needs this build merged to main (the workflow file changed), Actions enabled, and a token with Contents: write + Actions: write on the repo.

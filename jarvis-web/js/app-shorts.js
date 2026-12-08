@@ -251,12 +251,12 @@
       J.scenes.talk.level = env && t < dur ? env(t) : null;
       if (timeline) {
         const k = timeline.find(x => t >= x.start && t < x.end) || timeline[timeline.length - 1], idx = timeline.indexOf(k), lt = Math.max(0, t - k.start), p = Math.min(1, lt / Math.max(0.1, k.end - k.start));
-        if (idx > 0 && lt < 0.24) {
-          const blend = Math.max(0, Math.min(1, lt / 0.24)), prev = timeline[idx - 1], prevDur = Math.max(0.1, prev.end - prev.start);
-          ga.clearRect(0, 0, W, H); gb.clearRect(0, 0, W, H);
-          J.scenes.drawScene(ga, W, H, opt.look, story, prev.scene, t, 1, prevDur);
-          J.scenes.drawScene(gb, W, H, opt.look, story, k.scene, t, p, lt);
-          g.clearRect(0, 0, W, H); g.globalAlpha = 1; g.drawImage(sceneA, 0, 0); g.globalAlpha = blend; g.drawImage(sceneB, 0, 0); g.globalAlpha = 1;
+        const kind = idx > 0 ? J.scenes.transitionFor(idx, k.scene) : "fade", tt = J.scenes.TRANS_TIME[kind] || 0.24;
+        if (idx > 0 && lt < tt) {
+          const blend = Math.max(0, Math.min(1, lt / tt)), prev = timeline[idx - 1], prevDur = Math.max(0.1, prev.end - prev.start);
+          ga.clearRect(0, 0, W, H); gb.clearRect(0, 0, W, H); J.scenes.health.noHud = true;
+          try { J.scenes.drawScene(ga, W, H, opt.look, story, prev.scene, t, 1, prevDur); J.scenes.drawScene(gb, W, H, opt.look, story, k.scene, t, p, lt); } finally { J.scenes.health.noHud = false; }
+          J.scenes.transition(g, W, H, sceneA, sceneB, kind, blend); try { J.scenes.hud(g, W, H, story, k.scene, lt); } catch (eh) { /* clock is a bonus */ }
         } else J.scenes.drawScene(g, W, H, opt.look, story, k.scene, t, p, lt);
       } else if (vid && vid.videoWidth) { const s = Math.max(W / vid.videoWidth, H / vid.videoHeight), w = vid.videoWidth * s, h = vid.videoHeight * s; g.drawImage(vid, (W - w) / 2, (H - h) / 2, w, h); g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, 0, W, H); }
       else { const hue = (t * 12) % 360, gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, "hsl(" + hue + ",60%,22%)"); gr.addColorStop(1, "hsl(" + ((hue + 70) % 360) + ",65%,12%)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }

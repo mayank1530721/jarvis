@@ -1168,6 +1168,15 @@ test("voice check: silence and cut-short audio are measured", () => {
   const ok = J.shorts.wavStats(mk(5, 0.5)), quiet = J.shorts.wavStats(mk(5, 0.001));
   assert.ok(Math.abs(ok.sec - 5) < 0.01); assert.ok(ok.peak > 0.4); assert.ok(quiet.peak < 0.02); assert.equal(J.shorts.wavStats(new Uint8Array(3)).sec, 0);
 });
+test("callouts and transitions: text is cleaned, hard cuts for violent scenes, every transition draws without error", () => {
+  const mk = (text, extra) => Object.assign({ text, bg: "street", cam: "push_in", chars: [{ id: "a", act: "talk", prop: "none" }] }, extra || {});
+  const n = J.scenes.normalize({ characters: [{ id: "a" }], scenes: [mk("One.", { callout: "1.5 billion <b>tires</b>!!" }), mk("Two."), mk("Three.", { callout: "x".repeat(60) })] });
+  assert.equal(n.scenes[0].callout, "1.5 BILLION BTIRESB!!"); assert.equal(n.scenes[1].callout, ""); assert.equal(n.scenes[2].callout.length, 26);
+  assert.equal(J.scenes.transitionFor(3, mk("x", { cam: "shake" })), "flash"); assert.deepEqual([1, 2, 3].map(i => J.scenes.transitionFor(i, mk("x"))), ["whip", "zoom", "fade"]);
+  const calls = []; const g = new Proxy({}, { get: (o, k) => (k === "measureText" ? () => ({ width: 100 }) : () => calls.push(k)), set: () => true }), cv = {};
+  for (const k of ["fade", "whip", "zoom", "flash"]) J.scenes.transition(g, 100, 100, cv, cv, k, 0.5);
+  assert.ok(calls.length > 10); assert.ok(J.scenes.TRANS_TIME.whip > J.scenes.TRANS_TIME.flash);
+});
 test("daily: time sense, log, weekly counts, ask phrases and the briefing", () => {
   const D = J.daily, now = new Date("2026-12-07T09:30:00Z").getTime();
   assert.match(D.nowText(new Date(now)), /2026/);

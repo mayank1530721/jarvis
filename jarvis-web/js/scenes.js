@@ -59,7 +59,7 @@
         return { id: id, pos: pick(a && a.pos, Object.keys(POS), ["center", "left", "right"][i % 3]), act: act, prop: pick(a && a.prop, PROPS, "none"), move: move };
       });
       if (!acts.length) acts.push({ id: list[0].id, pos: "center", act: "talk", prop: "none" });
-      return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), fx: pick(s.fx, FX, inferFx(text)), chars: acts };
+      return { text: text, bg: pick(s.bg, BGS, "street"), cam: pick(s.cam, CAMS, "push_in"), fx: pick(s.fx, FX, inferFx(text)), callout: String(s.callout || "").toUpperCase().replace(/[^A-Z0-9 .,:!?'%$+-]/g, "").replace(/\s+/g, " ").trim().slice(0, 26), chars: acts };
     }).filter(Boolean);
     var wi = j.whatif && typeof j.whatif === "object" ? { label: String(j.whatif.label || "").toUpperCase().replace(/[^A-Z0-9 :!?'-]/g, "").slice(0, 22), seconds: Math.max(3, Math.min(60, Math.round(Number(j.whatif.seconds) || 10))) } : null;
     return scenes.length ? (wi && wi.label ? { characters: list, scenes: varyBg(scenes), whatif: wi } : { characters: list, scenes: varyBg(scenes) }) : null;
@@ -407,6 +407,35 @@
     }
     g.restore();
   }
+  // Big on-screen stamp for the key fact or number of a scene ("1.5 BILLION TIRES"): bounces in at 0.35 s, sits in the upper third.
+  function callout(g, W, H, scene, lt) {
+    var txt = scene && scene.callout; if (!txt || lt < 0.35) return;
+    var q = Math.min(1, (lt - 0.35) / 0.28), sc = q < 1 ? 1 + 0.35 * Math.sin(q * Math.PI) * (1 - q) + (q - 1) * 0.0 : 1, ease = 1 - Math.pow(1 - q, 3), rot = -0.05;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.min(1, ease * 1.4); g.translate(W / 2, H * 0.24); g.rotate(rot * ease); g.scale(sc * (0.6 + 0.4 * ease), sc * (0.6 + 0.4 * ease));
+    var size = 74; g.font = "900 " + size + "px Impact, 'Arial Black', sans-serif"; var wdt = g.measureText(txt).width; while (wdt > W - 140 && size > 30) { size -= 4; g.font = "900 " + size + "px Impact, 'Arial Black', sans-serif"; wdt = g.measureText(txt).width; }
+    var pw = wdt + 56, ph = size + 36; g.fillStyle = "#ffd400"; g.strokeStyle = "#111"; g.lineWidth = 8; rr(g, -pw / 2, -ph / 2, pw, ph, 18); g.fill(); g.stroke();
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#111"; g.fillText(txt, 0, 4); g.restore();
+  }
+  // Cuts between scenes. kind: fade | whip | zoom | flash; q 0..1 (linear); A is the outgoing scene canvas, B the incoming one.
+  var TRANS_TIME = { fade: 0.24, whip: 0.3, zoom: 0.3, flash: 0.2 };
+  function transitionFor(idx, scene, prev) {
+    var hard = scene && (scene.cam === "shake" || scene.fx === "quake" || scene.fx === "burst" || (scene.chars || []).some(function (c) { return c.act === "jump_scare"; }));
+    if (hard) return "flash"; return ["fade", "whip", "zoom"][idx % 3];
+  }
+  function transition(g, W, H, A, B, kind, q) {
+    q = Math.max(0, Math.min(1, q)); var e = q * q * (3 - 2 * q), i;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+    if (kind === "whip") {
+      var off = e * W * 1.0; for (i = 0; i < 4; i++) { var tr = (3 - i) * 0.05 * W * Math.sin(q * Math.PI); g.globalAlpha = i ? 0.28 : 1; g.drawImage(A, -off - tr, 0); g.drawImage(B, W - off - tr, 0); }
+      g.globalAlpha = 1; g.fillStyle = "rgba(255,255,255," + 0.25 * Math.sin(q * Math.PI) + ")"; g.fillRect(0, 0, W, H);
+    } else if (kind === "zoom") {
+      var s1 = 1 + e * 0.5; g.globalAlpha = 1 - e; g.save(); g.translate(W / 2, H / 2); g.scale(s1, s1); g.drawImage(A, -W / 2, -H / 2); g.restore();
+      var s2 = 0.72 + 0.28 * e; g.globalAlpha = e; g.save(); g.translate(W / 2, H / 2); g.scale(s2, s2); g.drawImage(B, -W / 2, -H / 2); g.restore(); g.globalAlpha = 1;
+    } else if (kind === "flash") {
+      g.drawImage(q < 0.5 ? A : B, 0, 0); g.fillStyle = "rgba(255,255,255," + (1 - Math.abs(q - 0.5) * 2) * 0.9 + ")"; g.fillRect(0, 0, W, H);
+    } else { g.drawImage(A, 0, 0); g.globalAlpha = e; g.drawImage(B, 0, 0); }
+    g.restore();
+  }
   // Countdown clock for "what if" stories: hidden on the hook, counts the seconds through the middle scenes, "BACK TO NORMAL" on the last.
   function clockFor(story, scene) {
     var w = story && story.whatif, sc = story && story.scenes; if (!w || !sc) return null;
@@ -425,12 +454,12 @@
   function drawScene(g, W, H, look, story, scene, t, p, lt) {
     var order = look === "roblox3d" ? ["roblox3d", "blocky", "stickman"] : look === "blocky" ? ["blocky", "stickman"] : [look || "stickman", "stickman"];
     for (var i = 0; i < order.length; i++) {
-      try { g.save(); if (scene && (scene.fx === "quake" || scene.fx === "debris" || scene.fx === "burst")) { var amp = (scene.fx === "quake" ? 11 : 5) * (1 - Math.min(1, (lt == null ? t : lt) / 2.5)) + (scene.fx === "quake" ? 3 : 0); g.translate(Math.sin(t * 47) * amp, Math.cos(t * 41) * amp); } drawSceneRaw(g, W, H, order[i], story, scene, t, p, lt); g.restore(); try { fxLayer(g, W, H, scene, t, lt == null ? t : lt); } catch (ef) { /* effects are a bonus */ } try { hud(g, W, H, story, scene, lt); } catch (eh) { /* the clock is a bonus */ } if (i) health.fallbacks++; return order[i]; }
+      try { g.save(); if (scene && (scene.fx === "quake" || scene.fx === "debris" || scene.fx === "burst")) { var amp = (scene.fx === "quake" ? 11 : 5) * (1 - Math.min(1, (lt == null ? t : lt) / 2.5)) + (scene.fx === "quake" ? 3 : 0); g.translate(Math.sin(t * 47) * amp, Math.cos(t * 41) * amp); } drawSceneRaw(g, W, H, order[i], story, scene, t, p, lt); g.restore(); try { fxLayer(g, W, H, scene, t, lt == null ? t : lt); callout(g, W, H, scene, lt == null ? t : lt); } catch (ef) { /* effects are a bonus */ } try { if (!health.noHud) hud(g, W, H, story, scene, lt); } catch (eh) { /* the clock is a bonus */ } if (i) health.fallbacks++; return order[i]; }
       catch (err) { health.last = String(err && err.message || err); try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; } catch (e2) { /* ignore */ } }
     }
     try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#1b2433"; g.fillRect(0, 0, W, H); } catch (e3) { /* ignore */ }
     health.fallbacks++; return "plain";
   }
-  J.scenes = { FX: FX, inferFx: inferFx, clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { hud: hud, transition: transition, transitionFor: transitionFor, TRANS_TIME: TRANS_TIME, FX: FX, inferFx: inferFx, clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
