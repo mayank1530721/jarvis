@@ -33,7 +33,8 @@ test("StoryForge parses and ranks complete series ideas and clamps malformed sco
   assert.equal(ideas.length,2); assert.equal(ideas[0].title,"The Last Respawn"); assert.equal(ideas[0].score,92);
   assert.equal(ideas[1].scores.curiosity,5); assert.equal(ideas[1].scores.serial,0); assert.equal(ideas[1].scores.originality,0);
 });
-\ntest("StoryForge allows only zero-price provider routes and blocks paid endpoints", () => {
+
+test("StoryForge allows only zero-price provider routes and blocks paid endpoints", () => {
   const free = [
     { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
     { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
