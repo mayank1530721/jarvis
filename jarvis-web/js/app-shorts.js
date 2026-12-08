@@ -70,7 +70,7 @@
   }
   function renderEpisodes() {
     const s = activeSeries(), pick = $("shEpPick"); pick.innerHTML = "";
-    $("shSeriesInfo").textContent = s ? s.premise : ""; $("shEpRow").hidden = !s;
+    $("shSeriesInfo").textContent = s ? (s.logline || s.premise) + (s.centralQuestion ? "\\nCentral question: " + s.centralQuestion : "") + (s.audit ? "\\nStoryForge season quality: " + s.audit.score + "/100" : "") : ""; $("shEpRow").hidden = !s;
     if (!s) return;
     s.episodes.forEach(e => { const o = el("option", "", (e.done ? "✓ " : e.draft ? "• " : "") + "Ep " + e.n + ": " + e.title); o.value = String(e.n); pick.appendChild(o); });
     const next = s.episodes.find(e => !e.done); if (next) pick.value = String(next.n);
@@ -122,13 +122,13 @@
       const research = extra && extra.series.research || await researchBrief(false, topic, $("shStyle").value), ctx = { research };
       if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-5).map(e => ({ n: e.n, summary: e.summary, hook: e.actualHook || e.hook })); }
       const anim = $("shLook").value !== "footage"; let rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx);
-      rules += "\\nFULL VISION RESEARCH DOSSIER (evidence and interpretation; use for topic/hook taste, never copy):\\n" + String(research || "").slice(0, 5200) + "\\n";
+      rules += "\nFULL VISION RESEARCH DOSSIER (evidence and interpretation; use for topic/hook taste, never copy):\n" + String(research || "").slice(0, 5200) + "\n";
       if (extra && extra.series.engine === "storyforge-v1") rules += J.storyforge.episodeRules({ series: extra.series, episode: extra.ep, prev: ctx.prev });
       const parse = anim ? (t => J.shorts.parseStory(t, extra ? extra.series.characters : null)) : J.shorts.parseScript;
-      // Step 1: six hooks and the strongest one picked (one call), step 2: the story is written around it.
+      // Step 1: eight distinct StoryForge hooks are generated and judged, step 2: the story is written around the winner.
       let hook = ""; const sec = $("shLen").value;
       try {
-        shMsg("Step 1 of 2: FRIDAY is writing 6 hooks and picking the strongest...");
+        shMsg("Step 1 of 2: StoryForge is testing 8 different hook angles...");
         hook = ((J.storyforge.parseHookLab(await agentAsk("friday", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.")) || {}).best || "");
       } catch (e) { hook = ""; }
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
