@@ -219,10 +219,10 @@
 </dialog>
 <dialog id="shortsDlg">
   <h3>Roblox Shorts studio</h3>
-  <small>Faceless story Shorts: idea, script, AI voice and a captioned video, all made in this browser. The stories are fiction. Use your own gameplay footage (or none for a plain moving background). Keep the tab open and visible while it records.</small>
+  <small>Faceless Roblox story Shorts and connected seasons. StoryForge uses free-tier AI only (Gemini Flash with billing disabled, OpenRouter :free, or local Ollama); it stops at free quotas and never switches to a paid model. Research uses public search. No paid tools or subscriptions are required.</small>
   <label>Series (10 to 15 connected episodes, same characters, a cliffhanger each)</label>
   <div class="drow" style="justify-content:flex-start;gap:8px"><select id="shSeriesPick" style="flex:1"></select><select id="shEps" style="width:auto"><option value="10">10 eps</option><option value="12" selected>12 eps</option><option value="15">15 eps</option></select><button id="shSeriesNew" type="button">Plan a series</button></div>
-  <small id="shSeriesInfo" style="display:block;margin:4px 0"></small>
+  <small id="shSeriesInfo" style="display:block;white-space:pre-wrap;margin:4px 0"></small>
   <div id="shEpRow" class="drow" style="justify-content:flex-start;gap:8px" hidden><select id="shEpPick" style="flex:1"></select><button id="shEpOpen" type="button">Open</button><button class="primary" id="shEpWrite" type="button">Write this episode</button></div>
   <label>Story idea (also the seed for a series)</label><textarea id="shTopic" style="min-height:60px" maxlength="400" placeholder="I joined a server where every player was frozen and one of them turned to look at me"></textarea>
   <div class="drow" style="justify-content:flex-start;gap:8px"><button id="shIdeasBtn" type="button">Find trending ideas</button><select id="shStyle" style="width:auto"></select><button class="primary" id="shWrite" type="button">Write script</button></div>
@@ -235,7 +235,7 @@
   <label>Length</label><select id="shLen"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
   <label>Look of the video</label><select id="shLook"><option value="roblox3d">3D Roblox-style (animated story, recommended)</option><option value="stickman">Stickman cartoon (animated story)</option><option value="blocky">Blocky Roblox-style cartoon (animated story)</option><option value="footage">My own gameplay footage / plain background</option></select>
   <label>Caption style</label><select id="shCaps"><option value="highlight">White with a yellow key word</option><option value="classic">Plain white</option></select>
-  <label style="display:flex;gap:8px;align-items:center"><input id="shCloud" type="checkbox" checked style="width:auto"> Build the video in the cloud on GitHub (always smooth 30 fps, needs the GitHub token in Settings; falls back to this browser by itself)</label>
+  <label style="display:flex;gap:8px;align-items:center"><input id="shCloud" type="checkbox" style="width:auto"> Optional GitHub cloud render (standard runners are free on public repos; sends the draft and voice to the repo; off by default)</label>
   <label style="display:flex;gap:8px;align-items:center"><input id="shSfx" type="checkbox" checked style="width:auto"> Music for the story's style, whooshes and pops (made in your browser)</label>
   <label>Voice</label><select id="shVoice"></select>
   <label>Voice style (optional, for example: spooky whisper, excited)</label><input id="shVoiceStyle" maxlength="60">
