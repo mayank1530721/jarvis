@@ -63,7 +63,7 @@ test("StoryForge can recover a malformed season response with a strict requested
   const prompt = J.storyforge.seasonFormatRepairPrompt("partial JSON", 10, 30, "mystery");
   assert.match(prompt, /EXACTLY 10 episodes/);
   assert.match(prompt, /centralQuestion/);
-  assert.match(prompt, /mysteries/);
+  assert.match(prompt, /mystery seeds/);
   assert.match(prompt, /mystery/);
 });
 test("StoryForge research query plan targets hooks, viewer signals and series potential", () => {
