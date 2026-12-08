@@ -273,8 +273,9 @@
     if (bytes.length > 12 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF") return bytes;   // already a WAV file
     var m = /rate=(\d+)/.exec(found.mime || ""); return pcmToWav(bytes, m ? Number(m[1]) : 24000);
   }
-  async function speak(key, text, voice, style, f) {
-    f = f || root.fetch; if (!key) throw new Error("No Gemini key. Add it in Settings first.");
+  async function speak(key, text, voice, style, f, signal) {
+    f = f || root.fetch;
+    if (signal && signal.aborted) { var cancelledStart = new Error("Cancelled by user"); cancelledStart.cancelled = true; throw cancelledStart; } if (!key) throw new Error("No Gemini key. Add it in Settings first.");
     var errs = [], base = "https://generativelanguage.googleapis.com/v1beta";
     var attempts = [
       { url: base + "/interactions", body: { model: "gemini-3.8-flash-tts", input: [{ type: "user_input", content: [{ type: "text", text: text, annotations: style ? [{ type: "speech_metadata", style: style }] : [] }] }], response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: voice || "Puck" }] } } },
@@ -282,13 +283,17 @@
     ];
     for (var i = 0; i < attempts.length; i++) {
       try {
-        var ctl = typeof AbortController !== "undefined" ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 45000) : null, res;
-        try { res = await f(attempts[i].url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(attempts[i].body), signal: ctl ? ctl.signal : undefined }); } finally { if (timer) clearTimeout(timer); }
+        var ctl = typeof AbortController !== "undefined" ? new AbortController() : null, relay = function () { if (ctl) ctl.abort(); }, timer = ctl ? setTimeout(function () { ctl.abort(); }, 45000) : null, res;
+        if (signal && signal.aborted) { var cancelledNow = new Error("Cancelled by user"); cancelledNow.cancelled = true; throw cancelledNow; }
+        if (signal && ctl) signal.addEventListener("abort", relay, { once: true });
+        try { res = await f(attempts[i].url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(attempts[i].body), signal: ctl ? ctl.signal : signal }); }
+        finally { if (timer) clearTimeout(timer); if (signal && ctl) signal.removeEventListener("abort", relay); }
+        if (signal && signal.aborted) { var cancelledResponse = new Error("Cancelled by user"); cancelledResponse.cancelled = true; throw cancelledResponse; }
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) { errs.push((data && data.error && data.error.message || ("HTTP " + res.status)).slice(0, 160)); if (res.status === 401 || res.status === 403) break; continue; }
         var found = findAudio(data); if (found) return toWav(found);
         errs.push("no audio in the reply");
-      } catch (e) { errs.push(e && e.name === "AbortError" ? "the voice service took longer than 45 seconds" : e.message); }
+      } catch (e) { if (signal && signal.aborted) { var cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; } errs.push(e && e.name === "AbortError" ? "the voice service took longer than 45 seconds" : e.message); }
     }
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
