@@ -235,6 +235,7 @@
   <label>Length</label><select id="shLen"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
   <label>Look of the video</label><select id="shLook"><option value="roblox3d">3D Roblox-style (animated story, recommended)</option><option value="stickman">Stickman cartoon (animated story)</option><option value="blocky">Blocky Roblox-style cartoon (animated story)</option><option value="footage">My own gameplay footage / plain background</option></select>
   <label>Caption style</label><select id="shCaps"><option value="highlight">White with a yellow key word</option><option value="classic">Plain white</option></select>
+  <label style="display:flex;gap:8px;align-items:center"><input id="shCloud" type="checkbox" checked style="width:auto"> Build the video in the cloud on GitHub (always smooth 30 fps, needs the GitHub token in Settings; falls back to this browser by itself)</label>
   <label style="display:flex;gap:8px;align-items:center"><input id="shSfx" type="checkbox" checked style="width:auto"> Music for the story's style, whooshes and pops (made in your browser)</label>
   <label>Voice</label><select id="shVoice"></select>
   <label>Voice style (optional, for example: spooky whisper, excited)</label><input id="shVoiceStyle" maxlength="60">
@@ -392,7 +393,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "daily.js", "music.js", "shorts.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-progress.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=BB";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "daily.js", "music.js", "cloudrender.js", "shorts.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-progress.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=BC";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

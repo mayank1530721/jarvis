@@ -1,5 +1,11 @@
 # Jarvis progress log
 
+## Build BC (branch claude/cloudwire): cloud render wired into the app + voice check + honest diagnostics
+- User: "no voice-over in the what-if video" and "frames still laggy". Found: this kind of browser (also my test Chromium) cannot encode AAC audio, so `renderOffline` returns null and the app silently falls back to LIVE recording (the choppy path). Now the READY message says which path was used and why ("Recorded LIVE ... cannot encode AAC").
+- Cloud render is wired in (`js/cloudrender.js`, checkbox "Build the video in the cloud on GitHub", default on when a GitHub token is saved): the app uploads draft.json + voice.wav to branch `renders` of `mayank1530721/jarvis` (setting `jarvis.cloudRepo`), dispatches workflow `render-short.yml` (on main), waits (polls the branch, notices failed runs), downloads `short.mp4` (real H.264 + AAC, exactly 30 fps; also what Uplika/YouTube accept best), cleans the uploaded files. If the cloud step fails for any reason it builds in the browser instead, with a message. Tested in a real browser with mocked GitHub; the real GitHub workflow has NOT run yet: needs this build merged to main (the workflow file changed), Actions enabled, and a token with Contents: write + Actions: write on the repo.
+- Voice guard: after the voice is made, loudness and length are measured (`J.shorts.wavStats`); silent or cut-short audio is retried once, then fails with a clear message instead of making a silent video. READY message shows the voice length. Cause of the "no voice" report in the what-if video is NOT proven (could be silent TTS reply or the live-recording audio path); guard + diagnostics will show it next time.
+- Tests 220.
+
 ## Build BB (branch claude/fx, on top of BA): scene effects + cloud renderer
 - User: the drawn-character animation lags and is "not enough"; wants something completely different. Two changes:
 - Scene effects (`fx` per scene, any look): quake (ground shake), crowd (18 people run/panic), debris (falling pieces + shake), burst (pop/explosion ring), flash, closeup (spotlight + big view of the scene's prop). The writer may pick them; otherwise they are inferred from the narration (pop, crash, everyone, quake...). The world now reacts instead of just characters talking.

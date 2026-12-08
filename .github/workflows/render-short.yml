@@ -1,28 +1,51 @@
 name: Render a Short in the cloud
 # Renders a Short on a free GitHub runner (exact 30 fps H.264 + AAC), so a slow laptop is never involved.
-# Put draft.json and voice.wav under renders/<name>/ in the repo, then run this workflow with that name.
+# The Jarvis app puts renders/<name>/draft.json and voice.wav on the "renders" branch, starts this workflow with <name>,
+# and downloads renders/<name>/short.mp4 that this workflow commits back to the same branch. You can also run it by hand.
 on:
   workflow_dispatch:
     inputs:
       name:
-        description: "Folder under renders/ that holds draft.json and voice.wav"
+        description: "Folder under renders/ (on the renders branch) that holds draft.json and voice.wav"
         required: true
+permissions:
+  contents: write
 jobs:
   render:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      NAME: ${{ inputs.name }}
     steps:
+      - name: Check the name
+        run: echo "$NAME" | grep -Eq '^[a-z0-9]{3,40}$' || { echo "bad name"; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Get the draft and voice
+        run: |
+          git fetch origin renders
+          git checkout origin/renders -- "renders/$NAME"
       - name: Install renderer
         run: |
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
           ffmpeg -version | head -1
       - name: Render
-        run: node tools/cloud-render/render.js --draft "renders/${{ inputs.name }}/draft.json" --voice "renders/${{ inputs.name }}/voice.wav" --out "short-${{ inputs.name }}.mp4"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: short-${{ inputs.name }}
-          path: short-${{ inputs.name }}.mp4
+        run: node tools/cloud-render/render.js --draft "renders/$NAME/draft.json" --voice "renders/$NAME/voice.wav" --out "$RUNNER_TEMP/short.mp4"
+      - name: Save the video on the renders branch
+        run: |
+          git config user.name "jarvis-render"
+          git config user.email "render@users.noreply.github.com"
+          git reset -q --hard
+          for i in 1 2 3 4 5; do
+            git fetch origin renders
+            git checkout -q -B renders origin/renders
+            mkdir -p "renders/$NAME"
+            cp "$RUNNER_TEMP/short.mp4" "renders/$NAME/short.mp4"
+            git add "renders/$NAME/short.mp4"
+            git commit -q -m "Rendered $NAME"
+            git push origin renders && exit 0
+            sleep $((i * 3))
+          done
+          exit 1

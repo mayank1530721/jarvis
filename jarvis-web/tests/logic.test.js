@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1163,6 +1163,11 @@ test("scene effects: names are validated and sensible ones are inferred from the
   const n = J.scenes.normalize({ characters: [{ id: "a" }], scenes: [mk("Everyone panics in the streets.", undefined), mk("The tire pops loudly.", undefined), mk("Plain line.", "nonsense"), mk("Quiet.", "quake")] });
   assert.deepEqual(n.scenes.map(s => s.fx), ["crowd", "burst", "none", "quake"]); assert.ok(J.scenes.FX.includes("closeup")); assert.match(J.scenes.lib(), /effects/);
 });
+test("voice check: silence and cut-short audio are measured", () => {
+  const mk = (sec, amp) => { const n = Math.round(sec * 24000), pcm = new Uint8Array(n * 2), dv = new DataView(pcm.buffer); for (let i = 0; i < n; i++) dv.setInt16(i * 2, Math.round(Math.sin(i / 7) * amp * 32767), true); return J.shorts.pcmToWav(pcm, 24000); };
+  const ok = J.shorts.wavStats(mk(5, 0.5)), quiet = J.shorts.wavStats(mk(5, 0.001));
+  assert.ok(Math.abs(ok.sec - 5) < 0.01); assert.ok(ok.peak > 0.4); assert.ok(quiet.peak < 0.02); assert.equal(J.shorts.wavStats(new Uint8Array(3)).sec, 0);
+});
 test("daily: time sense, log, weekly counts, ask phrases and the briefing", () => {
   const D = J.daily, now = new Date("2026-12-07T09:30:00Z").getTime();
   assert.match(D.nowText(new Date(now)), /2026/);
@@ -1610,6 +1615,30 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
       assert.equal(J.shorts.parseSeries(make(10), 10).episodes.length, 10);
     });
   })();
+
+  await testAsync("cloud render: uploads draft+voice to the renders branch, starts the workflow, waits and downloads the mp4", async () => {
+    const calls = []; let polls = 0; const realFetch = globalThis.fetch;
+    globalThis.fetch = async (u, o) => {
+      const m = (o && o.method) || "GET", path = u.replace("https://api.github.com", ""); calls.push(m + " " + path.split("?")[0].replace(/renders\/r[a-z0-9]+/, "renders/ID"));
+      const json = b => ({ ok: true, status: 200, json: async () => b, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer });
+      if (m === "GET" && /git\/ref\/heads\/renders/.test(path)) return { ok: false, status: 404, json: async () => ({}) };
+      if (m === "GET" && /^\/repos\/o\/r$/.test(path)) return json({ default_branch: "main" });
+      if (m === "GET" && /git\/ref\/heads\/main/.test(path)) return json({ object: { sha: "abc" } });
+      if (m === "POST" && /git\/refs/.test(path)) return json({});
+      if (m === "PUT") return json({});
+      if (m === "POST" && /dispatches/.test(path)) return { ok: true, status: 204, json: async () => { throw new Error("empty"); } };
+      if (m === "GET" && /short\.mp4/.test(path)) return ++polls < 3 ? { ok: false, status: 404, json: async () => ({}) } : json({});
+      if (m === "GET" && /actions\/workflows/.test(path)) return json({ workflow_runs: [] });
+      return json({ sha: "s1" });
+    };
+    try {
+      const blob = await J.cloud.render("tok", "o/r", { script: "hi", story: {} }, new Uint8Array([9, 9]), { sleep: async () => {}, status: () => {} });
+      assert.equal(blob.size, 3); assert.equal(blob.type, "video/mp4");
+      assert.ok(calls.indexOf("POST /repos/o/r/git/refs") >= 0 && calls.indexOf("POST /repos/o/r/actions/workflows/render-short.yml/dispatches") > calls.indexOf("PUT /repos/o/r/contents/renders/ID/voice.wav"));
+      globalThis.fetch = async (u, o) => ((o && o.method) === "POST" && /dispatches/.test(u)) ? { ok: false, status: 404, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ default_branch: "main", object: { sha: "a" } }), arrayBuffer: async () => new ArrayBuffer(0) };
+      await assert.rejects(() => J.cloud.render("tok", "o/r", { script: "hi" }, new Uint8Array([1]), { sleep: async () => {}, status: () => {} }), /workflow/);
+    } finally { globalThis.fetch = realFetch; }
+  });
 
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

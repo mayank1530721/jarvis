@@ -245,6 +245,13 @@
   // ---- voice: Gemini speech (uses the Gemini key already in Settings) ----
   var VOICES = ["Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Zephyr"];
   function b64bytes(b64) { var s = root.atob(String(b64).replace(/\s+/g, "")), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  // Loudness check of a WAV made by pcmToWav (16-bit mono): length in seconds, peak 0..1, rms 0..1. Catches a voice that came back silent.
+  function wavStats(w) {
+    if (!w || w.length < 46) return { sec: 0, peak: 0, rms: 0 };
+    var v = new DataView(w.buffer, w.byteOffset, w.byteLength), rate = v.getUint32(24, true) || 24000, n = Math.floor((w.length - 44) / 2), peak = 0, sum = 0, i, x;
+    for (i = 0; i < n; i++) { x = Math.abs(v.getInt16(44 + i * 2, true)) / 32768; if (x > peak) peak = x; sum += x * x; }
+    return { sec: n / rate, peak: peak, rms: n ? Math.sqrt(sum / n) : 0 };
+  }
   function pcmToWav(pcm, rate) {
     rate = rate || 24000; var n = pcm.length, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
     function str(o, s) { for (var i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); }
@@ -285,6 +292,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { whatifRules: whatifRules, wordAt: wordAt, quality: quality, storyJudgeRules: storyJudgeRules, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { wavStats: wavStats, whatifRules: whatifRules, wordAt: wordAt, quality: quality, storyJudgeRules: storyJudgeRules, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

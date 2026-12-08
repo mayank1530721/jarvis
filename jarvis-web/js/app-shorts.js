@@ -202,14 +202,16 @@
   function addBed(ac, dest, timeline, dur, t0, style) { addSound(ac, dest, timeline, dur, t0, /scary|mystery/.test(style || "")); try { J.music.add(ac, dest, timeline, dur, t0, style || ""); } catch (e) { console.warn("music skipped", e); } }
   // Frame-by-frame renderer: exact 30 fps, H.264 + AAC in an MP4 (what Instagram and YouTube want). Returns null if this browser cannot do it.
   const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+  let offlineWhy = "", renderPath = "";
   async function renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress) {
-    if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData || !window.OfflineAudioContext || !(J.mp4 && J.mp4.build)) return null;
+    offlineWhy = "";
+    if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData || !window.OfflineAudioContext || !(J.mp4 && J.mp4.build)) { offlineWhy = "this browser has no WebCodecs video/audio encoder"; return null; }
     const W = cv.width, H = cv.height, FPS = 30, total = dur + 0.4, N = Math.ceil(total * FPS), SR = 48000;
     let vcfg = null;
     for (const codec of ["avc1.640028", "avc1.4d0028", "avc1.42001f"]) { const c = { codec, width: W, height: H, bitrate: 3500000, framerate: FPS, avc: { format: "avc" }, latencyMode: "quality" }; try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) { vcfg = c; break; } } catch (e) { /* next */ } }
     const acfg = { codec: "mp4a.40.2", sampleRate: SR, numberOfChannels: 1, bitrate: 96000 };
     let aok = false; try { const r = await AudioEncoder.isConfigSupported(acfg); aok = !!(r && r.supported); } catch (e) { /* no */ }
-    if (!vcfg || !aok) return null;
+    if (!vcfg || !aok) { offlineWhy = !vcfg ? "this browser cannot encode H.264 video" : "this browser cannot encode AAC audio (common on Chrome for Linux and some Windows setups)"; return null; }
     if (onProgress) onProgress(0, "audio");
     const oc = new OfflineAudioContext(1, Math.ceil(total * SR), SR), vs = oc.createBufferSource(); vs.buffer = buf; vs.connect(oc.destination); vs.start(0);
     if (timeline && opt.sfx) addBed(oc, oc.destination, timeline, dur, 0, opt.style);
@@ -284,9 +286,9 @@
       try { await ac.close(); } catch (e) { /* fine */ } return new Blob([], { type: "video/mp4" });
     }
     if (!vid) {   // cartoon / plain: build the video frame by frame at an exact 30 fps (smooth, MP4, not tied to the computer speed)
-      J.scenes.health.fallbacks = 0; try { const out = await renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress); if (out) { try { await ac.close(); } catch (e) { /* fine */ } return out; } } catch (e) { console.warn("offline render failed, recording live instead:", e); if (onProgress) onProgress(0, "fallback", e); }
+      J.scenes.health.fallbacks = 0; try { const out = await renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress); if (out) { renderPath = "offline"; try { await ac.close(); } catch (e) { /* fine */ } return out; } } catch (e) { console.warn("offline render failed, recording live instead:", e); if (onProgress) onProgress(0, "fallback", e); }
     }
-    const stream = cv.captureStream(30), dest = ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]);
+    renderPath = "live"; const stream = cv.captureStream(30), dest = ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]);
     const src = ac.createBufferSource(); src.buffer = buf; src.connect(dest);
     let t0 = 0;
     const mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
@@ -314,11 +316,18 @@
     let madeOk = false; shortBusy = true; $("shMake").disabled = true; $("shMake").textContent = "Making video..."; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
     try {
       const stopTick = ticking("Step 1 of 2: making the voice (usually 10 to 20 seconds, gives up at 45)");
-      let wav; try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); } finally { stopTick(); }
+      let wav, vs; const spoken = d.script.split(/\s+/).filter(Boolean).length, voiceOk = w => { const st = J.shorts.wavStats(w); return st.peak >= 0.02 && st.sec >= Math.max(3, spoken / 6); };
+      try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); if (!voiceOk(wav)) { shMsg("The voice came back silent or cut short, trying once more..."); wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); } } finally { stopTick(); }
+      vs = J.shorts.wavStats(wav); if (!voiceOk(wav)) throw new Error("The voice came back silent or too short (" + vs.sec.toFixed(1) + " s of sound, loudness " + Math.round(vs.peak * 100) + "%, expected about " + Math.round(spoken / 3) + " s). Try Make video again or pick another voice.");
       shMsg("Building the video...");
-      const blob = await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
+      const opts = { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value }; let how = "", cloudBlob = null;
+      if ($("shCloud") && $("shCloud").checked && look !== "footage" && ghToken()) {
+        try { cloudBlob = await J.cloud.render(ghToken(), store.get("jarvis.cloudRepo", "mayank1530721/jarvis"), { script: d.script, title: d.title, story: d.story, look, caps: opts.caps, sfx: opts.sfx, style: opts.style }, wav, { status: m => { $("shMsg").textContent = "⏳ " + m; } }); how = "built in the cloud, smooth 30 fps"; }
+        catch (ce) { shMsg("The cloud render did not work (" + ce.message + "). Building it in this browser instead..."); await sleep(2500); }
+      }
+      const blob = cloudBlob || await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
-      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); madeOk = true; logEv("made", { title: $("shTitle").value, series: curEp ? curEp.sid : "", ep: curEp ? curEp.n : 0 }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + "). Scroll down: watch it, then download or post." + (J.scenes.health.fallbacks ? " (" + J.scenes.health.fallbacks + " frame(s) used a simpler look after a drawing problem: " + J.scenes.health.last + ")" : "")); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
+      $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); madeOk = true; logEv("made", { title: $("shTitle").value, series: curEp ? curEp.sid : "", ep: curEp ? curEp.n : 0 }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + ", voice " + vs.sec.toFixed(0) + " s). " + (how || (renderPath === "offline" ? "Built in this browser frame by frame, smooth 30 fps." : "Recorded LIVE, so it can look choppy: " + (offlineWhy || "unknown reason") + ". Turn on the cloud option for smooth video.")) + " Scroll down: watch it, then download or post." + (J.scenes.health.fallbacks ? " (" + J.scenes.health.fallbacks + " frame(s) used a simpler look after a drawing problem: " + J.scenes.health.last + ")" : "")); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
     } catch (e) { shMsg("Could not make the video: " + e.message); logEv("failed", { title: $("shTitle").value, note: "video: " + e.message }); } finally { shortBusy = false; $("shMake").disabled = false; $("shMake").textContent = "Make video"; bar(false); }
     return madeOk;
   }
