@@ -110,8 +110,11 @@
       return m;
     });
   }
-  async function callOnce(c, model, messages, tools, onToken, stream) {
+  async function callOnce(c, model, messages, tools, onToken, stream, externalSignal) {
+    if (externalSignal && externalSignal.aborted) { var stopped = new Error("Cancelled by user"); stopped.cancelled = true; throw stopped; }
     var ctl = new AbortController();
+    var relayAbort = function () { ctl.abort(); };
+    if (externalSignal) externalSignal.addEventListener("abort", relayAbort, { once: true });
     var T = c.timeout || 25000, timer = setTimeout(function () { ctl.abort(); }, T);   // never hang forever on "..."
     var bump = function () { clearTimeout(timer); timer = setTimeout(function () { ctl.abort(); }, T); };
     var timeoutErr = function () { var e = new Error("Timed out waiting for the model"); e.retry = e.next = true; return e; };
@@ -128,6 +131,7 @@
       });
     } catch (err) {
       clearTimeout(timer);
+      if (externalSignal && externalSignal.aborted) { var cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
       if (err.name === "AbortError") throw timeoutErr();
       var ne = new Error("Network problem: " + err.message); ne.retry = ne.next = true; throw ne;
     }
@@ -170,7 +174,7 @@
       if (err2.retry || err2.next) throw err2;
       if (err2.name === "AbortError") throw timeoutErr();
       err2.parse = true; throw err2;
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); if (externalSignal) externalSignal.removeEventListener("abort", relayAbort); }
   }
 
   // Keep the request aligned to a complete conversation turn. Gemini rejects a transcript that
@@ -218,11 +222,13 @@
     var messages = [{ role: "system", content: opts.system }].concat(compactToolResults(recentHistory(opts.history, 16), 3, 800));
     var lastErr, stream = true, shrunk = false;
     for (var i = 0; i < models.length; i++) {
+      if (opts.signal && opts.signal.aborted) { var stopped = new Error("Cancelled by user"); stopped.cancelled = true; throw stopped; }
       if (opts.tools && opts.tools.length && noTools[models[i]] && i < models.length - 1) continue;   // already known not to support tools
       for (var attempt = 0; attempt < 2; attempt++) {
-        try { var out = await callOnce(c, models[i], messages, opts.tools, opts.onToken, stream); warm(c); return out; }
+        try { var out = await callOnce(c, models[i], messages, opts.tools, opts.onToken, stream, opts.signal); warm(c); return out; }
         catch (e) {
           lastErr = e;
+          if (e.cancelled || (opts.signal && opts.signal.aborted)) throw e;
           if (/Timed out|Network problem/.test(e.message || "") && opts.hasBackup) { cool(c, e); throw e; }   // slow or unreachable: go to the backup now, do not wait through retries
           if (e.parse && stream) { stream = false; attempt--; continue; }   // streaming broke: retry plainly
           if (e.tooBig && !shrunk) {            // free tiers cap tokens per minute: send a much smaller request to the SAME model first
@@ -246,6 +252,7 @@
   // any provider reason (rate limit, outage, network, wrong key or model), the same request goes to the second, so
   // Groq and Gemini back each other up. If both fail, the error says so.
   async function call(opts) {
+    if (opts.signal && opts.signal.aborted) { var stopped = new Error("Cancelled by user"); stopped.cancelled = true; throw stopped; }
     var alts = (Array.isArray(opts.alt) ? opts.alt : [opts.alt]).filter(function (a) { return a && a.cfg && a.cfg.key; });
     var live = alts.filter(function (a) { return !isCooling(a.cfg); });
     if (alts.length && isCooling(opts.cfg) && live.length) {   // main provider is struggling: use a healthy backup straight away
@@ -254,6 +261,7 @@
     }
     try { return await callProvider(Object.assign({}, opts, { hasBackup: alts.length > 0 })); }
     catch (e) {
+      if (e.cancelled || (opts.signal && opts.signal.aborted)) throw e;
       // opts.alt is one backup { cfg, label } or a list of them, tried in order.
       if (!alts.length || !(e.next || e.status)) throw e;
       for (var k = 0; k < alts.length; k++) {
