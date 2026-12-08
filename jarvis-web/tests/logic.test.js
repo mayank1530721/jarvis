@@ -1509,6 +1509,14 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
     assert.ok(d.diagnostics.length >= 3);
     assert.deepEqual(await J.build.webSearch(" ", f), []);
   });
+  await testAsync("build: VISION search aborts promptly when the user cancels", async () => {
+    const controller = new AbortController();
+    const pending = J.build.webSearchDetailed("Roblox Shorts trends", async (url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => { const e = new Error("aborted"); e.name = "AbortError"; reject(e); }, { once: true });
+    }), controller.signal);
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(() => pending, /Cancelled by user/);
+  });
   test("build: html is extracted from fenced, unfenced and cut-off replies and checked", () => {
     const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"width=device-width\"><style>body{}</style></head><body>" + "x".repeat(1600) + "</body></html>";
     assert.equal(J.build.extractHtml("Here:\n```html\n" + good + "\n```\nDone"), good);
