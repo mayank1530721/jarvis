@@ -278,3 +278,10 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Added deterministic cinematic audits for motif variety, clue planting, sound-bridge coverage, timeline legibility and irreversible character choices. The existing Plan a Series quality gate combines structural and cinematic scores; its repair pass remains bounded and free-provider-only.
 - The saved-series bible panel now surfaces the season's cinematic motif language. The existing planner, storage format and render pipeline remain in place.
 - Verification: GitHub Actions run [48162212223](https://github.com/mayank1530721/jarvis/actions/runs/48162212223) passed on the current cinematic StoryForge head: all 234 logic checks passed and every JavaScript file plus the service worker passed syntax checks. Direct V8 checks also confirm a strong cinematic season scores 100/100 and a deliberately weak season scores 79/100, flagging unchanged motif meaning, missing clues, absent sound bridges and non-irreversible choices. Live free-tier season/episode generation and browser video-render review remain outstanding; heuristic scores are not a guarantee of professional film quality.
+
+
+## Merge — cinematic StoryForge showrunner layer
+- Draft PR #12 was marked ready at the user's explicit request and squash-merged into `main`.
+- Merge commit: `43977bc5f595ecf4b374e631eacacdc0121e08a4`.
+- Included the cinematic StoryForge season-planning prompts, expanded episode blueprint fields, cinematic audits, integration with the existing Plan a Series flow, regression tests, README updates and service-worker cache refresh.
+- CI on the merged head had passed all 234 logic checks and JavaScript syntax checks. Live free-tier generation and browser video-render review remain follow-up validation items.
