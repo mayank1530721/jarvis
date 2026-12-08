@@ -8,13 +8,32 @@
   function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg("⏳ " + text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg("⏳ " + text); bar(null); return () => { clearInterval(id); bar(false); }; }
   const geminiKey = () => { const c = cfg(); return /generativelanguage\.googleapis\.com/i.test(c.base || "") ? c.key : ""; };
 
+  function updateStoryforgeFreeStatus() {
+    const box = $("shFreeStatus"); if (!box) return;
+    const options = [cfgFor("friday"), cfgFor("vision"), cfg()];
+    const active = options.find(c => c && c.key && J.storyforge.isFreeProvider(c));
+    box.classList.toggle("is-blocked", !active);
+    if (!active) {
+      box.textContent = "FREE MODE · SETUP NEEDED — connect Gemini Flash on Google AI Studio Free Tier (billing disabled), an OpenRouter :free model, or local Ollama. Paid providers and paid fallbacks are blocked.";
+      return;
+    }
+    const base = String(active.base || "").toLowerCase(), model = String(active.model || "");
+    const provider = /localhost|127\.0\.0\.1/.test(base) ? "LOCAL OLLAMA · no API billing"
+      : /openrouter\.ai/.test(base) ? "OPENROUTER FREE · " + model
+      : "GOOGLE AI STUDIO FREE-TIER · " + model;
+    const voice = geminiKey()
+      ? "Gemini free-tier TTS key detected; keep billing disabled on that Google project."
+      : "Video voice needs a Gemini AI Studio Free-Tier key too.";
+    box.textContent = "FREE MODE READY · " + provider + " · " + voice + " Quota limits stop the job; there is no paid upgrade or fallback.";
+  }
+
   function showShorts() {
     const d = store.get("jarvis.shortsDraft", null);
     if (d && !$("shScript").value) fillScript(d);
     if (!$("shVoice").options.length) J.shorts.VOICES.forEach(v => { const o = el("option", "", v); o.value = v; $("shVoice").appendChild(o); });
     if (!$("shStyle").options.length) Object.keys(J.shorts.STYLES).forEach(k => { const o = el("option", "", { rule: "\"In this world...\" rule story (recommended)", emotional: "Emotional twist", pet: "Pet / animal fantasy", mystery: "Mystery", funny: "Funny", adventure: "Adventure", scary: "Scary (original, no ghosts)", whatif: "What if... countdown (e.g. rubber gone for 10 s)" }[k] || k); o.value = k; $("shStyle").appendChild(o); });
-    renderSeries();
-    shMsg(geminiKey() ? "" : "The voice needs your Gemini key (Settings). Scripts need any AI key."); $("shortsDlg").showModal();
+    renderSeries(); updateStoryforgeFreeStatus();
+    shMsg(geminiKey() ? "" : "Free voice setup needed: add a Google AI Studio Free-Tier Gemini key in Settings."); $("shortsDlg").showModal();
   }
   function fillScript(d) {
     curStory = d.story || null; $("shTitle").value = d.title || ""; $("shScript").value = d.script || ""; $("shDesc").value = d.description || ""; $("shTags").value = (d.tags || []).join(" ");
