@@ -336,6 +336,9 @@
   const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   let offlineWhy = "", renderPath = "";
   async function renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress) {
+    const signal = opt && opt.signal;
+    const checkCancelled = () => { if (signal && signal.aborted) { const e = new Error("Cancelled by user"); e.cancelled = true; throw e; } };
+    checkCancelled();
     offlineWhy = "";
     if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData || !window.OfflineAudioContext || !(J.mp4 && J.mp4.build)) { offlineWhy = "this browser has no WebCodecs video/audio encoder"; return null; }
     const W = cv.width, H = cv.height, FPS = 30, total = dur + 0.4, N = Math.ceil(total * FPS), SR = 48000;
@@ -347,14 +350,14 @@
     if (onProgress) onProgress(0, "audio");
     const oc = new OfflineAudioContext(1, Math.ceil(total * SR), SR), vs = oc.createBufferSource(); vs.buffer = buf; vs.connect(oc.destination); vs.start(0);
     if (timeline && opt.sfx) addBed(oc, oc.destination, timeline, dur, 0, opt.style);
-    const mixed = (await oc.startRendering()).getChannelData(0);
+    const renderedAudio = await oc.startRendering(); checkCancelled(); const mixed = renderedAudio.getChannelData(0);
     let err = null, avcC = null, asc = null; const vsamples = [], asamples = [];
     const venc = new VideoEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); vsamples.push({ data: d, dur: 3000, key: c.type === "key" }); if (m && m.decoderConfig && m.decoderConfig.description) avcC = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description); }, error: e => { err = e; } });
     const aenc = new AudioEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); asamples.push({ data: d, dur: 1024 }); if (m && m.decoderConfig && m.decoderConfig.description) asc = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description); }, error: e => { err = e; } });
     venc.configure(vcfg); aenc.configure(acfg);
     for (let o = 0; o < mixed.length; o += 4800) { const part = mixed.slice(o, Math.min(mixed.length, o + 4800)); const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: part.length, numberOfChannels: 1, timestamp: Math.round(o * 1e6 / SR), data: part }); aenc.encode(ad); ad.close(); }
     for (let i = 0; i < N; i++) {
-      if (err) throw err;
+      checkCancelled(); if (err) throw err;
       drawAt(Math.min(i / FPS, dur + 0.3));
       const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); venc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
       while (venc.encodeQueueSize > 6) { await new Promise(r => { const t = setTimeout(r, 50); venc.addEventListener("dequeue", () => { clearTimeout(t); r(); }, { once: true }); }); if (err) throw err; }
@@ -366,9 +369,9 @@
     return new Blob([bytes], { type: "video/mp4" });
   }
   async function renderShort(wav, script, footage, onProgress, opt) {
-    opt = opt || {}; const story = opt.story || null;
+    opt = opt || {}; const signal = opt.signal, checkCancelled = () => { if (signal && signal.aborted) { const e = new Error("Cancelled by user"); e.cancelled = true; throw e; } }; checkCancelled(); const story = opt.story || null;
     const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
-    const buf = await ac.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength)), dur = buf.duration;
+    const buf = await ac.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength)); checkCancelled(); const dur = buf.duration;
     const caps = J.shorts.timeCaptions(J.shorts.splitCaptions(script), dur);
     const timeline = story ? J.scenes.timeScenes(J.scenes.rescene(script, story.scenes), dur) : null, capY = story ? 0.86 : 0.62;
     const W = 720, H = 1280, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
@@ -426,17 +429,19 @@
     const mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     const done = new Promise(res => { rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType || "video/webm" })); });
-    let stop = false;
+    let stop = false, abortLive = null;
     const frame = () => {
-      if (stop) return; const t = Math.max(0, ac.currentTime - t0);
+      if (stop || (signal && signal.aborted)) return; const t = Math.max(0, ac.currentTime - t0);
       drawAt(t); if (onProgress) onProgress(Math.min(1, t / dur), "live");
       requestAnimationFrame(frame);
     };
-    await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addBed(ac, dest, timeline, dur, t0, opt.style); requestAnimationFrame(frame);
+    await ac.resume(); checkCancelled(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addBed(ac, dest, timeline, dur, t0, opt.style); requestAnimationFrame(frame);
+    if (signal) { abortLive = () => { stop = true; try { src.stop(); } catch (e) {} if (rec.state !== "inactive") try { rec.stop(); } catch (e) {} }; signal.addEventListener("abort", abortLive, { once: true }); }
     await new Promise(res => { src.onended = res; });
-    await sleep(500); stop = true; rec.stop(); const blob = await done;
+    if (!(signal && signal.aborted)) await sleep(500); stop = true; if (rec.state !== "inactive") rec.stop(); const blob = await done;
+    if (signal && abortLive) signal.removeEventListener("abort", abortLive);
     if (vid) { vid.pause(); URL.revokeObjectURL(vurl); } try { await ac.close(); } catch (e) { /* fine */ }
-    return blob;
+    checkCancelled(); return blob;
   }
 
   async function makeVideo() {
