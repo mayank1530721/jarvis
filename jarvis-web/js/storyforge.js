@@ -12,14 +12,33 @@
   function parse(text) { return J.shorts && J.shorts.jsonOf ? J.shorts.jsonOf(text) : null; }
 
   SF.version = 1;
+  // Parse endpoints structurally; substring checks can accidentally trust lookalike hosts such as
+  // generativelanguage.googleapis.com.attacker.example or openrouter.ai.attacker.example.
+  function endpointUrl(config) {
+    try {
+      var u = new URL(String(config && config.base || ""));
+      if (u.username || u.password || u.search || u.hash) return null;
+      return u;
+    } catch (e) { return null; }
+  }
+  function secureProviderHost(u, host) {
+    return !!u && u.protocol === "https:" && u.hostname === host && (!u.port || u.port === "443");
+  }
+  SF.isGoogleApiEndpoint = function (config) {
+    return secureProviderHost(endpointUrl(config), "generativelanguage.googleapis.com");
+  };
   // Hard zero-cost allowlist for this engine. Never permit a paid endpoint or paid fallback.
   SF.isFreeProvider = function (config) {
     config = config || {};
-    var base = String(config.base || "").toLowerCase(), model = String(config.model || "").toLowerCase();
-    if (/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/.test(base)) return true; // local Ollama
-    if (/generativelanguage\.googleapis\.com/.test(base) &&
-        /^gemini-(?:3\.8-flash|3\.6-flash|3\.5-flash(?:-lite)?|3\.1-flash(?:-lite)?|3-flash-preview|2\.5-flash(?:-lite)?)$/.test(model)) return true; // Google AI Studio free-tier Flash models only
-    if (/openrouter\.ai/.test(base) && (model === "openrouter/free" || /:free$/.test(model))) return true; // OpenRouter $0 model variants only
+    var u = endpointUrl(config), model = String(config.model || "").toLowerCase();
+    if (!u) return false;
+    // A loopback-only Ollama endpoint is local compute. A LAN or public host is not assumed free.
+    if ((u.protocol === "http:" || u.protocol === "https:") &&
+        (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]")) return true;
+    if (SF.isGoogleApiEndpoint(config) && /^\/(?:v1beta|v1)\/openai\/?$/.test(u.pathname) &&
+        /^gemini-(?:3\.8-flash|3\.6-flash|3\.5-flash(?:-lite)?|3\.1-flash(?:-lite)?|3-flash-preview|2\.5-flash(?:-lite)?)$/.test(model)) return true;
+    if (secureProviderHost(u, "openrouter.ai") && /^\/api\/v1\/?$/.test(u.pathname) &&
+        (model === "openrouter/free" || /:free$/.test(model))) return true;
     return false;
   };
 
@@ -121,24 +140,39 @@
     var eps = s && Array.isArray(s.episodes) ? s.episodes : [], issues = [], score = 100;
     function fail(n, msg) { score -= n; issues.push(msg); }
     if (!s || !eps.length) return { score: 0, issues: ["season is empty"], metrics: {} };
+    // Treat model output as untrusted/incomplete data: an audit must report gaps, never throw.
+    var episodes = eps.map(function (e) { return e && typeof e === "object" ? e : {}; });
+    var rules = Array.isArray(s.rules) ? s.rules : [];
+    var characters = Array.isArray(s.characters) ? s.characters : [];
+    var mysteries = Array.isArray(s.mysteries) ? s.mysteries : [];
+    var arc = s.seasonArc && typeof s.seasonArc === "object" ? s.seasonArc : {};
     if (!s.logline || !s.centralQuestion) fail(8, "season needs a clear series promise and central question");
-    if (s.rules.length < 3) fail(7, "world bible needs at least three stable rules");
-    if (s.characters.length < 2) fail(6, "season needs at least two recurring characters");
-    var hooks = eps.map(function (e) { return e.hook.toLowerCase(); }).filter(Boolean);
-    if (hooks.length < eps.length) fail(12, "every episode needs its own explicit hook");
+    if (rules.length < 3) fail(7, "world bible needs at least three stable rules");
+    if (characters.length < 2) fail(6, "season needs at least two recurring characters");
+    var hooks = episodes.map(function (e) { return clean(e.hook, 180).toLowerCase(); }).filter(Boolean);
+    if (hooks.length < episodes.length) fail(12, "every episode needs its own explicit hook");
     if (unique(hooks).length < hooks.length) fail(12, "episode hooks repeat; each episode needs a different curiosity gap");
-    var mechanisms = eps.map(function (e) { return e.hookMechanism.toLowerCase(); }).filter(Boolean);
+    var mechanisms = episodes.map(function (e) { return clean(e.hookMechanism, 80).toLowerCase(); }).filter(Boolean);
+    if (mechanisms.length < episodes.length * 0.75) fail(7, "most episodes need a named, distinct hook mechanism");
     if (mechanisms.length && unique(mechanisms).length < mechanisms.length * 0.75) fail(7, "too many episodes reuse the same hook mechanism");
-    if (eps.filter(function (e) { return e.goal && e.conflict && e.escalation; }).length < eps.length * 0.8) fail(8, "episodes need a clear goal, conflict and escalation");
-    if (eps.filter(function (e) { return e.cliffhanger; }).length < eps.length - 1) fail(10, "most episodes need a specific cliffhanger or reversal");
-    if (eps.filter(function (e) { return e.consequence; }).length < eps.length * 0.7) fail(6, "episode consequences are not carrying the story forward");
-    if (eps.length >= 8 && !s.seasonArc.midpoint) fail(5, "season midpoint reversal is not defined");
-    if (s.mysteries.length < 2) fail(5, "plant at least two mysteries with planned payoffs");
-    if (s.mysteries.some(function (m) { return !m.question || !m.payoff || !(Number(m.revealedIn) > Number(m.plantedIn)); })) fail(6, "mystery seeds need a question, planting episode and later payoff");
-    if (eps.length >= 4 && (!s.seasonArc.finale || !s.seasonArc.finalPayoffs || s.seasonArc.finalPayoffs.length < 2)) fail(5, "finale must resolve the central question and pay off planted seeds");
-    return { score: Math.max(0, score), issues: issues, metrics: { episodes: eps.length, hooks: hooks.length, distinctHooks: unique(hooks).length, characters: s.characters.length, rules: s.rules.length, mysteries: s.mysteries.length } };
+    if (episodes.filter(function (e) { return e.goal && e.conflict && e.escalation; }).length < episodes.length * 0.8) fail(8, "episodes need a clear goal, conflict and escalation");
+    if (episodes.filter(function (e) { return e.cliffhanger; }).length < episodes.length - 1) fail(10, "most episodes need a specific cliffhanger or reversal");
+    if (episodes.filter(function (e) { return e.consequence; }).length < episodes.length * 0.7) fail(6, "episode consequences are not carrying the story forward");
+    if (episodes.length >= 8 && !arc.midpoint) fail(5, "season midpoint reversal is not defined");
+    if (mysteries.length < 2) fail(5, "plant at least two mysteries with planned payoffs");
+    if (mysteries.some(function (m) {
+      if (!m || typeof m !== "object") return true;
+      var planted = Number(m.plantedIn), revealed = Number(m.revealedIn);
+      return !clean(m.question, 240) || !clean(m.payoff, 300) ||
+        !Number.isFinite(planted) || !Number.isFinite(revealed) ||
+        planted < 1 || revealed > episodes.length || revealed <= planted;
+    })) fail(6, "mystery seeds need a question, valid planting episode and later in-season payoff");
+    var finalPayoffs = Array.isArray(arc.finalPayoffs) ? arc.finalPayoffs : [];
+    if (episodes.length >= 4 && (!arc.finale || finalPayoffs.length < 2)) fail(5, "finale must resolve the central question and pay off planted seeds");
+    return { score: Math.max(0, score), issues: issues, metrics: { episodes: episodes.length, hooks: hooks.length,
+      distinctHooks: unique(hooks).length, hookMechanisms: mechanisms.length, characters: characters.length,
+      rules: rules.length, mysteries: mysteries.length } };
   };
-
   SF.seasonRepairPrompt = function (s, audit) {
     return "Act as a ruthless series editor. Repair this season plan WITHOUT changing its core premise, world, characters or requested episode count. Fix every audit issue. Strengthen distinct hooks, cause-and-effect, escalating consequences, midpoint reversal, relationship arcs, mysteries planted early and paid off later, and finale payoffs. No filler and no repetitive cliffhangers. Return the COMPLETE corrected JSON season in the same schema, not notes.\nAUDIT: " + JSON.stringify(audit) + "\nCURRENT SEASON: " + JSON.stringify(s);
   };
@@ -174,6 +208,14 @@
     return { score: Math.max(0, Math.min(100, score)), reasons: reasons };
   };
 
+  // Compare the approved cold-open with the first spoken sentence while ignoring punctuation/case.
+  SF.hookMatches = function (script, hook) {
+    function key(v) { return clean(v, 180).toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9]+/g, " ").trim(); }
+    if (!key(hook)) return true;
+    var first = String(script || "").trim().split(/(?<=[.!?])\s+/)[0] || "";
+    return key(first) === key(hook);
+  };
+
   SF.episodeRules = function (ctx) {
     if (!ctx || !ctx.series || !ctx.episode) return "";
     var e = ctx.episode, s = ctx.series;
@@ -204,6 +246,65 @@
       score -= 7; issues.push("episode appears to repeat an earlier summary or beat");
     }
     return { score: Math.max(0, Math.min(100, score)), issues: unique(issues), hook: hook, hookScore: hs.score, base: base };
+  };
+
+
+  // Cinematic showrunner layer: craft principles, not imitation of any filmmaker.
+  var baseSeasonPrompt = SF.seasonPrompt;
+  SF.seasonPrompt = function (n, sec, style, research) {
+    return baseSeasonPrompt(n, sec, style, research) +
+      "\nCINEMATIC SHOWRUNNER REQUIREMENTS: Treat the season as a chain of short films, not narrated summaries. Every major beat must be filmable in Roblox with clear geography, screen direction, character positions, prop continuity and a visible consequence. Prefer visual action and reaction over explanatory dialogue. Every episode needs a visual motif that recurs but changes meaning, a dramatic question, a defining irreversible choice/cost, and a distinctive set-piece with an objective, spatial obstacle and power shift. Plant at least two observable clues before each major reveal; twists must be fair-play and deepen character/theme. Use sound bridges as story information.\n" +
+      "Nonlinear time is optional, never a gimmick: use at most three time layers, label them, keep a chronology ledger, and give viewers a consistent visual/audio orientation cue. Prefer linear chronology when it better serves clarity and emotion. The emotional climax must be caused by the protagonist's defining choice. Avoid coincidence-driven plot turns, arbitrary reveals and exposition dumps.\n" +
+      "Add these fields to every episode JSON object: visualMotif, motifShift, dramaticQuestion, irreversibleChoice, setPiece, soundBridge, timeLayer (linear/past/future label), orientationCue, clues (array of 2-3 observable clues). Keep the original schema and all required fields.";
+  };
+  var baseParseSeason = SF.parseSeason;
+  SF.parseSeason = function (raw, expected) {
+    var parsed = baseParseSeason(raw, expected);
+    if (!parsed) return null;
+    var source = typeof raw === "string" ? parse(raw) : raw;
+    (parsed.episodes || []).forEach(function (ep, i) {
+      var e = source && source.episodes && source.episodes[i] || {};
+      ep.visualMotif = clean(e.visualMotif, 180);
+      ep.motifShift = clean(e.motifShift, 220);
+      ep.dramaticQuestion = clean(e.dramaticQuestion, 180);
+      ep.irreversibleChoice = clean(e.irreversibleChoice, 220);
+      ep.setPiece = clean(e.setPiece, 260);
+      ep.soundBridge = clean(e.soundBridge, 180);
+      ep.timeLayer = clean(e.timeLayer || "linear", 60);
+      ep.orientationCue = clean(e.orientationCue, 180);
+      ep.clues = list(e.clues, 4, 180);
+    });
+    return parsed;
+  };
+  SF.auditCinematicSeason = function (season) {
+    var eps = season && Array.isArray(season.episodes) ? season.episodes : [];
+    var issues = [], score = 100;
+    function fail(points, message) { score -= points; issues.push(message); }
+    if (!eps.length) return { score: 0, issues: ["no episodes to audit"], metrics: {} };
+    var count = function (field) { return eps.filter(function (e) { return e && clean(e[field], 260); }).length; };
+    ["visualMotif", "motifShift", "dramaticQuestion", "irreversibleChoice", "setPiece"].forEach(function (field) {
+      if (count(field) < Math.ceil(eps.length * 0.75)) fail(5, "cinematic coverage is weak for " + field);
+    });
+    var motifs = unique(eps.map(function (e) { return clean(e && e.visualMotif, 180).toLowerCase(); }).filter(Boolean));
+    var motifShifts = unique(eps.map(function (e) { return clean(e && e.motifShift, 220).toLowerCase(); }).filter(Boolean));
+    if (motifs.length && motifShifts.length < 2) fail(6, "the recurring visual motif never changes meaning across the season");
+    if (!motifs.length) fail(7, "the season needs at least one recurring visual motif");
+    if (count("clues") < Math.ceil(eps.length * 0.4)) fail(5, "major reveals need observable clues planted before the reveal");
+    if (count("soundBridge") < Math.ceil(eps.length * 0.5)) fail(4, "sound bridges should carry story information across key cuts");
+    var layers = unique(eps.map(function (e) { return clean(e && e.timeLayer || "linear", 60).toLowerCase(); }).filter(Boolean));
+    if (layers.length > 3) fail(8, "too many time layers make chronology difficult to follow");
+    if (layers.length > 1 && count("orientationCue") < Math.ceil(eps.length * 0.7)) fail(8, "nonlinear episodes need clear visual/audio orientation cues");
+    var choices = eps.filter(function (e) { return /\b(lose|loses|lost|sacrifice|sacrifices|sacrificed|give up|betray|betrays|confess|confesses|destroy|destroys|choose|chooses|risk|risks|cost|costs|leave|leaves|stay|stays|save|saves|abandon|abandons)\b/i.test(clean(e && e.irreversibleChoice, 220)); }).length;
+    if (choices < Math.ceil(eps.length * 0.5)) fail(6, "character decisions need visible irreversible costs, not just plot events");
+    return { score: Math.max(0, score), issues: issues, metrics: { motifVariety: motifs.length, motifShifts: motifShifts.length, clueEpisodes: count("clues"), soundBridgeEpisodes: count("soundBridge"), timeLayers: layers.length, irreversibleChoices: choices } };
+  };
+  SF.auditFullSeason = function (season) {
+    var structure = SF.auditSeason(season), cinematic = SF.auditCinematicSeason(season);
+    return { score: Math.min(structure.score, cinematic.score), issues: unique(structure.issues.concat(cinematic.issues)), metrics: Object.assign({}, structure.metrics, { cinematic: cinematic.metrics }), structure: structure, cinematic: cinematic };
+  };
+  var baseEpisodeRules = SF.episodeRules;
+  SF.episodeRules = function (ctx) {
+    return baseEpisodeRules(ctx) + "\nCINEMATIC EXECUTION: Translate the set-piece into Roblox blocking with clear geography, screen direction, foreground/background, character positions, prop continuity and camera intention. Make the visual motif evolve, not merely recur. Use observable clues before reveals. Let silence, pauses and reaction shots carry emotion. Use orientation cues on time transitions. Prefer a strong final image that reframes the opening motif when earned.";
   };
 
   J.storyforge = SF;

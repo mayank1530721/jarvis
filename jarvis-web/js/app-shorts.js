@@ -6,7 +6,7 @@
   // Shows "<text> (12 s)" and keeps counting, so a slow step never looks like a frozen one.
   const bar = v => { const b = $("shBar"); if (!b) return; if (v === false) { b.hidden = true; return; } b.hidden = false; if (v == null) b.removeAttribute("value"); else b.value = Math.max(0, Math.min(100, v)); };   // v: false = hide, null = working (moving), number = percent
   function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg("⏳ " + text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg("⏳ " + text); bar(null); return () => { clearInterval(id); bar(false); }; }
-  const geminiKey = () => { const c = cfg(); return /generativelanguage\.googleapis\.com/i.test(c.base || "") ? c.key : ""; };
+  const geminiKey = () => { const c = cfg(); return J.storyforge.isGoogleApiEndpoint(c) ? c.key : ""; };
 
   function updateStoryforgeFreeStatus() {
     const box = $("shFreeStatus"); if (!box) return;
@@ -113,6 +113,7 @@
       s.mysteries && s.mysteries.length ? "MYSTERY PAYOFFS: " + s.mysteries.map(m => m.question + " (Ep " + m.plantedIn + " → " + m.revealedIn + ")").join(" | ") : "",
       s.seasonArc && s.seasonArc.midpoint ? "MIDPOINT: " + s.seasonArc.midpoint : "",
       s.seasonArc && s.seasonArc.finale ? "FINALE: " + s.seasonArc.finale : "",
+      s.episodes && s.episodes.length ? "CINEMATIC MOTIFS: " + [...new Set(s.episodes.map(e => e.visualMotif).filter(Boolean))].join(" → ") : "",
       s.audit ? "STORYFORGE STRUCTURE AUDIT: " + s.audit.score + "/100" : ""
     ].filter(Boolean).join("\n") : "";
     $("shSeriesInfo").textContent = bible; $("shEpRow").hidden = !s;
@@ -127,10 +128,10 @@
       const n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
       const research = await researchBrief(true, seed, style);
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
-      let out; try { out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 10000, timeout: 90000 }); } finally { stop(); }
+      let out; try { out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 12000, timeout: 110000 }); } finally { stop(); }
       const s = J.storyforge.parseSeason(out, n); if (!s) { shMsg("FRIDAY did not return a valid StoryForge season bible. Nothing was saved; try again."); return; }
-      s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditSeason(s);
-      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
+      s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditFullSeason(s);
+      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 12000, timeout: 110000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditFullSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
       if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
       saveSeries([s].concat(allSeries())); renderSeries(s.id);
       shMsg("StoryForge season ready: \"" + s.title + "\" — " + s.episodes.length + " episodes, season bible, mysteries and payoff map. Quality gate: " + s.audit.score + "/100. Pick an episode and write it.");
@@ -178,7 +179,10 @@
       } catch (e) { hook = ""; }
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
-      let s = parse(await storyforgeAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      let s = parse(await storyforgeAsk("friday", rules, brief));
+      const hookMismatch = candidate => !!(hook && candidate && !J.storyforge.hookMatches(candidate.script, hook));
+      let bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      if (hookMismatch(s)) bad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
       // Independent editor pass catches story weaknesses that deterministic checks cannot understand.
       if (s && anim) {
         try {
@@ -192,6 +196,7 @@
       let episodeAudit = s && extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(s, $("shLen").value, extra.ep, ctx.prev) : null;
       if (episodeAudit && episodeAudit.issues.length) bad = bad.concat(episodeAudit.issues);
       let bestScore = episodeAudit ? episodeAudit.score : (s && s.story ? J.shorts.quality(s, $("shLen").value).score : (s ? Math.max(0, 100 - bad.length * 12) : 0));
+      if (hookMismatch(s)) bestScore = Math.max(0, bestScore - 12);
       // Two bounded editor passes: keep the strongest complete draft, never replace it with a weaker rewrite.
       for (let pass = 0; bad.length && pass < 2; pass++) {
         const critique = bad.slice(0, 10).join("; ");
@@ -200,9 +205,11 @@
         const candidate = parse(await storyforgeAsk("friday", rules, repairBrief));
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
+        if (hookMismatch(candidate)) candidateBad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
         const candidateAudit = extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(candidate, $("shLen").value, extra.ep, ctx.prev) : null;
         if (candidateAudit && candidateAudit.issues.length) candidateBad.push.apply(candidateBad, candidateAudit.issues);
-        const candidateScore = candidateAudit ? candidateAudit.score : (candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12));
+        const candidateBaseScore = candidateAudit ? candidateAudit.score : (candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12));
+        const candidateScore = Math.max(0, candidateBaseScore - (hookMismatch(candidate) ? 12 : 0));
         if (candidateScore > bestScore || (candidateScore === bestScore && candidateBad.length < bad.length)) { s = candidate; bad = candidateBad; bestScore = candidateScore; }
       }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }

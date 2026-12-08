@@ -24,6 +24,20 @@ test("StoryForge allows only zero-price provider routes and blocks paid endpoint
     { base: "http://localhost:11434/v1", model: "qwen2.5:7b" }
   ];
   free.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), true, JSON.stringify(c)));
+  const spoofed = [
+    { base: "https://generativelanguage.googleapis.com.attacker.example/v1beta/openai", model: "gemini-3.8-flash" },
+    { base: "https://generativelanguage.googleapis.com@attacker.example/v1beta/openai", model: "gemini-3.8-flash" },
+    { base: "https://openrouter.ai.attacker.example/api/v1", model: "openrouter/free" },
+    { base: "https://openrouter.ai@attacker.example/api/v1", model: "openrouter/free" },
+    { base: "http://openrouter.ai/api/v1", model: "openrouter/free" },
+    { base: "https://openrouter.ai:8443/api/v1", model: "openrouter/free" },
+    { base: "http://localhost.attacker.example:11434/v1", model: "qwen2.5:7b" },
+    { base: "https://192.168.1.22:11434/v1", model: "qwen2.5:7b" },
+    { base: "https://generativelanguage.googleapis.com/v1beta/openai?redirect=https://attacker.example", model: "gemini-3.8-flash" }
+  ];
+  spoofed.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), false, JSON.stringify(c)));
+  assert.equal(J.storyforge.isGoogleApiEndpoint({ base: "https://generativelanguage.googleapis.com/v1beta/openai" }), true);
+  assert.equal(J.storyforge.isGoogleApiEndpoint({ base: "https://generativelanguage.googleapis.com.attacker.example/v1beta/openai" }), false);
   const paid = [
     { base: "https://api.mistral.ai/v1", model: "mistral-large-latest" },
     { base: "https://api.openai.com/v1", model: "gpt-4.1" },
@@ -56,9 +70,16 @@ test("StoryForge parses and audits a complete serial season", () => {
   assert.ok(a.score >= 70, JSON.stringify(a));
   assert.equal(s.engine, "storyforge-v1");
 });
-test("StoryForge rejects a season with missing episode hooks or payoff structure", () => {
+test("StoryForge rejects an incomplete season instead of crashing or approving it", () => {
   const s = {logline:"",centralQuestion:"",rules:[],characters:[],mysteries:[],seasonArc:{},episodes:[{title:"one",beat:"x"}]};
-  assert.equal(J.storyforge.auditSeason(s).score, 0);
+  const audit = J.storyforge.auditSeason(s);
+  assert.ok(audit.score < 70, JSON.stringify(audit));
+  assert.ok(audit.issues.some(x => /hook/i.test(x)));
+});
+test("StoryForge season audit safely reports malformed episode and mystery records", () => {
+  const audit = J.storyforge.auditSeason({ episodes: [null, {}], rules: [], characters: [], mysteries: [null], seasonArc: {} });
+  assert.ok(audit.score < 70);
+  assert.ok(audit.issues.some(x => /mystery/i.test(x)));
 });
 test("StoryForge hook score rewards concrete short hooks and penalizes vague filler", () => {
   assert.ok(J.storyforge.scoreHook("You have 10 seconds. Who took your name?").score >
@@ -66,9 +87,67 @@ test("StoryForge hook score rewards concrete short hooks and penalizes vague fil
   const lab = J.storyforge.parseHookLab(JSON.stringify({hooks:[{text:"The clock charged me twice.",mechanism:"contradiction"},{text:"Who stole tomorrow from our town?",mechanism:"question"}],best:2,why:"specific"}));
   assert.equal(lab.best, "Who stole tomorrow from our town?");
 });
+test("StoryForge accepts punctuation-only hook differences but catches a changed opening", () => {
+  assert.equal(J.storyforge.hookMatches("Who stole tomorrow? The clock kept moving.", "Who stole tomorrow!"), true);
+  assert.equal(J.storyforge.hookMatches("The mayor stole tomorrow.", "Who stole tomorrow?"), false);
+  assert.equal(J.storyforge.hookMatches("Any opening is fine.", ""), true);
+});
 test("StoryForge continuity prompt carries bible, blueprint, mysteries and prior episodes", () => {
   const prompt = J.storyforge.episodeRules({series:{logline:"A promise",centralQuestion:"Who lied?",theme:"Trust",rules:["Rule A"],characterBible:[{name:"Milo"}],mysteries:[{question:"Who?"}],seasonArc:{midpoint:"A reveal"}},episode:{n:3,hook:"The door remembered me",cliffhanger:"The key spoke",beat:"A new consequence"},prev:[{n:2,summary:"The key was found"}]});
   for (const term of ["A promise","Who lied?","Rule A","The key was found","The key spoke"]) assert.ok(prompt.includes(term),term);
+});
+
+
+
+test("StoryForge preserves cinematic fields when parsing a generated season", () => {
+  const raw = {
+    title:"A filmic test", logline:"A promise", centralQuestion:"Who changed the past?",
+    characters:[{id:"c1",name:"Milo"},{id:"c2",name:"Rin"}],
+    rules:["Time has a cost","A memory can be traded","A debt follows the trader"],
+    mysteries:[{id:"m1",question:"Who changed the clock?",plantedIn:1,revealedIn:4,payoff:"Milo did it"}],
+    seasonArc:{launch:"A clock breaks",midpoint:"Milo caused it",darkestPoint:"Rin leaves",finale:"Milo pays",finalPayoffs:["clock","memory"]},
+    episodes:Array.from({length:4},(_,i)=>({title:"Ep "+i,beat:"A full beat",visualMotif:"a cracked clock",motifShift:i%2?"the crack becomes a map":"the crack becomes a warning",dramaticQuestion:"Can he trust time?",irreversibleChoice:"Milo sacrifices a memory",setPiece:"a clock tower collapses",soundBridge:"three chimes continue",timeLayer:"linear",orientationCue:"the clock shows the day",clues:["a missing gear","a backwards chime"]}))
+  };
+  const season=J.storyforge.parseSeason(raw,4);
+  assert.equal(season.episodes[0].visualMotif,"a cracked clock");
+  assert.equal(season.episodes[0].clues.length,2);
+  assert.ok(J.storyforge.auditCinematicSeason(season).score>=90);
+});
+
+test("StoryForge cinematic audit rewards evolving motifs, fair-play clues and irreversible choices", () => {
+  const eps = Array.from({length:8}, (_,i) => ({
+    visualMotif: i % 2 ? "blue clock" : "cracked hourglass",
+    motifShift: i % 2 ? "the symbol becomes a promise" : "the symbol begins as a warning",
+    dramaticQuestion: "Can the hero trust the clock?",
+    irreversibleChoice: "Milo sacrifices his final memory to save Rin",
+    setPiece: "Milo crosses a collapsing clock tower while the floor breaks",
+    soundBridge: "three clock chimes continue over the cut",
+    timeLayer: "linear",
+    orientationCue: "the clock face marks the current day",
+    clues: ["the mayor has no shadow", "Rin avoids the chime"]
+  }));
+  const audit = J.storyforge.auditCinematicSeason({episodes:eps});
+  assert.ok(audit.score >= 90, JSON.stringify(audit));
+  assert.equal(audit.metrics.motifVariety, 2);
+});
+test("StoryForge cinematic audit catches repetitive motifs and missing fair-play craft", () => {
+  const audit = J.storyforge.auditCinematicSeason({episodes:Array.from({length:6}, () => ({
+    visualMotif:"same symbol", motifShift:"same", dramaticQuestion:"Will they escape?",
+    irreversibleChoice:"they walk forward", setPiece:"they stand in a room", clues:[], soundBridge:"",
+    timeLayer:"past"
+  }))});
+  assert.ok(audit.score < 90, JSON.stringify(audit));
+  assert.ok(audit.issues.some(x => /motif/i.test(x)));
+  assert.ok(audit.issues.some(x => /clue/i.test(x)));
+  assert.ok(audit.issues.some(x => /irreversible/i.test(x)));
+});
+test("StoryForge combined season gate uses the weaker of structural and cinematic audits", () => {
+  const audit = J.storyforge.auditFullSeason({episodes:[{visualMotif:"mirror",motifShift:"reflection breaks",dramaticQuestion:"Who is real?",irreversibleChoice:"she sacrifices her reflection",setPiece:"a mirror hall collapses",clues:["reversed name","missing shadow"],soundBridge:"bell rings",timeLayer:"linear"}]});
+  assert.equal(audit.score, Math.min(audit.structure.score, audit.cinematic.score));
+});
+test("StoryForge season prompt demands filmable set-pieces, fair-play clues and timeline clarity", () => {
+  const prompt = J.storyforge.seasonPrompt(8,30,"mystery","");
+  for (const term of ["visualMotif","irreversibleChoice","setPiece","fair-play","chronology ledger","orientationCue"]) assert.ok(prompt.includes(term), term);
 });
 
 // ---------- voices ----------
