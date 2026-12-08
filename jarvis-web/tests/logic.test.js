@@ -59,6 +59,13 @@ test("StoryForge free failover keeps only free models on the same provider", () 
   assert.equal(J.storyforge.freeFallbacks(
     { base:"https://api.openai.com/v1", model:"gpt-4.1" }, "gpt-4.1,gemini-3.5-flash-lite"), "");
 });
+test("StoryForge can recover a malformed season response with a strict requested-count repair prompt", () => {
+  const prompt = J.storyforge.seasonFormatRepairPrompt("partial JSON", 10, 30, "mystery");
+  assert.match(prompt, /EXACTLY 10 episodes/);
+  assert.match(prompt, /centralQuestion/);
+  assert.match(prompt, /mysteries/);
+  assert.match(prompt, /mystery/);
+});
 test("StoryForge research query plan targets hooks, viewer signals and series potential", () => {
   const q = J.storyforge.researchQueries("mystery school", "scary", 2026);
   assert.ok(q.length >= 7);
@@ -998,6 +1005,21 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     await assert.rejects(() => J.model.call({ ...base, cfg: { key: "k", model: "m", base: "https://q429.example/v1", fallbacks: "" }, alt: BACKUP }), /429/);
     assert.ok(J.model.isCooling({ base: "https://q429.example/v1" }));
     J.model.resetHealth();
+  });
+  await testAsync("AI request cancellation aborts the active fetch and never falls through to a backup model", async () => {
+    let calls = 0;
+    const controller = new AbortController();
+    globalThis.fetch = async (u, o) => {
+      calls++;
+      return new Promise((resolve, reject) => {
+        o.signal.addEventListener("abort", () => { const e = new Error("aborted"); e.name = "AbortError"; reject(e); }, { once: true });
+      });
+    };
+    const pending = J.model.call({ ...base, cfg: { ...PRIMARY, fallbacks: "backup-model" },
+      alt: BACKUP, signal: controller.signal });
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(() => pending, /Cancelled by user/);
+    assert.equal(calls, 1, "cancelled request did not try model/provider fallbacks");
   });
   await testAsync("Groq 'request too large' makes one smaller request to the same model before trying another", async () => {
     const sizes = [];
