@@ -1,0 +1,200 @@
+// STORYFORGE: research-led story and season engine for Jarvis Shorts.
+// Pure logic only: evidence shaping, hook labs, season architecture and deterministic quality audits.
+(function (root) {
+  "use strict";
+  var J = root.J = root.J || {};
+  var SF = {};
+
+  function clean(v, max) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max || 500); }
+  function list(v, max, size) { return (Array.isArray(v) ? v : []).map(function (x) { return clean(x, size || 240); }).filter(Boolean).slice(0, max || 12); }
+  function words(v) { return (String(v || "").match(/\b[\w'-]+\b/g) || []); }
+  function unique(v) { var seen = {}; return v.filter(function (x) { var k = clean(x, 200).toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true; }); }
+  function parse(text) { return J.shorts && J.shorts.jsonOf ? J.shorts.jsonOf(text) : null; }
+
+  SF.version = 1;
+  SF.cacheKey = function (topic, style) {
+    return clean(topic, 300).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + clean(style, 40).toLowerCase();
+  };
+
+  // Research asks targeted questions about demand, proven hooks, audience language and serial potential.
+  SF.researchQueries = function (topic, style, year) {
+    var t = clean(topic, 180), s = clean(style || "Roblox story", 60), y = year || new Date().getFullYear();
+    var seed = t ? " " + t : "";
+    return [
+      "Roblox Shorts trending story topics " + s + seed + " " + y,
+      "Roblox story Shorts high performing opening hooks first 3 seconds creator examples " + seed + " " + y,
+      "Roblox animation storytime Shorts recurring characters cliffhanger series episode structure " + seed,
+      "YouTube Shorts audience comments questions reactions Roblox story videos " + seed,
+      "Roblox popular experiences current official charts discovery " + y + seed,
+      "YouTube Shorts retention storytelling pattern interrupts escalation payoff creator guidance " + s + " " + y,
+      "Roblox Shorts overused story tropes audience complaints repetitive stories " + seed,
+      "Roblox animation Shorts visual storytelling character acting camera sound design " + s
+    ];
+  };
+
+  SF.researchPrompt = function (topic, style) {
+    return "You are VISION, head of story intelligence. Build an evidence-led opportunity dossier for ORIGINAL Roblox animated Shorts and multi-episode series.\n" +
+      "Research seed: " + clean(topic || "open Roblox story market", 300) + ". Desired style: " + clean(style || "any", 50) + ".\n" +
+      "Use ONLY the supplied search snippets and page extracts. Never invent views, rankings, dates, creator names, audience demographics, quotes or trends. Separate observed evidence from hypotheses. A repeated pattern across independent sources is stronger than one source. Do not copy plots, dialogue, characters or titles.\n" +
+      "Do NOT return a generic summary. Extract what can help us win attention:\n" +
+      "A) TOPIC OPPORTUNITIES: 5-8 topic clusters, evidence, freshness, audience question, saturation risk, and a distinct original angle.\n" +
+      "B) HOOK INTELLIGENCE: 8 hook mechanics found in examples (not copied lines), why each creates curiosity, and when it fits.\n" +
+      "C) VIEWER LANGUAGE: recurring questions, objections, emotional triggers or phrases actually present in comments/source text. Mark inferred language as hypothesis.\n" +
+      "D) RETENTION MECHANICS: opening promise, first reveal, mid-video re-hook, escalation pattern, payoff and loop/cliffhanger. Cite evidence.\n" +
+      "E) SERIES POTENTIAL: unresolved questions, expandable world rules, character tensions and episode engines that can sustain 8-15 episodes without padding.\n" +
+      "F) VISUAL/AUDIO: specific showable actions, props, shot changes, dialogue and sound patterns.\n" +
+      "G) SATURATION / DON'T DO: clichés or formats that appear overused; explain confidence and evidence limits.\n" +
+      "H) RECOMMENDATION: rank the 3 strongest original opportunities for this seed; for each give a one-line promise, target emotion, serial engine and why it is differentiated.\n" +
+      "Return concise structured JSON: {\"topic\":\"...\",\"evidenceQuality\":\"strong|mixed|weak\",\"opportunities\":[{\"topic\":\"...\",\"evidence\":[\"source-backed observation + URL\"],\"freshness\":\"...\",\"audienceQuestion\":\"...\",\"saturation\":\"low|medium|high|unknown\",\"originalAngle\":\"...\",\"serialPotential\":1}],\"hookMechanics\":[{\"name\":\"...\",\"mechanic\":\"...\",\"bestFor\":\"...\",\"evidence\":\"...\"}],\"viewerSignals\":[\"...\"],\"retentionPatterns\":[\"...\"],\"seriesEngines\":[\"...\"],\"visualAudioNotes\":[\"...\"],\"avoid\":[\"...\"],\"recommendations\":[{\"title\":\"...\",\"promise\":\"...\",\"emotion\":\"...\",\"serialEngine\":\"...\",\"differentiation\":\"...\",\"evidenceStrength\":\"...\"}],\"sources\":[\"URL\"]}. If a section has no evidence, return an empty array and say so in evidenceQuality. No fabricated certainty.";
+  };
+
+  SF.researchText = function (raw) {
+    var j = typeof raw === "string" ? parse(raw) : raw;
+    if (!j || typeof j !== "object") return clean(raw, 5000);
+    var out = [];
+    out.push("VISION STORY INTELLIGENCE | evidence: " + clean(j.evidenceQuality || "unknown", 30));
+    (j.recommendations || []).slice(0, 5).forEach(function (x, i) {
+      out.push("OPPORTUNITY " + (i + 1) + ": " + clean(x.title, 120) + " | promise: " + clean(x.promise, 220) + " | emotion: " + clean(x.emotion, 80) + " | serial engine: " + clean(x.serialEngine, 220) + " | differentiation: " + clean(x.differentiation, 220) + " | evidence: " + clean(x.evidenceStrength, 60));
+    });
+    out.push("TOPIC CLUSTERS: " + list((j.opportunities || []).map(function (x) { return x.topic + " — " + x.originalAngle + " (saturation: " + x.saturation + ")"; }), 8, 260).join(" | "));
+    out.push("HOOK MECHANICS: " + list((j.hookMechanics || []).map(function (x) { return x.name + ": " + x.mechanic + " Best for: " + x.bestFor; }), 8, 260).join(" | "));
+    out.push("VIEWER SIGNALS: " + list(j.viewerSignals, 8, 220).join(" | "));
+    out.push("RETENTION: " + list(j.retentionPatterns, 8, 220).join(" | "));
+    out.push("SERIES ENGINES: " + list(j.seriesEngines, 8, 220).join(" | "));
+    out.push("VISUAL/AUDIO: " + list(j.visualAudioNotes, 8, 220).join(" | "));
+    out.push("AVOID: " + list(j.avoid, 8, 180).join(" | "));
+    out.push("SOURCES: " + list(j.sources, 12, 300).join(" | "));
+    return out.join("\n").slice(0, 6500);
+  };
+
+  SF.opportunityPrompt = function (style, research) {
+    return "You are VISION's creative development desk. Generate 10 original Roblox animated series/Shorts premises using the evidence dossier below. Do not merely rephrase trending topics. Each idea must have: a clickable promise, a human want, a world rule, a conflict engine that can generate many episodes, an emotional flavour, a surprising angle, and a visual signature. At least 5 must be series-capable. Avoid all listed saturated tropes. Label evidence-backed inspiration versus pure creative hypothesis. Give each idea a 0-5 score for click curiosity, serial depth, originality and visual clarity. Return ONLY JSON array of {\"idea\":\"...\",\"hook\":\"...\",\"worldRule\":\"...\",\"heroWant\":\"...\",\"episodeEngine\":\"...\",\"emotion\":\"...\",\"visualSignature\":\"...\",\"evidenceNote\":\"...\",\"scores\":{\"curiosity\":0,\"serial\":0,\"originality\":0,\"visual\":0}}.\nSTYLE: " + clean(style, 80) + "\nDOSSIER:\n" + clean(research, 5200);
+  };
+
+  SF.seasonPrompt = function (n, sec, style, research) {
+    var count = Math.max(4, Math.min(20, Number(n) || 12));
+    return "You are FRIDAY's elite serialized-fiction showrunner, working from VISION's research dossier. Create a season people feel compelled to binge. This is NOT a list of unrelated Shorts.\n" +
+      "Make exactly " + count + " episodes, each " + clean(sec || 30, 8) + " seconds. Style: " + clean(style || "rule", 50) + ".\n" +
+      "FIRST, design a SERIES BIBLE: one-sentence irresistible series promise; protagonist with a painful/urgent want; antagonist or opposing force with understandable motive; 3-5 immutable world rules; 2-4 recurring characters with desire, fear, secret, relationship to hero and change arc; central mystery/question; season theme; visual motifs; tone; and the specific emotional payoff.\n" +
+      "THEN design a season arc in 4 movements: launch (1-20%), complications (21-45%), midpoint reversal (46-55%), collapse/revelation (56-80%), finale/payoff (last 20%). Every episode changes the situation permanently. No reset button.\n" +
+      "EVERY episode must contain: a hook line of max 10 words; a visual opening image; a clear mini-goal; a conflict; a concrete escalation; one reveal or reversal; one consequence that carries forward; a cliffhanger/question/reversal that makes the next episode feel necessary; and a payoff seed planted for later. No two episodes may use the same hook mechanism, central obstacle, reveal type or ending shape. Each episode must be understandable to a new viewer in one short context line, but reward returning viewers with continuity.\n" +
+      "SEASON DESIGN RULES: Ep 1 establishes the rule and breaks it; Ep 2 deepens the consequence; around the midpoint expose a truth that changes the meaning of earlier events; late episodes force the hero to pay a cost; the finale resolves the central question and pays off at least 3 planted seeds. Plant at least 3 mysteries/payoff seeds in early episodes and track exactly where each pays off. Include one relationship rupture, one earned alliance or betrayal, and one irreversible choice. No filler episodes. No cheap random twists. No copy of existing creators. Fiction only.\n" +
+      "Research is guidance, not a plot to copy. Use evidence-backed topic demand but invent original characters and events. If evidence is weak, prioritize originality over pretending a topic is trending.\n" +
+      "Return ONLY JSON: {\"title\":\"...\",\"logline\":\"...\",\"premise\":\"...\",\"world\":\"...\",\"theme\":\"...\",\"tone\":\"...\",\"centralQuestion\":\"...\",\"visualMotifs\":[\"...\"],\"characters\":[{\"id\":\"c1\",\"name\":\"...\",\"color\":\"blue\",\"accessory\":\"none\",\"want\":\"...\",\"fear\":\"...\",\"secret\":\"...\",\"arc\":\"...\",\"relationship\":\"...\"}],\"rules\":[\"...\"],\"mysteries\":[{\"id\":\"m1\",\"question\":\"...\",\"plantedIn\":1,\"revealedIn\":8,\"payoff\":\"...\"}],\"episodes\":[{\"n\":1,\"title\":\"...\",\"hook\":\"...\",\"hookMechanism\":\"...\",\"coldOpen\":\"...\",\"context\":\"...\",\"goal\":\"...\",\"conflict\":\"...\",\"escalation\":\"...\",\"reveal\":\"...\",\"consequence\":\"...\",\"cliffhanger\":\"...\",\"payoffSeed\":\"...\",\"beat\":\"2-3 sentence full episode beat\"}],\"seasonArc\":{\"launch\":\"...\",\"midpoint\":\"...\",\"darkestPoint\":\"...\",\"finale\":\"...\",\"finalPayoffs\":[\"...\",\"...\",\"...\"]}}";
+  };
+
+  SF.parseSeason = function (text, expected) {
+    var j = typeof text === "string" ? parse(text) : text;
+    if (!j || Array.isArray(j) || !Array.isArray(j.episodes)) return null;
+    if (expected && j.episodes.length !== Number(expected)) return null;
+    if (j.episodes.length < 4 || j.episodes.length > 20) return null;
+    var chars = J.scenes && J.scenes.chars ? J.scenes.chars(j.characters) : (Array.isArray(j.characters) ? j.characters.slice(0, 4) : []);
+    var eps = j.episodes.map(function (e, i) {
+      e = e || {};
+      return { n: i + 1, title: clean(e.title || ("Episode " + (i + 1)), 80), hook: clean(e.hook, 180),
+        hookMechanism: clean(e.hookMechanism, 80), coldOpen: clean(e.coldOpen, 220), context: clean(e.context, 220),
+        goal: clean(e.goal, 220), conflict: clean(e.conflict, 240), escalation: clean(e.escalation, 240),
+        reveal: clean(e.reveal, 240), consequence: clean(e.consequence, 240), cliffhanger: clean(e.cliffhanger, 240),
+        payoffSeed: clean(e.payoffSeed, 220), beat: clean(e.beat, 600), done: false, summary: "", draft: null };
+    });
+    if (eps.some(function (e) { return !e.beat || !e.title; })) return null;
+    return { id: "sf" + Date.now().toString(36), engine: "storyforge-v1", title: clean(j.title || "Untitled season", 80),
+      logline: clean(j.logline, 300), premise: clean(j.premise, 600), world: clean(j.world, 900), theme: clean(j.theme, 240),
+      tone: clean(j.tone, 120), centralQuestion: clean(j.centralQuestion, 300), visualMotifs: list(j.visualMotifs, 8, 160),
+      characters: chars, characterBible: (Array.isArray(j.characters) ? j.characters : []).slice(0, 4),
+      rules: list(j.rules, 8, 240), mysteries: Array.isArray(j.mysteries) ? j.mysteries.slice(0, 8) : [],
+      seasonArc: j.seasonArc || {}, episodes: eps, research: "", audit: null };
+  };
+
+  SF.auditSeason = function (s) {
+    var eps = s && Array.isArray(s.episodes) ? s.episodes : [], issues = [], score = 100;
+    function fail(n, msg) { score -= n; issues.push(msg); }
+    if (!s || !eps.length) return { score: 0, issues: ["season is empty"], metrics: {} };
+    if (!s.logline || !s.centralQuestion) fail(8, "season needs a clear series promise and central question");
+    if (s.rules.length < 3) fail(7, "world bible needs at least three stable rules");
+    if (s.characters.length < 2) fail(6, "season needs at least two recurring characters");
+    var hooks = eps.map(function (e) { return e.hook.toLowerCase(); }).filter(Boolean);
+    if (hooks.length < eps.length) fail(12, "every episode needs its own explicit hook");
+    if (unique(hooks).length < hooks.length) fail(12, "episode hooks repeat; each episode needs a different curiosity gap");
+    var mechanisms = eps.map(function (e) { return e.hookMechanism.toLowerCase(); }).filter(Boolean);
+    if (mechanisms.length && unique(mechanisms).length < mechanisms.length * 0.75) fail(7, "too many episodes reuse the same hook mechanism");
+    if (eps.filter(function (e) { return e.goal && e.conflict && e.escalation; }).length < eps.length * 0.8) fail(8, "episodes need a clear goal, conflict and escalation");
+    if (eps.filter(function (e) { return e.cliffhanger; }).length < eps.length - 1) fail(10, "most episodes need a specific cliffhanger or reversal");
+    if (eps.filter(function (e) { return e.consequence; }).length < eps.length * 0.7) fail(6, "episode consequences are not carrying the story forward");
+    if (eps.length >= 8 && !s.seasonArc.midpoint) fail(5, "season midpoint reversal is not defined");
+    if (s.mysteries.length < 2) fail(5, "plant at least two mysteries with planned payoffs");
+    if (s.mysteries.some(function (m) { return !m.question || !m.payoff || !(Number(m.revealedIn) > Number(m.plantedIn)); })) fail(6, "mystery seeds need a question, planting episode and later payoff");
+    if (eps.length >= 4 && (!s.seasonArc.finale || !s.seasonArc.finalPayoffs || s.seasonArc.finalPayoffs.length < 2)) fail(5, "finale must resolve the central question and pay off planted seeds");
+    return { score: Math.max(0, score), issues: issues, metrics: { episodes: eps.length, hooks: hooks.length, distinctHooks: unique(hooks).length, characters: s.characters.length, rules: s.rules.length, mysteries: s.mysteries.length } };
+  };
+
+  SF.seasonRepairPrompt = function (s, audit) {
+    return "Act as a ruthless series editor. Repair this season plan WITHOUT changing its core premise, world, characters or requested episode count. Fix every audit issue. Strengthen distinct hooks, cause-and-effect, escalating consequences, midpoint reversal, relationship arcs, mysteries planted early and paid off later, and finale payoffs. No filler and no repetitive cliffhangers. Return the COMPLETE corrected JSON season in the same schema, not notes.\nAUDIT: " + JSON.stringify(audit) + "\nCURRENT SEASON: " + JSON.stringify(s);
+  };
+
+  SF.hookPrompt = function (topic, research, episode, previous) {
+    return "You are a ruthless cold-open specialist for high-retention Roblox animated Shorts. Create 8 radically different hook candidates for THIS exact episode. Do not write generic clickbait or lie. Use distinct mechanisms: impossible image, direct consequence, contradiction, forbidden rule, countdown/stake, social betrayal, missing information, emotional dilemma. Each hook must be speakable in 2 seconds (max 10 words), concrete, and open a question the episode actually answers. At least 3 should begin inside the action. Avoid reusing wording/mechanisms from previous episodes. Return ONLY JSON {\"hooks\":[{\"text\":\"...\",\"mechanism\":\"...\",\"curiosity\":\"...\",\"stake\":\"...\"}],\"best\":1,\"why\":\"...\"}.\nEPISODE: " + clean(topic, 1000) + "\nEPISODE BLUEPRINT: " + JSON.stringify(episode || {}) + "\nPREVIOUS EPISODES (avoid repetition): " + JSON.stringify(previous || []) + "\nVISION INTELLIGENCE:\n" + clean(research, 2600);
+  };
+
+  SF.parseHookLab = function (text) {
+    var j = typeof text === "string" ? parse(text) : text;
+    if (!j) return null;
+    var hooks = (Array.isArray(j.hooks) ? j.hooks : []).map(function (h) {
+      if (typeof h === "string") h = { text: h };
+      return { text: clean(h && h.text, 150), mechanism: clean(h && h.mechanism, 80),
+        curiosity: clean(h && h.curiosity, 160), stake: clean(h && h.stake, 160) };
+    }).filter(function (h) { return h.text; }).slice(0, 10);
+    if (!hooks.length) return null;
+    var best = Number(j.best), chosen = hooks[best >= 1 && best <= hooks.length ? best - 1 : 0];
+    var score = SF.scoreHook(chosen.text);
+    return { hooks: hooks, best: chosen.text, why: clean(j.why, 240), score: score };
+  };
+
+  SF.scoreHook = function (hook) {
+    var t = clean(hook, 180), w = words(t), score = 45, reasons = [];
+    if (!w.length) return { score: 0, reasons: ["empty hook"] };
+    if (w.length <= 8) { score += 12; reasons.push("short enough to read fast"); } else { score -= Math.min(20, (w.length - 8) * 3); reasons.push("too many words"); }
+    if (/\?/.test(t)) { score += 8; reasons.push("explicit curiosity question"); }
+    if (/\b(you|your|my|I|we|our)\b/i.test(t)) score += 6;
+    if (/\b(never|only|one|last|before|can't|cannot|must|forbidden|every|except|secret|missing|wrong|locked|countdown)\b/i.test(t)) score += 8;
+    if (/\d/.test(t)) score += 5;
+    if (/\b(thing|something|someone|somewhere|weird|crazy|insane)\b/i.test(t)) score -= 7;
+    if (/[.!?]$/.test(t)) score += 3;
+    return { score: Math.max(0, Math.min(100, score)), reasons: reasons };
+  };
+
+  SF.episodeRules = function (ctx) {
+    if (!ctx || !ctx.series || !ctx.episode) return "";
+    var e = ctx.episode, s = ctx.series;
+    return "\nSTORYFORGE EPISODE BLUEPRINT — OBEY THE STORY LOGIC:\n" +
+      "Series promise: " + clean(s.logline || s.premise, 500) + "\nCentral question: " + clean(s.centralQuestion, 300) +
+      "\nSeason theme: " + clean(s.theme, 180) + "\nWorld rules: " + JSON.stringify(s.rules || []) +
+      "\nEpisode " + e.n + " blueprint: " + JSON.stringify(e) +
+      "\nCharacter bible: " + JSON.stringify(s.characterBible || s.characters || []) +
+      "\nMystery/payoff tracker: " + JSON.stringify(s.mysteries || []) +
+      "\nSeason arc: " + JSON.stringify(s.seasonArc || {}) +
+      "\nContinuity state from prior episodes: " + JSON.stringify(ctx.prev || []) +
+      "\nTranslate the blueprint into a complete visual mini-film. The hook must be a sharper version of this episode's hook, not a different premise. Show the episode goal, conflict, escalation, reveal and cliffhanger. Preserve consequences and character knowledge. Do not resolve a mystery before its reveal episode. Seed future payoffs subtly. Do not invent new permanent world rules or reset earlier events. End on the specified cliffhanger/reversal. The hook must still work for a first-time viewer.";
+  };
+
+  SF.auditEpisode = function (draft, sec, episode, previous) {
+    var base = J.shorts && J.shorts.quality ? J.shorts.quality(draft, sec) : { score: 70, issues: [] };
+    var score = base.score, issues = (base.issues || []).slice(), text = clean(draft && draft.script, 5000), hook = (text.split(/(?<=[.!?])\s+/)[0] || "");
+    var hs = SF.scoreHook(hook);
+    if (hs.score < 48) { score -= 8; issues.push("opening hook lacks a concrete curiosity gap or stake"); }
+    if (episode && episode.cliffhanger && text.length && !new RegExp(episode.cliffhanger.split(/\W+/).filter(Boolean).slice(0, 3).join("|"), "i").test(text)) {
+      // The precise planned line need not be copied; the model must visibly honour the planned ending.
+      if (!/(\?|but then|until|except|the truth|wasn't|was not|next|tomorrow|door|name|message|because)/i.test(text.slice(-180))) {
+        score -= 5; issues.push("ending may not deliver the planned cliffhanger");
+      }
+    }
+    var prior = (previous || []).map(function (x) { return clean(x.summary || x.hook, 300).toLowerCase(); }).filter(Boolean);
+    if (prior.some(function (p) { return p.length > 25 && text.toLowerCase().indexOf(p.slice(0, 25)) >= 0; })) {
+      score -= 7; issues.push("episode appears to repeat an earlier summary or beat");
+    }
+    return { score: Math.max(0, Math.min(100, score)), issues: unique(issues), hook: hook, hookScore: hs.score, base: base };
+  };
+
+  J.storyforge = SF;
+  if (typeof module !== "undefined" && module.exports) module.exports = SF;
+})(typeof window !== "undefined" ? window : globalThis);
