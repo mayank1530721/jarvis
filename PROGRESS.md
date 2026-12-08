@@ -269,3 +269,12 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Final source review caught and corrected an over-escaped whitespace regex in the new first-line hook matcher before release; its regression test is included in the CI suite.
 
 - Final CI evidence: [run 48158833828](https://github.com/mayank1530721/jarvis/actions/runs/48158833828) completed successfully on the final StoryForge quality branch commit (229 checks; syntax checks green).
+
+
+## Build BF — cinematic StoryForge / showrunner pass (branch `claude/cinematic-storyforge`)
+- Raised the existing StoryForge season planner into a cinematic showrunner brief: filmable Roblox blocking, visual-first storytelling, spatially legible set-pieces, recurring motifs that evolve in meaning, fair-play clue planting, sound bridges, character-caused reversals and emotionally earned climaxes. No direct imitation of any filmmaker or existing film.
+- Added optional nonlinear-time discipline: at most three time layers, clear orientation cues and a chronology ledger; linear storytelling remains preferred whenever it serves clarity and emotion better.
+- Extended parsed episode blueprints with visual motif, motif shift, dramatic question, irreversible choice, set-piece, sound bridge, time layer, orientation cue and observable clues. Episode-writing instructions translate these into camera/blocking guidance for Roblox animation.
+- Added deterministic cinematic audits for motif variety, clue planting, sound-bridge coverage, timeline legibility and irreversible character choices. The existing Plan a Series quality gate combines structural and cinematic scores; its repair pass remains bounded and free-provider-only.
+- The saved-series bible panel now surfaces the season's cinematic motif language. The existing planner, storage format and render pipeline remain in place.
+- Verification pending: run the complete Node logic suite and JavaScript syntax checks, then do a live free-tier season/episode/render review. No browser or live provider success is claimed until those checks are actually performed.
