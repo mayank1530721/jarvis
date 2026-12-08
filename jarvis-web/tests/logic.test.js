@@ -70,9 +70,16 @@ test("StoryForge parses and audits a complete serial season", () => {
   assert.ok(a.score >= 70, JSON.stringify(a));
   assert.equal(s.engine, "storyforge-v1");
 });
-test("StoryForge rejects a season with missing episode hooks or payoff structure", () => {
+test("StoryForge rejects an incomplete season instead of crashing or approving it", () => {
   const s = {logline:"",centralQuestion:"",rules:[],characters:[],mysteries:[],seasonArc:{},episodes:[{title:"one",beat:"x"}]};
-  assert.equal(J.storyforge.auditSeason(s).score, 0);
+  const audit = J.storyforge.auditSeason(s);
+  assert.ok(audit.score < 70, JSON.stringify(audit));
+  assert.ok(audit.issues.some(x => /hook/i.test(x)));
+});
+test("StoryForge season audit safely reports malformed episode and mystery records", () => {
+  const audit = J.storyforge.auditSeason({ episodes: [null, {}], rules: [], characters: [], mysteries: [null], seasonArc: {} });
+  assert.ok(audit.score < 70);
+  assert.ok(audit.issues.some(x => /mystery/i.test(x)));
 });
 test("StoryForge hook score rewards concrete short hooks and penalizes vague filler", () => {
   assert.ok(J.storyforge.scoreHook("You have 10 seconds. Who took your name?").score >

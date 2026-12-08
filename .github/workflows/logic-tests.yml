@@ -23,8 +23,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run complete logic test suite
-        run: node jarvis-web/tests/logic.test.js
       - name: Check JavaScript syntax
         shell: bash
         run: |
@@ -33,3 +31,5 @@ jobs:
             node --check "$file"
           done < <(find jarvis-web/js -type f -name '*.js' -print0)
           node --check jarvis-web/sw.js
+      - name: Run complete logic test suite
+        run: node jarvis-web/tests/logic.test.js

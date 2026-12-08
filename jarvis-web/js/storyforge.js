@@ -140,24 +140,39 @@
     var eps = s && Array.isArray(s.episodes) ? s.episodes : [], issues = [], score = 100;
     function fail(n, msg) { score -= n; issues.push(msg); }
     if (!s || !eps.length) return { score: 0, issues: ["season is empty"], metrics: {} };
+    // Treat model output as untrusted/incomplete data: an audit must report gaps, never throw.
+    var episodes = eps.map(function (e) { return e && typeof e === "object" ? e : {}; });
+    var rules = Array.isArray(s.rules) ? s.rules : [];
+    var characters = Array.isArray(s.characters) ? s.characters : [];
+    var mysteries = Array.isArray(s.mysteries) ? s.mysteries : [];
+    var arc = s.seasonArc && typeof s.seasonArc === "object" ? s.seasonArc : {};
     if (!s.logline || !s.centralQuestion) fail(8, "season needs a clear series promise and central question");
-    if (s.rules.length < 3) fail(7, "world bible needs at least three stable rules");
-    if (s.characters.length < 2) fail(6, "season needs at least two recurring characters");
-    var hooks = eps.map(function (e) { return e.hook.toLowerCase(); }).filter(Boolean);
-    if (hooks.length < eps.length) fail(12, "every episode needs its own explicit hook");
+    if (rules.length < 3) fail(7, "world bible needs at least three stable rules");
+    if (characters.length < 2) fail(6, "season needs at least two recurring characters");
+    var hooks = episodes.map(function (e) { return clean(e.hook, 180).toLowerCase(); }).filter(Boolean);
+    if (hooks.length < episodes.length) fail(12, "every episode needs its own explicit hook");
     if (unique(hooks).length < hooks.length) fail(12, "episode hooks repeat; each episode needs a different curiosity gap");
-    var mechanisms = eps.map(function (e) { return e.hookMechanism.toLowerCase(); }).filter(Boolean);
+    var mechanisms = episodes.map(function (e) { return clean(e.hookMechanism, 80).toLowerCase(); }).filter(Boolean);
+    if (mechanisms.length < episodes.length * 0.75) fail(7, "most episodes need a named, distinct hook mechanism");
     if (mechanisms.length && unique(mechanisms).length < mechanisms.length * 0.75) fail(7, "too many episodes reuse the same hook mechanism");
-    if (eps.filter(function (e) { return e.goal && e.conflict && e.escalation; }).length < eps.length * 0.8) fail(8, "episodes need a clear goal, conflict and escalation");
-    if (eps.filter(function (e) { return e.cliffhanger; }).length < eps.length - 1) fail(10, "most episodes need a specific cliffhanger or reversal");
-    if (eps.filter(function (e) { return e.consequence; }).length < eps.length * 0.7) fail(6, "episode consequences are not carrying the story forward");
-    if (eps.length >= 8 && !s.seasonArc.midpoint) fail(5, "season midpoint reversal is not defined");
-    if (s.mysteries.length < 2) fail(5, "plant at least two mysteries with planned payoffs");
-    if (s.mysteries.some(function (m) { return !m.question || !m.payoff || !(Number(m.revealedIn) > Number(m.plantedIn)); })) fail(6, "mystery seeds need a question, planting episode and later payoff");
-    if (eps.length >= 4 && (!s.seasonArc.finale || !s.seasonArc.finalPayoffs || s.seasonArc.finalPayoffs.length < 2)) fail(5, "finale must resolve the central question and pay off planted seeds");
-    return { score: Math.max(0, score), issues: issues, metrics: { episodes: eps.length, hooks: hooks.length, distinctHooks: unique(hooks).length, characters: s.characters.length, rules: s.rules.length, mysteries: s.mysteries.length } };
+    if (episodes.filter(function (e) { return e.goal && e.conflict && e.escalation; }).length < episodes.length * 0.8) fail(8, "episodes need a clear goal, conflict and escalation");
+    if (episodes.filter(function (e) { return e.cliffhanger; }).length < episodes.length - 1) fail(10, "most episodes need a specific cliffhanger or reversal");
+    if (episodes.filter(function (e) { return e.consequence; }).length < episodes.length * 0.7) fail(6, "episode consequences are not carrying the story forward");
+    if (episodes.length >= 8 && !arc.midpoint) fail(5, "season midpoint reversal is not defined");
+    if (mysteries.length < 2) fail(5, "plant at least two mysteries with planned payoffs");
+    if (mysteries.some(function (m) {
+      if (!m || typeof m !== "object") return true;
+      var planted = Number(m.plantedIn), revealed = Number(m.revealedIn);
+      return !clean(m.question, 240) || !clean(m.payoff, 300) ||
+        !Number.isFinite(planted) || !Number.isFinite(revealed) ||
+        planted < 1 || revealed > episodes.length || revealed <= planted;
+    })) fail(6, "mystery seeds need a question, valid planting episode and later in-season payoff");
+    var finalPayoffs = Array.isArray(arc.finalPayoffs) ? arc.finalPayoffs : [];
+    if (episodes.length >= 4 && (!arc.finale || finalPayoffs.length < 2)) fail(5, "finale must resolve the central question and pay off planted seeds");
+    return { score: Math.max(0, score), issues: issues, metrics: { episodes: episodes.length, hooks: hooks.length,
+      distinctHooks: unique(hooks).length, hookMechanisms: mechanisms.length, characters: characters.length,
+      rules: rules.length, mysteries: mysteries.length } };
   };
-
   SF.seasonRepairPrompt = function (s, audit) {
     return "Act as a ruthless series editor. Repair this season plan WITHOUT changing its core premise, world, characters or requested episode count. Fix every audit issue. Strengthen distinct hooks, cause-and-effect, escalating consequences, midpoint reversal, relationship arcs, mysteries planted early and paid off later, and finale payoffs. No filler and no repetitive cliffhangers. Return the COMPLETE corrected JSON season in the same schema, not notes.\nAUDIT: " + JSON.stringify(audit) + "\nCURRENT SEASON: " + JSON.stringify(s);
   };
