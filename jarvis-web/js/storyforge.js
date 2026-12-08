@@ -42,6 +42,19 @@
     return false;
   };
 
+  // Only retry models that remain inside the same explicitly free provider route.
+  // This preserves free-tier model failover without ever inheriting a paid fallback.
+  SF.freeFallbacks = function (provider, configured) {
+    var primary = String(provider && provider.model || "").trim().toLowerCase(), seen = {};
+    return String(configured || "").split(",").map(function (model) { return model.trim(); })
+      .filter(function (model) {
+        var key = model.toLowerCase();
+        if (!model || key === primary || seen[key]) return false;
+        seen[key] = true;
+        return SF.isFreeProvider(Object.assign({}, provider || {}, { model: model }));
+      }).join(",");
+  };
+
   SF.cacheKey = function (topic, style) {
     return clean(topic, 300).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + clean(style, 40).toLowerCase();
   };
