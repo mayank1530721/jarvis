@@ -157,6 +157,7 @@
         if (r2 && r2.tool_calls && !r2.tool_calls.length) delete r2.tool_calls;
         return r2;
       }
+      if (externalSignal) externalSignal.removeEventListener("abort", relayAbort);
       var he = new Error("API error " + res.status + ": " + detail);
       he.status = res.status;
       he.quotaDay = res.status === 429 && /per day|daily|quota exceeded|exceeded your current quota/i.test(detail);
