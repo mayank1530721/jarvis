@@ -46,15 +46,42 @@
   // StoryForge is $0-only: free-tier Gemini Flash, OpenRouter :free, or local Ollama.
   // It deliberately has no paid-provider fallback, even when the general Jarvis chat has one configured.
   async function storyforgeAsk(agentId, rules, userContent, over) {
-    const candidates = [cfgFor(agentId), cfg(), orKey() ? orCfg() : null];
-    const provider = candidates.find(c => c && c.key && J.storyforge.isFreeProvider(c));
-    if (!provider) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
-    const config = { ...provider, ...(over || {}), fallbacks: "" };
+    const shared = cfg();
+    const rawCandidates = [cfgFor(agentId), shared, orKey() ? orCfg() : null];
+    const candidates = [], seen = new Set();
+    rawCandidates.forEach(c => {
+      if (!c || !c.key || !J.storyforge.isFreeProvider(c)) return;
+      const identity = String(c.base || "").replace(/\\/+$/, "").toLowerCase() + "|" + c.key;
+      if (seen.has(identity)) return;
+      seen.add(identity);
+      // Agent-specific settings may intentionally clear fallbacks. Rebuild a safe list from
+      // the agent and shared settings, then allow only models on this exact free provider.
+      const configured = [c.fallbacks || "", shared.fallbacks || ""].filter(Boolean).join(",");
+      candidates.push({ ...c, fallbacks: J.storyforge.freeFallbacks(c, configured) });
+    });
+    if (!candidates.length) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
     const system = J.prefs.get(agentId).persona + "\n" + rules +
-      (cfg().name ? "\nThe user's name is " + cfg().name + "." : "") + memoryBlock(agentId);
-    const msg = await J.model.call({ cfg: config, alt: null, system, tools: [], status: () => {},
-      history: [{ role: "user", content: String(userContent || "") }] });
-    return msg.content;
+      (shared.name ? "\nThe user's name is " + shared.name + "." : "") + memoryBlock(agentId);
+    let lastError;
+    // Try each configured free provider in order. Keep the model-level free fallbacks
+    // enabled before moving to a different provider, so a Gemini daily quota can fail over
+    // to another allowed Flash model and then to OpenRouter Free / local Ollama if configured.
+    for (let i = 0; i < candidates.length; i++) {
+      try {
+        const msg = await J.model.call({ cfg: { ...candidates[i], ...(over || {}), fallbacks: candidates[i].fallbacks },
+          alt: null, system, tools: [], status: () => {},
+          history: [{ role: "user", content: String(userContent || "") }] });
+        return msg.content;
+      } catch (e) {
+        lastError = e;
+        if (i === candidates.length - 1 || !(e.next || e.status)) break;
+      }
+    }
+    if (lastError && lastError.quotaDay) {
+      throw new Error("Google AI Studio's free daily request quota is exhausted. StoryForge tried the other configured free models/providers, but none were available. Wait for Google's quota reset, add an OpenRouter :free key, or use local Ollama. No paid API was used.");
+    }
+    if (lastError) throw lastError;
+    throw new Error("No configured free AI provider could complete this request.");
   }
 
   // ---- STORYFORGE / VISION: evidence-led topic, hook and series intelligence ----
