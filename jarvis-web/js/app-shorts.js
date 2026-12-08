@@ -131,7 +131,7 @@
           const body = String(await J.build.readUrl(source.url) || "").trim();
           if (body.length <= 100) return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ");
           return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ") + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3400);
-        } catch (e) { return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nPAGE EXTRACTION FAILED; snippet only."; }
+        } catch (e) { if (isCancelled(e) || (signal && signal.aborted)) throw e; return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nPAGE EXTRACTION FAILED; snippet only."; }
       }));
       const notes = pages.join("\n\n---\n\n");
       if (notes.length < 450) return "";
@@ -142,6 +142,7 @@
     } catch (e) {
       console.warn("StoryForge research unavailable:", e);
       // Do not silently launch a second AI request after Google's daily quota is exhausted.
+      if (isCancelled(e) || (signal && signal.aborted)) throw e;
       if (/free daily request quota is exhausted/i.test(String(e && e.message || e))) throw e;
       return "";
     } finally { stop(); }
@@ -189,7 +190,7 @@
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (series bible, character arcs, mysteries and episode cliffhangers)");
       let out;
       try {
-        const seedBrief = seed ? "Series seed: " + seed + "\\nBuild a distinctive season with a binge-worthy episode-to-episode question chain." : "No story seed was supplied. Invent an original, highly clickable Roblox animated series concept from scratch. Use the research dossier for audience opportunity only; do not copy existing stories. Choose a strong premise, world rule, protagonist desire and serial engine, then plan the full connected season.";
+        const seedBrief = seed ? "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain." : "No story seed was supplied. Invent an original, highly clickable Roblox animated series concept from scratch. Use the research dossier for audience opportunity only; do not copy existing stories. Choose a strong premise, world rule, protagonist desire and serial engine, then plan the full connected season.";
         out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), seedBrief, { maxTokens: 12000, timeout: 110000, signal: job.signal });
       } finally { stop(); }
       if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
