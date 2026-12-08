@@ -24,6 +24,20 @@
   function updateCount() { const n = (($("shScript").value.match(/\S+/g)) || []).length; $("shCount").textContent = n + " words, about " + Math.round(n / 2.6) + " seconds"; }
   function readDraft() { return { story: curStory, title: $("shTitle").value.trim(), script: $("shScript").value.trim(), description: $("shDesc").value.trim(), tags: $("shTags").value.split(/[\s,#]+/).filter(Boolean) }; }
 
+  // StoryForge is $0-only: free-tier Gemini Flash, OpenRouter :free, or local Ollama.
+  // It deliberately has no paid-provider fallback, even when the general Jarvis chat has one configured.
+  async function storyforgeAsk(agentId, rules, userContent, over) {
+    const candidates = [cfgFor(agentId), cfg()];
+    const provider = candidates.find(c => c && c.key && J.storyforge.isFreeProvider(c));
+    if (!provider) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
+    const config = { ...provider, ...(over || {}), fallbacks: "" };
+    const system = J.prefs.get(agentId).persona + "\n" + rules +
+      (cfg().name ? "\nThe user's name is " + cfg().name + "." : "") + memoryBlock(agentId);
+    const msg = await J.model.call({ cfg: config, alt: null, system, tools: [], status: () => {},
+      history: [{ role: "user", content: String(userContent || "") }] });
+    return msg.content;
+  }
+
   // ---- STORYFORGE / VISION: evidence-led topic, hook and series intelligence ----
   async function researchBrief(force, topic, style) {
     topic = String(topic || $("shTopic").value || "").trim(); style = style || $("shStyle").value;
@@ -50,7 +64,7 @@
       }));
       const notes = pages.join("\n\n---\n\n");
       if (notes.length < 450) return "";
-      const raw = String(await agentAsk("vision", J.storyforge.researchPrompt(topic, style), "RESEARCH DATE: " + new Date().toISOString() + "\nSEARCH QUERIES:\n" + qs.join("\n") + "\n\nINDEPENDENT SOURCE NOTES:\n" + notes, { maxTokens: 4200, timeout: 90000 }) || "").trim();
+      const raw = String(await storyforgeAsk("vision", J.storyforge.researchPrompt(topic, style), "RESEARCH DATE: " + new Date().toISOString() + "\nSEARCH QUERIES:\n" + qs.join("\n") + "\n\nINDEPENDENT SOURCE NOTES:\n" + notes, { maxTokens: 4200, timeout: 90000 }) || "").trim();
       const parsed = J.shorts.jsonOf(raw), text = parsed ? J.storyforge.researchText(parsed) : raw.slice(0, 6000);
       if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), key, text, dossier: parsed || null, sources: sources.map(x => x.url), version: 4 });
       return text;
@@ -82,10 +96,10 @@
       const n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
       const research = await researchBrief(true, seed, style);
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
-      let out; try { out = await agentAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 10000, timeout: 90000 }); } finally { stop(); }
+      let out; try { out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 10000, timeout: 90000 }); } finally { stop(); }
       const s = J.storyforge.parseSeason(out, n); if (!s) { shMsg("FRIDAY did not return a valid StoryForge season bible. Nothing was saved; try again."); return; }
       s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditSeason(s);
-      if (s.audit.issues.length) { const repair = await agentAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
+      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
       if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
       saveSeries([s].concat(allSeries())); renderSeries(s.id);
       shMsg("StoryForge season ready: \"" + s.title + "\" — " + s.episodes.length + " episodes, season bible, mysteries and payoff map. Quality gate: " + s.audit.score + "/100. Pick an episode and write it.");
@@ -107,7 +121,7 @@
     if (shortBusy) return; shortBusy = true; bar(null); $("shIdeas").innerHTML = ""; shMsg("⏳ VISION is working on ideas...");
     try {
       const notes = await researchBrief(true, $("shTopic").value, $("shStyle").value);
-      const out = await agentAsk("vision", J.storyforge.opportunityPrompt($("shStyle").value, notes), notes ? "Use this dossier to find differentiated opportunities. Return 10 ideas." : "Research could not be verified. Generate original timeless ideas and clearly label all trend claims as unknown.");
+      const out = await storyforgeAsk("vision", J.storyforge.opportunityPrompt($("shStyle").value, notes), notes ? "Use this dossier to find differentiated opportunities. Return 10 ideas." : "Research could not be verified. Generate original timeless ideas and clearly label all trend claims as unknown.");
       const ideas = J.shorts.parseIdeas(out);
       if (!ideas.length) { shMsg("VISION did not return usable ideas. Try again, or type your own idea."); return; }
       ideas.forEach(i => { const b = el("button", "link", i.idea + (i.game ? " (" + i.game + ")" : "") + (i.episodeEngine ? " — " + i.episodeEngine : "")); b.type = "button"; b.onclick = () => { $("shTopic").value = i.idea + (i.game ? " Set in " + i.game + "." : "") + (i.hook ? " Opening hook direction: " + i.hook + "." : "") + (i.worldRule ? " World rule: " + i.worldRule + "." : "") + (i.heroWant ? " Hero wants: " + i.heroWant + "." : "") + (i.episodeEngine ? " Series engine: " + i.episodeEngine + "." : "") + (i.visualSignature ? " Visual signature: " + i.visualSignature + "." : ""); }; $("shIdeas").appendChild(b); });
@@ -129,15 +143,15 @@
       let hook = ""; const sec = $("shLen").value;
       try {
         shMsg("Step 1 of 2: StoryForge is testing 8 different hook angles...");
-        hook = ((J.storyforge.parseHookLab(await agentAsk("friday", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.")) || {}).best || "");
+        hook = ((J.storyforge.parseHookLab(await storyforgeAsk("friday", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.")) || {}).best || "");
       } catch (e) { hook = ""; }
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
-      let s = parse(await agentAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      let s = parse(await storyforgeAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
       // Independent editor pass catches story weaknesses that deterministic checks cannot understand.
       if (s && anim) {
         try {
-          const review = J.shorts.parseStoryJudge(await agentAsk("khonshu", J.shorts.storyJudgeRules(), JSON.stringify({ topic, title: s.title, script: s.script, characters: s.story.characters, scenes: s.story.scenes })));
+          const review = J.shorts.parseStoryJudge(await storyforgeAsk("khonshu", J.shorts.storyJudgeRules(), JSON.stringify({ topic, title: s.title, script: s.script, characters: s.story.characters, scenes: s.story.scenes })));
           if (review && review.score < 82) {
             const notes = review.fixes.concat(review.problems).slice(0, 6);
             bad.push("KHONSHU story review " + review.score + "/100: " + notes.join("; "));
