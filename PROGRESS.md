@@ -1,5 +1,12 @@
 # Jarvis progress log
 
+## StoryForge cancellation and series planner recovery (branch fix/storyforge-cancel-and-series-planner)
+- Added a visible Cancel control for VISION research, idea generation, series planning, script writing, and their AI review/repair passes. Cancellation now aborts the active fetch/stream, prevents model/provider fallback after the user cancels, and prevents partially planned seasons or scripts from being saved.
+- Fixed the misleading “optional starting point” behavior: Plan a series now works with an empty story seed and asks FRIDAY to invent an original Roblox series concept from scratch, using VISION research as guidance where available.
+- Added one bounded format-recovery pass when FRIDAY returns malformed or incomplete season JSON; it explicitly requests the exact episode count and complete series bible. Existing quality audit and minimum score gate remain in place.
+- Added tests for abort propagation/no fallback after cancellation and the season format-recovery prompt. Service-worker cache bumped to v91.
+- Validation: pending GitHub Actions. ₹0-only provider gate and free-only fallback restrictions remain unchanged. Live provider and browser interaction testing are still required.
+
 ## Vision free-tier quota recovery (branch fix/vision-free-tier-quota-fallback)
 - Root cause found in the merged StoryForge request wrapper: it forced `fallbacks: ""`, unintentionally disabling configured free Gemini Flash model fallbacks along with paid fallbacks. An exhausted Gemini daily quota therefore surfaced as a hard failure even when other free models were configured.
 - Fix implemented: restore only provider-verified free model fallbacks; retry remaining free provider configurations (including OpenRouter `:free` and local Ollama when configured) after a provider quota/rate-limit failure. Paid models/endpoints remain excluded by the StoryForge allowlist. Shared Gemini fallbacks are not leaked into OpenRouter or local Ollama configurations.
