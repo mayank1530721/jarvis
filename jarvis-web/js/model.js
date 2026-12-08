@@ -147,16 +147,17 @@
         }
       } catch (e3) {}
       detail = String(detail || "The provider returned no error details").replace(/\s+/g, " ").slice(0, 700);
-      if (res.status === 400 && body.reasoning_effort && /reasoning/i.test(detail)) return callOnce(Object.assign({}, c, { reasoning: "" }), model, messages, tools, onToken, stream);   // this provider does not accept it
-      if (res.status === 400 && /thought_signature/i.test(detail) && !c._flat) return callOnce(Object.assign({}, c, { _flat: true }), model, flattenToolHistory(messages), tools, onToken, stream);   // the placeholder was not enough: drop the old function calls instead
+      if (res.status === 400 && body.reasoning_effort && /reasoning/i.test(detail)) return callOnce(Object.assign({}, c, { reasoning: "" }), model, messages, tools, onToken, stream, externalSignal);   // this provider does not accept it
+      if (res.status === 400 && /thought_signature/i.test(detail) && !c._flat) return callOnce(Object.assign({}, c, { _flat: true }), model, flattenToolHistory(messages), tools, onToken, stream, externalSignal);   // the placeholder was not enough: drop the old function calls instead
       if (res.status === 400 && /tools?\W*array|requires? (?:a )?non.?empty tools|tool.?call(?:ing)? model/i.test(detail) && !(tools && tools.length) && !c._noop) {
         // some free OpenRouter models are tool-call-only and refuse a plain chat request: give them a harmless unused tool and drop any call to it
         var NOOP = [{ type: "function", function: { name: "noop", description: "Unused. Never call this.", parameters: { type: "object", properties: {} } } }];
-        var r2 = await callOnce(Object.assign({}, c, { _noop: true }), model, messages, NOOP, onToken, stream);
+        var r2 = await callOnce(Object.assign({}, c, { _noop: true }), model, messages, NOOP, onToken, stream, externalSignal);
         if (r2 && r2.tool_calls) r2.tool_calls = r2.tool_calls.filter(function (t) { return !(t.function && t.function.name === "noop"); });
         if (r2 && r2.tool_calls && !r2.tool_calls.length) delete r2.tool_calls;
         return r2;
       }
+      if (externalSignal && externalSignal.aborted) { externalSignal.removeEventListener("abort", relayAbort); var cancelledResponse = new Error("Cancelled by user"); cancelledResponse.cancelled = true; throw cancelledResponse; }
       if (externalSignal) externalSignal.removeEventListener("abort", relayAbort);
       var he = new Error("API error " + res.status + ": " + detail);
       he.status = res.status;
