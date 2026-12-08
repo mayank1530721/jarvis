@@ -217,38 +217,109 @@
   <textarea id="huntDesc" style="min-height:90px" maxlength="500" placeholder="Newly opened cafes in Pune with a plain website or none"></textarea>
   <div class="drow"><button id="huntNo" type="button">Cancel</button><button class="primary" id="huntGo" type="button">Start</button></div>
 </dialog>
-<dialog id="shortsDlg">
-  <h3>Roblox Shorts studio</h3>
-  <small>Faceless Roblox story Shorts and connected seasons. StoryForge uses free-tier AI only (Gemini Flash with billing disabled, OpenRouter :free, or local Ollama); it stops at free quotas and never switches to a paid model. Research uses public search. No paid tools or subscriptions are required.</small>
-  <label>Series (10 to 15 connected episodes, same characters, a cliffhanger each)</label>
-  <div class="drow" style="justify-content:flex-start;gap:8px"><select id="shSeriesPick" style="flex:1"></select><select id="shEps" style="width:auto"><option value="10">10 eps</option><option value="12" selected>12 eps</option><option value="15">15 eps</option></select><button id="shSeriesNew" type="button">Plan a series</button></div>
-  <small id="shSeriesInfo" style="display:block;white-space:pre-wrap;margin:4px 0"></small>
-  <div id="shEpRow" class="drow" style="justify-content:flex-start;gap:8px" hidden><select id="shEpPick" style="flex:1"></select><button id="shEpOpen" type="button">Open</button><button class="primary" id="shEpWrite" type="button">Write this episode</button></div>
-  <label>Story idea (also the seed for a series)</label><textarea id="shTopic" style="min-height:60px" maxlength="400" placeholder="I joined a server where every player was frozen and one of them turned to look at me"></textarea>
-  <div class="drow" style="justify-content:flex-start;gap:8px"><button id="shIdeasBtn" type="button">Find trending ideas</button><select id="shStyle" style="width:auto"></select><button class="primary" id="shWrite" type="button">Write script</button></div>
-  <div id="shIdeas" class="quick" style="grid-template-columns:1fr;margin-top:8px"></div>
-  <label>Title</label><input id="shTitle" maxlength="100">
-  <label>Script (you can edit it) <span id="shCount" style="text-transform:none;letter-spacing:0"></span></label><textarea id="shScript" style="min-height:150px" maxlength="1200"></textarea>
-  <small id="shScenes"></small>
-  <label>Description</label><textarea id="shDesc" style="min-height:50px" maxlength="400"></textarea>
-  <label>Tags (separated by spaces)</label><input id="shTags" maxlength="200">
-  <label>Length</label><select id="shLen"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
-  <label>Look of the video</label><select id="shLook"><option value="roblox3d">3D Roblox-style (animated story, recommended)</option><option value="stickman">Stickman cartoon (animated story)</option><option value="blocky">Blocky Roblox-style cartoon (animated story)</option><option value="footage">My own gameplay footage / plain background</option></select>
-  <label>Caption style</label><select id="shCaps"><option value="highlight">White with a yellow key word</option><option value="classic">Plain white</option></select>
-  <label style="display:flex;gap:8px;align-items:center"><input id="shCloud" type="checkbox" style="width:auto"> Optional GitHub cloud render (standard runners are free on public repos; sends the draft and voice to the repo; off by default)</label>
-  <label style="display:flex;gap:8px;align-items:center"><input id="shSfx" type="checkbox" checked style="width:auto"> Music for the story's style, whooshes and pops (made in your browser)</label>
-  <label>Voice</label><select id="shVoice"></select>
-  <label>Voice style (optional, for example: spooky whisper, excited)</label><input id="shVoiceStyle" maxlength="60">
-  <label>Background gameplay video (only for the "own footage" look)</label><input id="shFootage" type="file" accept="video/*">
-  <small id="shMsg" role="status" style="display:block;margin-top:10px;font-size:14px"></small>
-  <progress id="shBar" max="100" hidden style="width:100%;height:10px"></progress>
-  <div id="shResult" hidden><video id="shVideo" controls playsinline style="width:100%;max-height:420px;margin-top:8px;background:#000"></video>
-    <div class="drow" style="justify-content:flex-start;gap:10px;flex-wrap:wrap"><label><input type="checkbox" id="shPostIg" checked> Instagram</label><label><input type="checkbox" id="shPostYt" checked> YouTube</label><label>Post at <input type="datetime-local" id="shPostAt"></label><small>(leave empty = now)</small></div>
-    <div class="drow"><button class="primary" id="shPost" type="button">FRIDAY: post via Uplika</button></div>
-    <div class="drow"><button id="shCopy" type="button">Copy title + tags</button><button class="primary" id="shDownload" type="button">Download video</button></div></div>
-  <div class="drow"><button id="shClose" type="button">Close</button><button class="primary" id="shMake" type="button">Make video</button></div>
-</dialog>
-<dialog id="offerDlg">
+<dialog id="shortsDlg" class="sf-dialog" aria-labelledby="sf-title">
+  <div class="sf-shell">
+    <header class="sf-hero">
+      <div class="sf-topline">
+        <div class="sf-brand"><span class="sf-mark">J</span><span>JARVIS <b>/ STORYFORGE</b></span></div>
+        <span class="sf-zero">₹0 BUDGET MODE</span>
+        <button id="shClose" class="sf-close" type="button" aria-label="Close studio">×</button>
+      </div>
+      <p class="sf-kicker">ROBLOX STORY & SHORTS STUDIO</p>
+      <h3 id="sf-title">Build a world people can't leave.</h3>
+      <p class="sf-intro">Research the opportunity. Build the season. Make every episode earn the next click.</p>
+      <div id="shFreeStatus" class="sf-free-status" role="status" aria-live="polite">Checking free AI setup…</div>
+    </header>
+
+    <section class="sf-card sf-season">
+      <div class="sf-section-head">
+        <div><p class="sf-kicker">01 / STORY UNIVERSE</p><h4>Plan a whole season</h4><p class="sf-muted">One world. Recurring characters. A payoff worth waiting for.</p></div>
+        <span class="sf-step">STORYFORGE</span>
+      </div>
+      <div class="sf-season-controls">
+        <div class="sf-field sf-grow"><label for="shSeriesPick">Saved series</label><select id="shSeriesPick"></select></div>
+        <div class="sf-field sf-episode-count"><label for="shEps">Episodes</label><select id="shEps"><option value="10">10 episodes</option><option value="12" selected>12 episodes</option><option value="15">15 episodes</option></select></div>
+        <button id="shSeriesNew" class="sf-button sf-button-primary" type="button"><span>＋</span> Plan a series</button>
+      </div>
+      <div id="shSeriesInfo" class="sf-series-bible" aria-live="polite"></div>
+      <div id="shEpRow" class="sf-episode-row" hidden>
+        <div class="sf-field sf-grow"><label for="shEpPick">Season episodes</label><select id="shEpPick"></select></div>
+        <button id="shEpOpen" class="sf-button" type="button">Open draft</button>
+        <button id="shEpWrite" class="sf-button sf-button-primary" type="button">Write episode →</button>
+      </div>
+    </section>
+
+    <section class="sf-card sf-idea">
+      <div class="sf-section-head">
+        <div><p class="sf-kicker">02 / RESEARCH & CONCEPT</p><h4>Find the story worth telling</h4><p class="sf-muted">VISION looks for audience curiosity, sharp hooks and room for a series—not just random trends.</p></div>
+        <span class="sf-number">02</span>
+      </div>
+      <div class="sf-field">
+        <label for="shTopic">Your story seed <span class="sf-optional">optional starting point</span></label>
+        <textarea id="shTopic" class="sf-topic" maxlength="400" placeholder="Example: Every player in this town remembers a different version of yesterday…"></textarea>
+      </div>
+      <div class="sf-idea-actions">
+        <button id="shIdeasBtn" class="sf-button" type="button"><span>⌕</span> Research ideas</button>
+        <div class="sf-field sf-style"><label for="shStyle">Story flavour</label><select id="shStyle"></select></div>
+        <button id="shWrite" class="sf-button sf-button-primary" type="button">Write a standalone Short →</button>
+      </div>
+      <div id="shIdeas" class="sf-ideas" aria-live="polite"></div>
+    </section>
+
+    <section class="sf-card sf-editor">
+      <div class="sf-section-head">
+        <div><p class="sf-kicker">03 / SCRIPT LAB</p><h4>Turn the idea into a mini-film</h4><p class="sf-muted">A tested cold open, escalating beats, visual actions and an ending with impact.</p></div>
+        <span class="sf-number">03</span>
+      </div>
+      <div class="sf-field"><label for="shTitle">Video title</label><input id="shTitle" maxlength="100" placeholder="A title that makes a promise"></div>
+      <div class="sf-field sf-script-field">
+        <label for="shScript">Voice-over script <span id="shCount" class="sf-word-count">0 words</span></label>
+        <textarea id="shScript" class="sf-script" maxlength="1200" placeholder="Your story appears here. Edit any line before making the video."></textarea>
+      </div>
+      <small id="shScenes" class="sf-scenes"></small>
+      <div class="sf-meta-grid">
+        <div class="sf-field"><label for="shDesc">Description</label><textarea id="shDesc" class="sf-meta" maxlength="400" placeholder="A short description and comment prompt"></textarea></div>
+        <div class="sf-field"><label for="shTags">Tags <span class="sf-optional">space separated</span></label><input id="shTags" maxlength="200" placeholder="roblox stories shorts"></div>
+      </div>
+    </section>
+
+    <details class="sf-settings">
+      <summary><span><b>04 / PRODUCTION SETTINGS</b><small>Length, animation, captions, voice and rendering</small></span><span class="sf-chevron">⌄</span></summary>
+      <div class="sf-settings-grid">
+        <div class="sf-field"><label for="shLen">Video length</label><select id="shLen"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></div>
+        <div class="sf-field"><label for="shLook">Animation style</label><select id="shLook"><option value="roblox3d">3D Roblox-style · recommended</option><option value="stickman">Stickman cartoon</option><option value="blocky">Blocky Roblox-style</option><option value="footage">My gameplay footage</option></select></div>
+        <div class="sf-field"><label for="shCaps">Captions</label><select id="shCaps"><option value="highlight">Highlight spoken words</option><option value="classic">Classic white</option></select></div>
+        <div class="sf-field"><label for="shVoice">AI voice</label><select id="shVoice"></select></div>
+        <div class="sf-field sf-wide"><label for="shVoiceStyle">Voice direction <span class="sf-optional">optional</span></label><input id="shVoiceStyle" maxlength="60" placeholder="e.g. tense whisper, excited narrator, warm storyteller"></div>
+        <div class="sf-checks sf-wide">
+          <label class="sf-check"><input id="shSfx" type="checkbox" checked><span><b>Sound design</b><small>Procedural music, whooshes and scene impacts generated in the browser.</small></span></label>
+          <label class="sf-check"><input id="shCloud" type="checkbox"><span><b>Optional GitHub cloud render</b><small>Uses standard free runners on a public repo, but uploads the draft and voice to the repo's renders branch. Off by default.</small></span></label>
+        </div>
+        <div class="sf-field sf-wide"><label for="shFootage">Your gameplay footage <span class="sf-optional">only for My gameplay footage</span></label><input id="shFootage" type="file" accept="video/*"></div>
+      </div>
+      <p class="sf-free-note">Zero paid generators or subscriptions. AI scripts and voice use free-tier quotas; local Ollama is also supported. When a free limit is reached, the studio stops instead of switching to a paid model. Gemini AI Studio keys must belong to a project with billing disabled.</p>
+    </details>
+
+    <div id="shMsg" class="sf-message" role="status" aria-live="polite"></div>
+    <progress id="shBar" class="sf-progress" max="100" hidden></progress>
+
+    <section id="shResult" class="sf-result" hidden>
+      <div class="sf-section-head"><div><p class="sf-kicker">05 / PREVIEW</p><h4>Your Short</h4><p class="sf-muted">Watch it once before you download or publish.</p></div><span class="sf-step">READY TO REVIEW</span></div>
+      <video id="shVideo" controls playsinline></video>
+      <div class="sf-publish">
+        <div class="sf-publish-title">Publishing options</div>
+        <div class="sf-publish-checks"><label><input type="checkbox" id="shPostIg" checked> Instagram</label><label><input type="checkbox" id="shPostYt" checked> YouTube</label></div>
+        <div class="sf-field"><label for="shPostAt">Schedule with Uplika <span class="sf-optional">leave empty to publish now</span></label><input type="datetime-local" id="shPostAt"></div>
+        <div class="sf-publish-actions"><button class="sf-button" id="shCopy" type="button">Copy title + tags</button><button class="sf-button sf-button-primary" id="shDownload" type="button">Download video ↓</button><button class="sf-button" id="shPost" type="button">FRIDAY · Post via Uplika</button></div>
+      </div>
+    </section>
+
+    <footer class="sf-footer">
+      <span class="sf-footer-note">Your drafts and saved seasons stay in this browser.</span>
+      <button class="sf-button sf-button-primary sf-make" id="shMake" type="button">Make video <span>→</span></button>
+    </footer>
+  </div>
+</dialog><dialog id="offerDlg">
   <h3>Your offer sheet</h3>
   <small>FRIDAY answers cafes only from this. Anything not written here, she asks you. Write it the way you would say it to a cafe owner.</small>
   <label>About your product (FRIDAY explains it to cafes in her own words; edit it any time)</label><textarea id="oProduct" style="min-height:120px" maxlength="2500"></textarea>
