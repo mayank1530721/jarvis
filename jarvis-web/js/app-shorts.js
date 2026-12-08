@@ -218,7 +218,7 @@
         season = J.storyforge.parseSeason(fixedFormat,n);
       }
       if (!season) { shMsg("The season draft was incomplete after a format retry. Nothing was saved. Try again with 10 episodes or a shorter story seed."); return; }
-      season.style=style; season.sec=sec; season.research=research; season.ideaSource=options.idea?(options.idea.evidenceNote?"research":"original"):"planner"; season.audit=J.storyforge.auditFullSeason(season);
+      season.style=style; season.sec=sec; season.research=research; season.ideaSource=options.idea?(options.ideaMode==="research"?"research":"original"):"planner"; season.audit=J.storyforge.auditFullSeason(season);
       if (season.audit.issues.length) {
         try {
           const repair=await storyforgeAsk("friday",J.storyforge.seasonRepairPrompt(season,season.audit),"Repair the season plan. Return the full JSON.",{maxTokens:12000,timeout:110000,signal:job.signal});
@@ -263,7 +263,7 @@
       const actions=el("div","sf-idea-card-actions",""),use=el("button","sf-button","Use as seed"),make=el("button","sf-button sf-button-primary","Plan this series →");
       use.type="button"; make.type="button";
       use.onclick=()=>{$("shTopic").value=seriesIdeaSeed(i);shMsg("Idea loaded into the seed box. Edit it or press Plan a series.");$("shTopic").scrollIntoView({behavior:"smooth",block:"center"});};
-      make.onclick=async()=>{$("shTopic").value=seriesIdeaSeed(i);await planSeries({skipResearch:true,researchNotes:notes,idea:i});};
+      make.onclick=async()=>{$("shTopic").value=seriesIdeaSeed(i);await planSeries({skipResearch:true,researchNotes:notes,idea:i,ideaMode:mode});};
       actions.appendChild(use);actions.appendChild(make);card.appendChild(actions);host.appendChild(card);
     });
   }
