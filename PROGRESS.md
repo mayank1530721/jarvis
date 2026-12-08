@@ -260,10 +260,12 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Added regression tests for spoofed/malformed provider endpoints while retaining accepted free Gemini Flash, OpenRouter free and local Ollama cases.
 - Added GitHub Actions logic CI for pushes to main/development branches and pull requests to main. It runs the full `node jarvis-web/tests/logic.test.js` suite and JavaScript syntax checks on every app script and service worker. This is intended to expose failures that earlier source-only checks could not catch.
 - Bumped the service-worker shell cache to v88.
-- Verification pending: GitHub Actions must complete on this branch; CI will report whether the complete existing logic suite passes on Node 20. Live AI-provider, browser rendering and real-device video checks remain separate.
+- Verification: GitHub Actions passed on the final hook-enforcement commit; all 229 logic checks passed and every app JavaScript file plus the service worker passed `node --check`. Live AI-provider, browser rendering and real-device video checks remain separate.
 
 - CI follow-up: first full Node 20 run exposed a pre-existing robustness bug: `auditSeason` dereferenced missing hook fields in malformed model output, causing a crash. The auditor now normalizes incomplete records safely, validates in-season mystery payoffs and hook-mechanism coverage, and reports issues instead of throwing. The old malformed-season test now checks the real rejection threshold; a null-record regression case was added. CI runs syntax checks before the logic suite so both results remain visible.
 
 - Episode hook enforcement: FRIDAY is explicitly instructed to use the selected StoryForge cold-open verbatim, but that was previously only a prompt instruction. The writer loop now checks the first spoken sentence against the approved hook, flags mismatches for repair, and penalizes mismatching candidates so a weaker rewrite cannot replace the correct hook. Punctuation/case differences are tolerated; changed wording is not. Regression coverage added.
 
 - Final source review caught and corrected an over-escaped whitespace regex in the new first-line hook matcher before release; its regression test is included in the CI suite.
+
+- Final CI evidence: [run 48158833828](https://github.com/mayank1530721/jarvis/actions/runs/48158833828) completed successfully on the final StoryForge quality branch commit (229 checks; syntax checks green).
