@@ -85,8 +85,8 @@
       let out; try { out = await agentAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 10000, timeout: 90000 }); } finally { stop(); }
       const s = J.storyforge.parseSeason(out, n); if (!s) { shMsg("FRIDAY did not return a valid StoryForge season bible. Nothing was saved; try again."); return; }
       s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditSeason(s);
-      if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
       if (s.audit.issues.length) { const repair = await agentAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 10000, timeout: 90000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
+      if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
       saveSeries([s].concat(allSeries())); renderSeries(s.id);
       shMsg("StoryForge season ready: \"" + s.title + "\" — " + s.episodes.length + " episodes, season bible, mysteries and payoff map. Quality gate: " + s.audit.score + "/100. Pick an episode and write it.");
     } catch (e) { shMsg("Could not plan the series: " + e.message); } finally { shortBusy = false; }
@@ -122,15 +122,14 @@
       const research = extra && extra.series.research || await researchBrief(false, topic, $("shStyle").value), ctx = { research };
       if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-5).map(e => ({ n: e.n, summary: e.summary, hook: e.actualHook || e.hook })); }
       const anim = $("shLook").value !== "footage"; let rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx);
+      rules += "\\nFULL VISION RESEARCH DOSSIER (evidence and interpretation; use for topic/hook taste, never copy):\\n" + String(research || "").slice(0, 5200) + "\\n";
       if (extra && extra.series.engine === "storyforge-v1") rules += J.storyforge.episodeRules({ series: extra.series, episode: extra.ep, prev: ctx.prev });
       const parse = anim ? (t => J.shorts.parseStory(t, extra ? extra.series.characters : null)) : J.shorts.parseScript;
       // Step 1: six hooks and the strongest one picked (one call), step 2: the story is written around it.
       let hook = ""; const sec = $("shLen").value;
       try {
         shMsg("Step 1 of 2: FRIDAY is writing 6 hooks and picking the strongest...");
-        hook = extra && extra.series.engine === "storyforge-v1"
-          ? ((J.storyforge.parseHookLab(await agentAsk("friday", J.storyforge.hookPrompt(topic, research, extra.ep, ctx.prev), "Generate 8 distinct cold opens and select the strongest.")) || {}).best || "")
-          : J.shorts.parsePick(await agentAsk("friday", J.shorts.hookRules(sec), "Story idea: " + topic));
+        hook = ((J.storyforge.parseHookLab(await agentAsk("friday", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.")) || {}).best || "");
       } catch (e) { hook = ""; }
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
@@ -145,7 +144,9 @@
           }
         } catch (e) { console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
       }
-      let bestScore = s && s.story ? J.shorts.quality(s, $("shLen").value).score : (s ? Math.max(0, 100 - bad.length * 12) : 0);
+      let episodeAudit = s && extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(s, $("shLen").value, extra.ep, ctx.prev) : null;
+      if (episodeAudit && episodeAudit.issues.length) bad = bad.concat(episodeAudit.issues);
+      let bestScore = episodeAudit ? episodeAudit.score : (s && s.story ? J.shorts.quality(s, $("shLen").value).score : (s ? Math.max(0, 100 - bad.length * 12) : 0));
       // Two bounded editor passes: keep the strongest complete draft, never replace it with a weaker rewrite.
       for (let pass = 0; bad.length && pass < 2; pass++) {
         const critique = bad.slice(0, 10).join("; ");
@@ -154,7 +155,9 @@
         const candidate = parse(await agentAsk("friday", rules, repairBrief));
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
-        const candidateScore = candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12);
+        const candidateAudit = extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(candidate, $("shLen").value, extra.ep, ctx.prev) : null;
+        if (candidateAudit && candidateAudit.issues.length) candidateBad.push.apply(candidateBad, candidateAudit.issues);
+        const candidateScore = candidateAudit ? candidateAudit.score : (candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12));
         if (candidateScore > bestScore || (candidateScore === bestScore && candidateBad.length < bad.length)) { s = candidate; bad = candidateBad; bestScore = candidateScore; }
       }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
