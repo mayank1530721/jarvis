@@ -10,7 +10,7 @@
 
   function updateStoryforgeFreeStatus() {
     const box = $("shFreeStatus"); if (!box) return;
-    const options = [cfgFor("friday"), cfgFor("vision"), cfg()];
+    const options = [cfgFor("friday"), cfgFor("vision"), cfg(), orKey() ? orCfg() : null];
     const active = options.find(c => c && c.key && J.storyforge.isFreeProvider(c));
     box.classList.toggle("is-blocked", !active);
     if (!active) {
