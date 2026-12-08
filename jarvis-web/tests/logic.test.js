@@ -13,6 +13,24 @@ const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error("
 const testAsync = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error("FAIL: " + name + "\n  " + e.message); process.exitCode = 1; } };
 
 // ---------- STORYFORGE ----------
+test("StoryForge allows only zero-price provider routes and blocks paid endpoints", () => {
+  const free = [
+    { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
+    { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+    { base: "https://openrouter.ai/api/v1", model: "openrouter/free" },
+    { base: "https://openrouter.ai/api/v1", model: "meta-llama/llama-3.3-70b-instruct:free" },
+    { base: "http://localhost:11434/v1", model: "qwen2.5:7b" }
+  ];
+  free.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), true, JSON.stringify(c)));
+  const paid = [
+    { base: "https://api.mistral.ai/v1", model: "mistral-large-latest" },
+    { base: "https://api.openai.com/v1", model: "gpt-4.1" },
+    { base: "https://openrouter.ai/api/v1", model: "anthropic/claude-sonnet" },
+    { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-pro" },
+    { base: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" }
+  ];
+  paid.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), false, JSON.stringify(c)));
+});
 test("StoryForge research query plan targets hooks, viewer signals and series potential", () => {
   const q = J.storyforge.researchQueries("mystery school", "scary", 2026);
   assert.ok(q.length >= 7);
