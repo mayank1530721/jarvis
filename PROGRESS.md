@@ -1,3 +1,11 @@
+## Series Idea Lab — original-first series concepts (branch feat/series-idea-lab)
+- Added original-idea-first generation to the existing Roblox Shorts StoryForge panel. VISION can invent six fresh Roblox series concepts without web research; this is the recommended default and avoids spending research requests or making unsupported trend claims.
+- Added a separate research-opportunities mode using VISION's evidence dossier. It distinguishes source-backed observations from creative hypotheses; if research is unavailable or the free quota is exhausted, it can still attempt original concepts without pretending they are trending.
+- Each idea includes a clickable promise, world rule, protagonist want, repeatable episode engine, emotional promise, visual signature, season payoff, evidence note and a weighted 0–100 fit score emphasizing serial depth and originality.
+- Added "Use as seed" and "Plan this series" actions. Selecting a concept passes the complete brief directly to FRIDAY and skips duplicate research; existing Plan a Series, season bible, episode count, audits, saved series and renderer remain intact.
+- Added prompt/parser regression tests and bumped the service-worker cache to v93. The ₹0-only provider restrictions are unchanged.
+- Validation pending. No live provider requests or browser UI tests have been run yet.
+
 # Jarvis progress log
 
 ## StoryForge cancellation and series planner recovery (branch fix/storyforge-cancel-and-series-planner)
