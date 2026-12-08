@@ -1,4 +1,5 @@
 name: Render a Short in the cloud
+run-name: Render ${{ inputs.name }}
 # Renders a Short on a free GitHub runner (exact 30 fps H.264 + AAC), so a slow laptop is never involved.
 # The Jarvis app puts renders/<name>/draft.json and voice.wav on the "renders" branch, starts this workflow with <name>,
 # and downloads renders/<name>/short.mp4 that this workflow commits back to the same branch. You can also run it by hand.
