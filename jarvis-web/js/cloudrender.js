@@ -49,12 +49,16 @@
     async function cancelWorkflow() {
       if (!dispatched) return;
       try {
-        var runs = await api(token, "GET", "/repos/" + repo + "/actions/workflows/" + WF + "/runs?event=workflow_dispatch&per_page=10");
-        if (runs.ok) {
-          var list = ((await runs.json()).workflow_runs || []).filter(function (r) {
-            return Date.parse(r.created_at) >= dispatchedAt && (r.display_title === "Render " + id || r.name === "Render " + id);
-          });
-          if (!activeRunId && list.length) activeRunId = list[0].id;
+        // GitHub may take a moment to expose a newly dispatched run in the runs list.
+        for (var attempt = 0; attempt < 3 && !activeRunId; attempt++) {
+          var runs = await api(token, "GET", "/repos/" + repo + "/actions/workflows/" + WF + "/runs?event=workflow_dispatch&per_page=10");
+          if (runs.ok) {
+            var list = ((await runs.json()).workflow_runs || []).filter(function (r) {
+              return Date.parse(r.created_at) >= dispatchedAt && (r.display_title === "Render " + id || r.name === "Render " + id);
+            });
+            if (list.length) activeRunId = list[0].id;
+          }
+          if (!activeRunId && attempt < 2) await sleep(450);
         }
         if (activeRunId) await api(token, "POST", "/repos/" + repo + "/actions/runs/" + activeRunId + "/cancel");
       } catch (e) { /* best-effort remote cancellation; local wait still stops immediately */ }
@@ -68,9 +72,11 @@
       await put(token, repo, dir + "/voice.wav", b64bytes(wav), "Voice for " + id, signal);
       check(); status("Cloud step 2 of 3: starting the render on GitHub...");
       dispatchedAt = Date.now() - 15000;
+      // Mark the dispatch as potentially live before awaiting it: the user may abort after
+      // GitHub accepted the request but before the browser receives its 204 response.
+      dispatched = true;
       var dis = await api(token, "POST", "/repos/" + repo + "/actions/workflows/" + WF + "/dispatches", { ref: "main", inputs: { name: id } }, null, signal);
       if (!dis.ok) throw fail(dis, "Could not start the render workflow (is .github/workflows/" + WF + " on the main branch?)");
-      dispatched = true;
       while (Date.now() - started < timeout) {
         await wait(10000); var secs = Math.round((Date.now() - started) / 1000);
         status("Cloud step 3 of 3: rendering on GitHub, " + secs + " s so far (usually 1 to 3 minutes)...");
