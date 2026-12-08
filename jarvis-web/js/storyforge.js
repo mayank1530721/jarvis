@@ -248,6 +248,63 @@
     return { score: Math.max(0, Math.min(100, score)), issues: unique(issues), hook: hook, hookScore: hs.score, base: base };
   };
 
+
+  // Cinematic showrunner layer: craft principles, not imitation of any filmmaker.
+  var baseSeasonPrompt = SF.seasonPrompt;
+  SF.seasonPrompt = function (n, sec, style, research) {
+    return baseSeasonPrompt(n, sec, style, research) +
+      "\nCINEMATIC SHOWRUNNER REQUIREMENTS: Treat the season as a chain of short films, not narrated summaries. Every major beat must be filmable in Roblox with clear geography, screen direction, character positions, prop continuity and a visible consequence. Prefer visual action and reaction over explanatory dialogue. Every episode needs a visual motif that recurs but changes meaning, a dramatic question, a defining irreversible choice/cost, and a distinctive set-piece with an objective, spatial obstacle and power shift. Plant at least two observable clues before each major reveal; twists must be fair-play and deepen character/theme. Use sound bridges as story information.\n" +
+      "Nonlinear time is optional, never a gimmick: use at most three time layers, label them, keep a chronology ledger, and give viewers a consistent visual/audio orientation cue. Prefer linear chronology when it better serves clarity and emotion. The emotional climax must be caused by the protagonist's defining choice. Avoid coincidence-driven plot turns, arbitrary reveals and exposition dumps.\n" +
+      "Add these fields to every episode JSON object: visualMotif, motifShift, dramaticQuestion, irreversibleChoice, setPiece, soundBridge, timeLayer (linear/past/future label), orientationCue, clues (array of 2-3 observable clues). Keep the original schema and all required fields.";
+  };
+  var baseParseSeason = SF.parseSeason;
+  SF.parseSeason = function (raw, expected) {
+    var parsed = baseParseSeason(raw, expected);
+    if (!parsed) return null;
+    var source = typeof raw === "string" ? parse(raw) : raw;
+    (parsed.episodes || []).forEach(function (ep, i) {
+      var e = source && source.episodes && source.episodes[i] || {};
+      ep.visualMotif = clean(e.visualMotif, 180);
+      ep.motifShift = clean(e.motifShift, 220);
+      ep.dramaticQuestion = clean(e.dramaticQuestion, 180);
+      ep.irreversibleChoice = clean(e.irreversibleChoice, 220);
+      ep.setPiece = clean(e.setPiece, 260);
+      ep.soundBridge = clean(e.soundBridge, 180);
+      ep.timeLayer = clean(e.timeLayer || "linear", 60);
+      ep.orientationCue = clean(e.orientationCue, 180);
+      ep.clues = list(e.clues, 4, 180);
+    });
+    return parsed;
+  };
+  SF.auditCinematicSeason = function (season) {
+    var eps = season && Array.isArray(season.episodes) ? season.episodes : [];
+    var issues = [], score = 100;
+    function fail(points, message) { score -= points; issues.push(message); }
+    if (!eps.length) return { score: 0, issues: ["no episodes to audit"], metrics: {} };
+    var count = function (field) { return eps.filter(function (e) { return e && clean(e[field], 260); }).length; };
+    ["visualMotif", "motifShift", "dramaticQuestion", "irreversibleChoice", "setPiece"].forEach(function (field) {
+      if (count(field) < Math.ceil(eps.length * 0.75)) fail(5, "cinematic coverage is weak for " + field);
+    });
+    var motifs = unique(eps.map(function (e) { return clean(e && e.visualMotif, 180).toLowerCase(); }).filter(Boolean));
+    if (motifs.length < Math.min(3, Math.ceil(eps.length * 0.35))) fail(7, "visual motif system needs recurrence and meaningful variation");
+    if (count("clues") < Math.ceil(eps.length * 0.4)) fail(5, "major reveals need observable clues planted before the reveal");
+    if (count("soundBridge") < Math.ceil(eps.length * 0.5)) fail(4, "sound bridges should carry story information across key cuts");
+    var layers = unique(eps.map(function (e) { return clean(e && e.timeLayer || "linear", 60).toLowerCase(); }).filter(Boolean));
+    if (layers.length > 3) fail(8, "too many time layers make chronology difficult to follow");
+    if (layers.length > 1 && count("orientationCue") < Math.ceil(eps.length * 0.7)) fail(8, "nonlinear episodes need clear visual/audio orientation cues");
+    var choices = eps.filter(function (e) { return /\b(lose|sacrifice|give up|betray|confess|destroy|choose|risk|cost|leave|stay|save|abandon)\b/i.test(clean(e && e.irreversibleChoice, 220)); }).length;
+    if (choices < Math.ceil(eps.length * 0.5)) fail(6, "character decisions need visible irreversible costs, not just plot events");
+    return { score: Math.max(0, score), issues: issues, metrics: { motifVariety: motifs.length, clueEpisodes: count("clues"), soundBridgeEpisodes: count("soundBridge"), timeLayers: layers.length, irreversibleChoices: choices } };
+  };
+  SF.auditFullSeason = function (season) {
+    var structure = SF.auditSeason(season), cinematic = SF.auditCinematicSeason(season);
+    return { score: Math.min(structure.score, cinematic.score), issues: unique(structure.issues.concat(cinematic.issues)), metrics: Object.assign({}, structure.metrics, { cinematic: cinematic.metrics }), structure: structure, cinematic: cinematic };
+  };
+  var baseEpisodeRules = SF.episodeRules;
+  SF.episodeRules = function (ctx) {
+    return baseEpisodeRules(ctx) + "\nCINEMATIC EXECUTION: Translate the set-piece into Roblox blocking with clear geography, screen direction, foreground/background, character positions, prop continuity and camera intention. Make the visual motif evolve, not merely recur. Use observable clues before reveals. Let silence, pauses and reaction shots carry emotion. Use orientation cues on time transitions. Prefer a strong final image that reframes the opening motif when earned.";
+  };
+
   J.storyforge = SF;
   if (typeof module !== "undefined" && module.exports) module.exports = SF;
 })(typeof window !== "undefined" ? window : globalThis);
