@@ -186,7 +186,15 @@
     shortBusy = true; const job = beginShortJob("FRIDAY is preparing your series plan…");
     try {
       const n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
-      const research = await researchBrief(false, seed, style, { signal: job.signal });
+      let research = "";
+      try { research = await researchBrief(false, seed, style, { signal: job.signal }); }
+      catch (researchError) {
+        if (isCancelled(researchError) || job.signal.aborted) throw researchError;
+        // Trend research enriches a series, but it must never block the core planner.
+        // FRIDAY may use a different configured free provider even when VISION's provider is out of quota.
+        console.warn("StoryForge series planning will continue without a research dossier:", researchError);
+        shMsg("VISION research is unavailable right now. FRIDAY will still build the series from an original concept…");
+      }
       if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
       const stop = ticking("FRIDAY is planning " + n + " connected episodes (series bible, character arcs, mysteries and episode cliffhangers)");
       let out;
