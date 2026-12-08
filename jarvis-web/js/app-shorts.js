@@ -56,7 +56,9 @@
       seen.add(identity);
       // Agent-specific settings may intentionally clear fallbacks. Rebuild a safe list from
       // the agent and shared settings, then allow only models on this exact free provider.
-      const configured = [c.fallbacks || "", shared.fallbacks || ""].filter(Boolean).join(",");
+      const sameSharedEndpoint = String(c.base || "").replace(/\/+$/, "").toLowerCase() === String(shared.base || "").replace(/\/+$/, "").toLowerCase();
+      const sharedModels = sameSharedEndpoint ? [shared.model || "", shared.fallbacks || ""] : [];
+      const configured = [c.fallbacks || ""].concat(sharedModels).filter(Boolean).join(",");
       candidates.push({ ...c, fallbacks: J.storyforge.freeFallbacks(c, configured) });
     });
     if (!candidates.length) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
