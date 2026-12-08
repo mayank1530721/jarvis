@@ -131,6 +131,7 @@
       });
     } catch (err) {
       clearTimeout(timer);
+      if (externalSignal) externalSignal.removeEventListener("abort", relayAbort);
       if (externalSignal && externalSignal.aborted) { var cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
       if (err.name === "AbortError") throw timeoutErr();
       var ne = new Error("Network problem: " + err.message); ne.retry = ne.next = true; throw ne;
@@ -171,6 +172,7 @@
       if (!stream) return (await res.json()).choices[0].message;
       return await readStream(res, onToken, bump);
     } catch (err2) {
+      if (externalSignal && externalSignal.aborted) { var cancelledStream = new Error("Cancelled by user"); cancelledStream.cancelled = true; throw cancelledStream; }
       if (err2.retry || err2.next) throw err2;
       if (err2.name === "AbortError") throw timeoutErr();
       err2.parse = true; throw err2;
