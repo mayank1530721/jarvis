@@ -1,5 +1,11 @@
 # Jarvis progress log
 
+## Vision free-tier quota recovery (branch fix/vision-free-tier-quota-fallback)
+- Root cause found in the merged StoryForge request wrapper: it forced `fallbacks: ""`, unintentionally disabling configured free Gemini Flash model fallbacks along with paid fallbacks. An exhausted Gemini daily quota therefore surfaced as a hard failure even when other free models were configured.
+- Fix in progress: restore only provider-verified free model fallbacks; retry remaining free provider configurations (including OpenRouter `:free` and local Ollama when configured) after a provider quota/rate-limit failure. Paid models/endpoints remain excluded by the StoryForge allowlist.
+- Added pure-logic coverage for same-provider fallback filtering and cache version bump. Validation and CI results to be recorded after checks; no live API quota has been consumed during this code inspection.
+
+
 ## Build BD (branch claude/studio, on top of BC; user: "make a branch and make it till it's good"): this branch is for the video studio quality work, NOT merged until the user says so
 - Callouts: each scene may carry `callout` (1-4 words, e.g. "1.5 BILLION TIRES"), drawn as a bouncing yellow stamp in the upper third; the writer is told to use up to 4 per video.
 - Transitions: fade / whip-pan with motion trails / zoom-through / flash cut (hard cut for shake, quake, burst and jump-scare scenes), chosen per scene; the countdown clock is drawn once after the transition so it no longer ghosts.
