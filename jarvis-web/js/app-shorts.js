@@ -178,7 +178,10 @@
       } catch (e) { hook = ""; }
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
-      let s = parse(await storyforgeAsk("friday", rules, brief)), bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      let s = parse(await storyforgeAsk("friday", rules, brief));
+      const hookMismatch = candidate => !!(hook && candidate && !J.storyforge.hookMatches(candidate.script, hook));
+      let bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
+      if (hookMismatch(s)) bad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
       // Independent editor pass catches story weaknesses that deterministic checks cannot understand.
       if (s && anim) {
         try {
@@ -192,6 +195,7 @@
       let episodeAudit = s && extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(s, $("shLen").value, extra.ep, ctx.prev) : null;
       if (episodeAudit && episodeAudit.issues.length) bad = bad.concat(episodeAudit.issues);
       let bestScore = episodeAudit ? episodeAudit.score : (s && s.story ? J.shorts.quality(s, $("shLen").value).score : (s ? Math.max(0, 100 - bad.length * 12) : 0));
+      if (hookMismatch(s)) bestScore = Math.max(0, bestScore - 12);
       // Two bounded editor passes: keep the strongest complete draft, never replace it with a weaker rewrite.
       for (let pass = 0; bad.length && pass < 2; pass++) {
         const critique = bad.slice(0, 10).join("; ");
@@ -200,9 +204,11 @@
         const candidate = parse(await storyforgeAsk("friday", rules, repairBrief));
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
+        if (hookMismatch(candidate)) candidateBad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
         const candidateAudit = extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(candidate, $("shLen").value, extra.ep, ctx.prev) : null;
         if (candidateAudit && candidateAudit.issues.length) candidateBad.push.apply(candidateBad, candidateAudit.issues);
-        const candidateScore = candidateAudit ? candidateAudit.score : (candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12));
+        const candidateBaseScore = candidateAudit ? candidateAudit.score : (candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12));
+        const candidateScore = Math.max(0, candidateBaseScore - (hookMismatch(candidate) ? 12 : 0));
         if (candidateScore > bestScore || (candidateScore === bestScore && candidateBad.length < bad.length)) { s = candidate; bad = candidateBad; bestScore = candidateScore; }
       }
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }

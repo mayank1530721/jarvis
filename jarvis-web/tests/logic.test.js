@@ -87,6 +87,11 @@ test("StoryForge hook score rewards concrete short hooks and penalizes vague fil
   const lab = J.storyforge.parseHookLab(JSON.stringify({hooks:[{text:"The clock charged me twice.",mechanism:"contradiction"},{text:"Who stole tomorrow from our town?",mechanism:"question"}],best:2,why:"specific"}));
   assert.equal(lab.best, "Who stole tomorrow from our town?");
 });
+test("StoryForge accepts punctuation-only hook differences but catches a changed opening", () => {
+  assert.equal(J.storyforge.hookMatches("Who stole tomorrow? The clock kept moving.", "Who stole tomorrow!"), true);
+  assert.equal(J.storyforge.hookMatches("The mayor stole tomorrow.", "Who stole tomorrow?"), false);
+  assert.equal(J.storyforge.hookMatches("Any opening is fine.", ""), true);
+});
 test("StoryForge continuity prompt carries bible, blueprint, mysteries and prior episodes", () => {
   const prompt = J.storyforge.episodeRules({series:{logline:"A promise",centralQuestion:"Who lied?",theme:"Trust",rules:["Rule A"],characterBible:[{name:"Milo"}],mysteries:[{question:"Who?"}],seasonArc:{midpoint:"A reveal"}},episode:{n:3,hook:"The door remembered me",cliffhanger:"The key spoke",beat:"A new consequence"},prev:[{n:2,summary:"The key was found"}]});
   for (const term of ["A promise","Who lied?","Rule A","The key was found","The key spoke"]) assert.ok(prompt.includes(term),term);
