@@ -292,7 +292,7 @@
     var layers = unique(eps.map(function (e) { return clean(e && e.timeLayer || "linear", 60).toLowerCase(); }).filter(Boolean));
     if (layers.length > 3) fail(8, "too many time layers make chronology difficult to follow");
     if (layers.length > 1 && count("orientationCue") < Math.ceil(eps.length * 0.7)) fail(8, "nonlinear episodes need clear visual/audio orientation cues");
-    var choices = eps.filter(function (e) { return /\b(lose|sacrifice|give up|betray|confess|destroy|choose|risk|cost|leave|stay|save|abandon)\b/i.test(clean(e && e.irreversibleChoice, 220)); }).length;
+    var choices = eps.filter(function (e) { return /\b(lose|loses|lost|sacrifice|sacrifices|sacrificed|give up|betray|betrays|confess|confesses|destroy|destroys|choose|chooses|risk|risks|cost|costs|leave|leaves|stay|stays|save|saves|abandon|abandons)\b/i.test(clean(e && e.irreversibleChoice, 220)); }).length;
     if (choices < Math.ceil(eps.length * 0.5)) fail(6, "character decisions need visible irreversible costs, not just plot events");
     return { score: Math.max(0, score), issues: issues, metrics: { motifVariety: motifs.length, clueEpisodes: count("clues"), soundBridgeEpisodes: count("soundBridge"), timeLayers: layers.length, irreversibleChoices: choices } };
   };
