@@ -216,3 +216,16 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Added automatic physical blocking when FRIDAY omits movement: scene text can trigger running, jumping, entering or exiting; otherwise a travelling walk is inserted periodically. Explicit non-none movement from the storyboard is preserved.
 - Added regression tests for neutral-pose motion and automatic movement fallback.
 - Verification: changed files were fetched back from the development branch and compared successfully. The full Node test suite and a fresh browser MP4 render have not yet been executed; visual quality and real-device frame rate remain unverified.
+
+
+## StoryForge research and serialized storytelling engine
+
+- Created isolated development branch \`claude/storyforge\` from \`claude/studio\`; no merge to main.
+- Added \`jarvis-web/js/storyforge.js\`: evidence-led VISION research query plan and structured dossier prompt; topic opportunity scoring; season-bible generator; 4-act season architecture; recurring character/world-rule bible; mystery seed/payoff tracker; per-episode hooks, goals, conflicts, escalation, reveals, consequences and cliffhangers; season and episode audits; hook lab and repair prompts.
+- Reworked Shorts research to search eight focused query angles (topic demand, opening hooks, audience comments/signals, retention, serial formats, saturation, visual/audio craft), deduplicate source URLs, preserve search provenance, extract page text when possible, and cache by topic/style for six hours. VISION is instructed to distinguish evidence from hypotheses and never invent views, rankings or audience claims.
+- Replaced the old flat series plan with StoryForge's season bible and exact episode blueprint. Low-quality seasons get one repair attempt and are rejected below the quality threshold rather than silently saved.
+- Hook generation now tests eight distinct cold-open mechanisms for both standalone scripts and series episodes. The winning hook is passed into FRIDAY's script prompt. The full research dossier and continuity bible are supplied to the writer; episode audits feed the existing bounded rewrite loop.
+- VISION idea results retain their hook, world rule, hero want, episode engine, emotion, visual signature, evidence note and scores when selected as a seed.
+- Added five StoryForge logic tests covering query targeting, season parsing/audit, weak season rejection, hook scoring and continuity prompt construction. Added the engine to the browser script loader and bumped the asset cache key.
+- Verification status: GitHub writes succeeded and changed files were fetched back for inspection. The Node suite \`node jarvis-web/tests/logic.test.js\` and a real browser research/season-generation/render pass have **not yet been run** in this environment. Research results depend on live search/page extraction and the configured AI provider; real-world retention cannot be promised by a heuristic score.
+- Next validation: run the Node suite; test fresh VISION research for several unrelated topics; generate and inspect a 10-12 episode season; write episodes 1, midpoint and finale to check continuity, then render sample videos and inspect pacing/visual cause-and-effect. Keep branch unmerged until these pass and the user explicitly says \`merge it\`.
