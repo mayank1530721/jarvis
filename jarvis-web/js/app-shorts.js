@@ -46,7 +46,7 @@
   // StoryForge is $0-only: free-tier Gemini Flash, OpenRouter :free, or local Ollama.
   // It deliberately has no paid-provider fallback, even when the general Jarvis chat has one configured.
   async function storyforgeAsk(agentId, rules, userContent, over) {
-    const candidates = [cfgFor(agentId), cfg()];
+    const candidates = [cfgFor(agentId), cfg(), orKey() ? orCfg() : null];
     const provider = candidates.find(c => c && c.key && J.storyforge.isFreeProvider(c));
     if (!provider) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
     const config = { ...provider, ...(over || {}), fallbacks: "" };
