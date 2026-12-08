@@ -51,7 +51,7 @@
     const candidates = [], seen = new Set();
     rawCandidates.forEach(c => {
       if (!c || !c.key || !J.storyforge.isFreeProvider(c)) return;
-      const identity = String(c.base || "").replace(/\\/+$/, "").toLowerCase() + "|" + c.key;
+      const identity = String(c.base || "").replace(/\/+$/, "").toLowerCase() + "|" + c.key;
       if (seen.has(identity)) return;
       seen.add(identity);
       // Agent-specific settings may intentionally clear fallbacks. Rebuild a safe list from
