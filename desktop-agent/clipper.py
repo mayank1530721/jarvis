@@ -138,7 +138,7 @@ def fetch(root, url):
     if vtts:
         with open(os.path.join(folder, sorted(vtts)[0]), encoding="utf-8", errors="replace") as f:
             transcript = parse_vtt(f.read())
-    return {"source": os.path.relpath(path, root).replace("\\\\", "/"), "transcript": transcript}
+    return {"source": os.path.relpath(path, root).replace("\\", "/"), "transcript": transcript}
 
 
 def clean_name(name, i):
