@@ -113,7 +113,7 @@ def _download_with_fallback(folder, url):
             return _run(_fetch_command(folder, url, client), 1500).strip().splitlines()
         except ClipError as e:
             failures.append(label + ": " + str(e))
-    detail = "\\n".join(failures)
+    detail = "\n".join(failures)
     raise ClipError(
         "yt-dlp could not download this video after the default and mweb attempts. "
         "Update yt-dlp first. If the log mentions a missing GVS PO Token or HTTP 403, "
