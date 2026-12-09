@@ -36,5 +36,15 @@ big tasks so you can undo anything.
 - A model can make mistakes or be steered by text it reads in files. Read the command before approving it.
 - Python bytecode caching is switched off for commands it runs, so an edited file is always the version that runs.
 
+## Clip Desk (VISION / ULTRON)
+
+The desktop agent also exposes the Clip Desk endpoints used by Jarvis: YouTube search, source download with captions, and FFmpeg clip cutting. Install `yt-dlp` and `ffmpeg` (Windows: `winget install yt-dlp.yt-dlp` and `winget install Gyan.FFmpeg`). Keep yt-dlp current: for pip installs use `py -m pip install -U "yt-dlp[default]"`; for the standalone executable use `yt-dlp -U`.
+
+The downloader uses yt-dlp's maintained default YouTube client selection first, then retries with `mweb` if the first attempt fails. This is a recovery path for SABR-only client responses such as yt-dlp issue [#12482](https://github.com/yt-dlp/yt-dlp/issues/12482). It does not pin `tv` or `ios`, because YouTube's client experiments change.
+
+If the error mentions a missing GVS PO Token or HTTP 403, install and configure a supported PO Token provider. The [official yt-dlp PO Token guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide) recommends a provider plugin such as [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider). The plugin is free/open source, but may require its own local provider setup. Captions are saved when available; the video is capped at 1080p by default and FFmpeg merges the streams into MP4.
+
+Run the Clip Desk regression checks with `python desktop-agent/test_clipper.py` from the repository root.
+
 ## Tests
 `python3 tests/test_agent.py` from the repository root.
