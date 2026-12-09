@@ -1420,7 +1420,7 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
   });
   test("KHONSHU story judge parser clamps scores and safely rejects malformed reviews", () => {
     const S = J.shorts;
-    assert.deepEqual(S.parseStoryJudge('{"score": 120, "problems":["random twist"], "fixes":["foreshadow it"]}'), { score: 100, problems: ["random twist"], fixes: ["foreshadow it"] });
+    assert.deepEqual(S.parseStoryJudge('{"score": 120, "problems":["random twist"], "fixes":["foreshadow it"]}'), { score: 100, stock: false, problems: ["random twist"], fixes: ["foreshadow it"] });
     assert.equal(S.parseStoryJudge('{"score": -4}').score, 0);
     assert.equal(S.parseStoryJudge("not json"), null);
     assert.match(S.storyJudgeRules(), /cause-and-effect|cause and effect/i);
@@ -1890,5 +1890,18 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
       assert.ok(calls.some(x => x === "POST /repos/o/r/actions/runs/456/cancel"), "the matching remote workflow was cancelled");
     } finally { globalThis.fetch = realFetch; }
   });
-  console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
+  test("stockCheck flags stock game-story furniture and rewards specifics", () => {
+  const stock = J.shorts.stockCheck("A Level 0 scavenger grabs a forbidden dagger. The corrupted bot glitched. A mysterious dark power spread.");
+  assert.ok(stock.hits.length >= 4); assert.ok(stock.issues.some(x => /stock game-story/.test(x))); assert.ok(stock.score < 50);
+  const fresh = J.shorts.stockCheck('Marta sold exactly 14 umbrellas at 3:07 a.m. "It is not raining," said the till. Then the till started charging her in minutes, not coins, and she had 9 left. Her brother Odd kept the receipt that was 40 meters long.');
+  assert.equal(fresh.hits.length, 0); assert.ok(fresh.numbers >= 3); assert.ok(fresh.quotes >= 1); assert.ok(fresh.score > 90);
+});
+test("check() rejects a stock script and the judge prompt caps stock plots", () => {
+  const bad = J.shorts.check({ title: "t", script: "A forbidden dagger lay in the ancient vault. Corruption spread through the glitched mysterious bot. " + "word ".repeat(70) }, 30);
+  assert.ok(bad.some(x => /stock game-story/.test(x)));
+  assert.match(J.shorts.storyJudgeRules(), /capped at 55/);
+  assert.equal(J.shorts.parseStoryJudge('{"score":50,"stock":true,"problems":[],"fixes":[]}').stock, true);
+});
+
+console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();
