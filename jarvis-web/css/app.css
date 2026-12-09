@@ -631,6 +631,12 @@ body[data-agent="jarvis"] .msg[data-from] { border-left: 2px solid rgba(var(--c-
 #shortsDlg .sf-check small { color:var(--dim); font:10px/1.45 system-ui,sans-serif; text-transform:none; }
 #shortsDlg .sf-free-note { margin:0 17px 16px; color:var(--dim); font:10px/1.55 system-ui,sans-serif; }
 #shortsDlg .sf-message { min-height:18px; color:var(--text); font:11px/1.55 var(--mono); overflow-wrap:anywhere; }
+#shortsDlg .sf-job-controls { display:flex; align-items:center; gap:12px; margin-top:4px; }
+#shortsDlg .sf-job-controls .sf-message { flex:1; min-width:0; }
+#shortsDlg .sf-cancel { flex:0 0 auto; padding:8px 13px; border:1px solid rgba(255,120,120,.42); border-radius:8px; color:#ffaaaa; background:rgba(255,90,90,.08); font:11px var(--mono); cursor:pointer; }
+#shortsDlg .sf-cancel:hover:not(:disabled) { background:rgba(255,90,90,.16); }
+#shortsDlg .sf-cancel:disabled { opacity:.6; cursor:wait; }
+#shortsDlg .sf-cancel[hidden] { display:none; }
 #shortsDlg .sf-progress { display:block; width:100%; height:6px; border:0; border-radius:99px; overflow:hidden; accent-color:var(--c); }
 #shortsDlg .sf-progress[hidden] { display:none; }
 #shortsDlg .sf-result { padding:17px; border:1px solid rgba(93,255,176,.2); border-radius:16px; background:rgba(93,255,176,.035); }

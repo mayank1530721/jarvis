@@ -42,6 +42,23 @@
     return false;
   };
 
+  // Only retry models that remain inside the same explicitly free provider route.
+  // This preserves free-tier model failover without ever inheriting a paid fallback.
+  SF.freeFallbacks = function (provider, configured) {
+    var primary = String(provider && provider.model || "").trim().toLowerCase(), seen = {};
+    return String(configured || "").split(",").map(function (model) { return model.trim(); })
+      .filter(function (model) {
+        var key = model.toLowerCase();
+        if (!model || key === primary || seen[key]) return false;
+        seen[key] = true;
+        return SF.isFreeProvider(Object.assign({}, provider || {}, { model: model }));
+      }).join(",");
+  };
+
+  SF.isResearchCancellation = function (error) {
+    return !!(error && (error.cancelled || error.name === "AbortError" || /cancelled by user/i.test(String(error.message || ""))));
+  };
+
   SF.cacheKey = function (topic, style) {
     return clean(topic, 300).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + clean(style, 40).toLowerCase();
   };
@@ -175,6 +192,9 @@
   };
   SF.seasonRepairPrompt = function (s, audit) {
     return "Act as a ruthless series editor. Repair this season plan WITHOUT changing its core premise, world, characters or requested episode count. Fix every audit issue. Strengthen distinct hooks, cause-and-effect, escalating consequences, midpoint reversal, relationship arcs, mysteries planted early and paid off later, and finale payoffs. No filler and no repetitive cliffhangers. Return the COMPLETE corrected JSON season in the same schema, not notes.\nAUDIT: " + JSON.stringify(audit) + "\nCURRENT SEASON: " + JSON.stringify(s);
+  };
+  SF.seasonFormatRepairPrompt = function (raw, count, seconds, style) {
+    return "You are repairing a malformed or incomplete season-plan response. Rebuild it as valid JSON only, with EXACTLY " + Math.max(4, Math.min(20, Number(count) || 12)) + " episodes. Every episode must have title, hook, hookMechanism, coldOpen, context, goal, conflict, escalation, reveal, consequence, cliffhanger, payoffSeed and a 2-3 sentence beat. Include a complete series bible: title, logline, premise, world, theme, tone, centralQuestion, visualMotifs, at least 2 recurring characters with wants/fears/secrets/arcs/relationships, at least 3 world rules, at least 2 mystery seeds with valid plantedIn/revealedIn episode numbers and payoff, and a seasonArc with launch, midpoint, darkestPoint, finale and at least 2 finalPayoffs. Preserve the strongest idea from the prior response but fix all omissions. Style: " + clean(style, 50) + "; episode length: " + clean(seconds, 8) + " seconds. Return no markdown fences or commentary.\nPREVIOUS RESPONSE:\n" + clean(raw, 16000);
   };
 
   SF.hookPrompt = function (topic, research, episode, previous) {

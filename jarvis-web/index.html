@@ -300,7 +300,10 @@
       <p class="sf-free-note">Zero paid generators or subscriptions. AI scripts and voice use free-tier quotas; local Ollama is also supported. When a free limit is reached, the studio stops instead of switching to a paid model. Gemini AI Studio keys must belong to a project with billing disabled.</p>
     </details>
 
-    <div id="shMsg" class="sf-message" role="status" aria-live="polite"></div>
+    <div class="sf-job-controls">
+      <div id="shMsg" class="sf-message" role="status" aria-live="polite"></div>
+      <button id="shCancel" class="sf-cancel" type="button" hidden>Cancel</button>
+    </div>
     <progress id="shBar" class="sf-progress" max="100" hidden></progress>
 
     <section id="shResult" class="sf-result" hidden>

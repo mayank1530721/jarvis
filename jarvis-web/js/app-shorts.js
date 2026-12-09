@@ -1,11 +1,29 @@
 // Roblox Shorts studio: idea > script > voice > video, all in this browser (nothing is uploaded anywhere but the AI calls).
 // The app-*.js files form one program: they share a scope and load in the order listed in index.html.
 "use strict";
-  let shortBlob = null, shortUrl = "", shortBusy = false, curStory = null, curEp = null;   // curEp = { sid, n } while an episode of a series is being written or shown
+  let shortBlob = null, shortUrl = "", shortBusy = false, curStory = null, curEp = null, shortJobController = null;   // curEp = { sid, n } while an episode of a series is being written or shown
   const shMsg = t => { $("shMsg").textContent = t || ""; };
   // Shows "<text> (12 s)" and keeps counting, so a slow step never looks like a frozen one.
   const bar = v => { const b = $("shBar"); if (!b) return; if (v === false) { b.hidden = true; return; } b.hidden = false; if (v == null) b.removeAttribute("value"); else b.value = Math.max(0, Math.min(100, v)); };   // v: false = hide, null = working (moving), number = percent
   function ticking(text) { const t0 = Date.now(), id = setInterval(() => shMsg("⏳ " + text + " (" + Math.round((Date.now() - t0) / 1000) + " s)"), 1000); shMsg("⏳ " + text); bar(null); return () => { clearInterval(id); bar(false); }; }
+  function beginShortJob(label) {
+    const controller = new AbortController(); shortJobController = controller;
+    const cancel = $("shCancel"); if (cancel) { cancel.hidden = false; cancel.disabled = false; cancel.textContent = "Cancel"; }
+    if (label) shMsg("⏳ " + label);
+    return controller;
+  }
+  function finishShortJob(controller) {
+    if (shortJobController !== controller) return;
+    shortJobController = null;
+    const cancel = $("shCancel"); if (cancel) { cancel.hidden = true; cancel.disabled = false; }
+  }
+  function cancelShortJob() {
+    if (!shortJobController) return;
+    const cancel = $("shCancel"); if (cancel) { cancel.disabled = true; cancel.textContent = "Cancelling…"; }
+    shortJobController.abort();
+    shMsg("Cancelling… waiting for the current request to stop. No new steps will start.");
+  }
+  const isCancelled = e => !!(e && (e.cancelled || e.name === "AbortError" || /cancelled by user/i.test(e.message || "")));
   const geminiKey = () => { const c = cfg(); return J.storyforge.isGoogleApiEndpoint(c) ? c.key : ""; };
 
   function updateStoryforgeFreeStatus() {
@@ -46,25 +64,58 @@
   // StoryForge is $0-only: free-tier Gemini Flash, OpenRouter :free, or local Ollama.
   // It deliberately has no paid-provider fallback, even when the general Jarvis chat has one configured.
   async function storyforgeAsk(agentId, rules, userContent, over) {
-    const candidates = [cfgFor(agentId), cfg(), orKey() ? orCfg() : null];
-    const provider = candidates.find(c => c && c.key && J.storyforge.isFreeProvider(c));
-    if (!provider) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
-    const config = { ...provider, ...(over || {}), fallbacks: "" };
+    const shared = cfg();
+    const rawCandidates = [cfgFor(agentId), shared, orKey() ? orCfg() : null];
+    const candidates = [], seen = new Set();
+    rawCandidates.forEach(c => {
+      if (!c || !c.key || !J.storyforge.isFreeProvider(c)) return;
+      const identity = String(c.base || "").replace(/\/+$/, "").toLowerCase() + "|" + c.key;
+      if (seen.has(identity)) return;
+      seen.add(identity);
+      // Agent-specific settings may intentionally clear fallbacks. Rebuild a safe list from
+      // the agent and shared settings, then allow only models on this exact free provider.
+      const sameSharedEndpoint = String(c.base || "").replace(/\/+$/, "").toLowerCase() === String(shared.base || "").replace(/\/+$/, "").toLowerCase();
+      const sharedModels = sameSharedEndpoint ? [shared.model || "", shared.fallbacks || ""] : [];
+      const configured = [c.fallbacks || ""].concat(sharedModels).filter(Boolean).join(",");
+      candidates.push({ ...c, fallbacks: J.storyforge.freeFallbacks(c, configured) });
+    });
+    if (!candidates.length) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
     const system = J.prefs.get(agentId).persona + "\n" + rules +
-      (cfg().name ? "\nThe user's name is " + cfg().name + "." : "") + memoryBlock(agentId);
-    const msg = await J.model.call({ cfg: config, alt: null, system, tools: [], status: () => {},
-      history: [{ role: "user", content: String(userContent || "") }] });
-    return msg.content;
+      (shared.name ? "\nThe user's name is " + shared.name + "." : "") + memoryBlock(agentId);
+    let lastError;
+    // Try each configured free provider in order. Keep the model-level free fallbacks
+    // enabled before moving to a different provider, so a Gemini daily quota can fail over
+    // to another allowed Flash model and then to OpenRouter Free / local Ollama if configured.
+    for (let i = 0; i < candidates.length; i++) {
+      try {
+        if (over && over.signal && over.signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
+        const config = { ...candidates[i], ...(over || {}), fallbacks: candidates[i].fallbacks };
+        const msg = await J.model.call({ cfg: config, signal: config.signal,
+          alt: null, system, tools: [], status: () => {},
+          history: [{ role: "user", content: String(userContent || "") }] });
+        return msg.content;
+      } catch (e) {
+        lastError = e;
+        if (i === candidates.length - 1 || !(e.next || e.status)) break;
+      }
+    }
+    if (lastError && lastError.quotaDay) {
+      throw new Error("Google AI Studio's free daily request quota is exhausted. StoryForge tried the other configured free models/providers, but none were available. Wait for Google's quota reset, add an OpenRouter :free key, or use local Ollama. No paid API was used.");
+    }
+    if (lastError) throw lastError;
+    throw new Error("No configured free AI provider could complete this request.");
   }
 
   // ---- STORYFORGE / VISION: evidence-led topic, hook and series intelligence ----
-  async function researchBrief(force, topic, style) {
+  async function researchBrief(force, topic, style, options) {
     topic = String(topic || $("shTopic").value || "").trim(); style = style || $("shStyle").value;
+    const signal = options && options.signal;
+    if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
     const key = J.storyforge.cacheKey(topic, style), cached = store.get("jarvis.shortsResearch", null);
     if (!force && cached && cached.version === 4 && cached.key === key && cached.text && Date.now() - cached.t < 6 * 3600 * 1000) return cached.text;
     const qs = J.storyforge.researchQueries(topic, style), stop = ticking("VISION is hunting topics, proven hook mechanics, viewer signals and series opportunities");
     try {
-      const found = await Promise.all(qs.map(async q => { try { return await J.build.webSearchDetailed(q); } catch (e) { return { results: [], diagnostics: ["search failed"] }; } }));
+      const found = await Promise.all(qs.map(async q => { if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; } try { return await J.build.webSearchDetailed(q, undefined, signal); } catch (e) { if (isCancelled(e) || (signal && signal.aborted)) throw e; return { results: [], diagnostics: ["search failed"] }; } }));
       const byUrl = new Map();
       found.forEach((batch, qi) => (batch.results || []).slice(0, 5).forEach(r => {
         if (!r || !r.url) return;
@@ -75,19 +126,27 @@
       const sources = [...byUrl.values()].slice(0, 14);
       if (!sources.length) return "";
       const pages = await Promise.all(sources.map(async source => {
+        if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
         try {
-          const body = String(await J.build.readUrl(source.url) || "").trim();
+          const body = String(await J.build.readUrl(source.url, undefined, signal) || "").trim();
           if (body.length <= 100) return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ");
           return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nFOUND BY: " + source.engines.join(", ") + "\nMATCHED QUERIES: " + source.queries.join(" | ") + "\nSOURCE TEXT:\n" + body.slice(0, 3400);
-        } catch (e) { return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nPAGE EXTRACTION FAILED; snippet only."; }
+        } catch (e) { if (isCancelled(e) || (signal && signal.aborted)) throw e; return "SOURCE URL: " + source.url + "\nSEARCH TITLE: " + source.title + "\nSEARCH SNIPPET: " + source.snippet + "\nPAGE EXTRACTION FAILED; snippet only."; }
       }));
       const notes = pages.join("\n\n---\n\n");
       if (notes.length < 450) return "";
-      const raw = String(await storyforgeAsk("vision", J.storyforge.researchPrompt(topic, style), "RESEARCH DATE: " + new Date().toISOString() + "\nSEARCH QUERIES:\n" + qs.join("\n") + "\n\nINDEPENDENT SOURCE NOTES:\n" + notes, { maxTokens: 4200, timeout: 90000 }) || "").trim();
+      const raw = String(await storyforgeAsk("vision", J.storyforge.researchPrompt(topic, style), "RESEARCH DATE: " + new Date().toISOString() + "\nSEARCH QUERIES:\n" + qs.join("\n") + "\n\nINDEPENDENT SOURCE NOTES:\n" + notes, { maxTokens: 4200, timeout: 90000, signal }) || "").trim();
+      if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
       const parsed = J.shorts.jsonOf(raw), text = parsed ? J.storyforge.researchText(parsed) : raw.slice(0, 6000);
       if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), key, text, dossier: parsed || null, sources: sources.map(x => x.url), version: 4 });
       return text;
-    } catch (e) { console.warn("StoryForge research unavailable:", e); return ""; } finally { stop(); }
+    } catch (e) {
+      console.warn("StoryForge research unavailable:", e);
+      // Do not silently launch a second AI request after Google's daily quota is exhausted.
+      if (isCancelled(e) || (signal && signal.aborted)) throw e;
+      if (/free daily request quota is exhausted/i.test(String(e && e.message || e))) throw e;
+      return "";
+    } finally { stop(); }
   }
 
   // ---- series: plan N connected episodes, then write them one at a time with the same characters ----
@@ -122,20 +181,48 @@
     const next = s.episodes.find(e => !e.done); if (next) pick.value = String(next.n);
   }
   async function planSeries() {
-    if (shortBusy) return; const seed = $("shTopic").value.trim(); if (!seed) { shMsg("Type the story idea in the box first (or pick an idea), then press Plan a series."); return; }
-    shortBusy = true;
+    if (shortBusy) return;
+    const seed = $("shTopic").value.trim();
+    shortBusy = true; const job = beginShortJob("FRIDAY is preparing your series plan…");
     try {
       const n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
-      const research = await researchBrief(true, seed, style);
-      const stop = ticking("FRIDAY is planning " + n + " connected episodes (premise, world rules, characters, a cliffhanger for each)");
-      let out; try { out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain.", { maxTokens: 12000, timeout: 110000 }); } finally { stop(); }
-      const s = J.storyforge.parseSeason(out, n); if (!s) { shMsg("FRIDAY did not return a valid StoryForge season bible. Nothing was saved; try again."); return; }
+      let research = "";
+      try { research = await researchBrief(false, seed, style, { signal: job.signal }); }
+      catch (researchError) {
+        if (J.storyforge.isResearchCancellation(researchError) || job.signal.aborted) throw researchError;
+        // Trend research enriches a series, but it must never block the core planner.
+        // FRIDAY may use a different configured free provider even when VISION's provider is out of quota.
+        console.warn("StoryForge series planning will continue without a research dossier:", researchError);
+        shMsg("VISION research is unavailable right now. FRIDAY will still build the series from an original concept…");
+      }
+      if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
+      const stop = ticking("FRIDAY is planning " + n + " connected episodes (series bible, character arcs, mysteries and episode cliffhangers)");
+      let out;
+      try {
+        const seedBrief = seed ? "Series seed: " + seed + "\nBuild a distinctive season with a binge-worthy episode-to-episode question chain." : "No story seed was supplied. Invent an original, highly clickable Roblox animated series concept from scratch. Use the research dossier for audience opportunity only; do not copy existing stories. Choose a strong premise, world rule, protagonist desire and serial engine, then plan the full connected season.";
+        out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n, sec, style, research), seedBrief, { maxTokens: 12000, timeout: 110000, signal: job.signal });
+      } finally { stop(); }
+      if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
+      let s = J.storyforge.parseSeason(out, n);
+      if (!s) {
+        shMsg("FRIDAY's first season draft missed the required format. Asking it to rebuild the complete season…");
+        const repairedFormat = await storyforgeAsk("friday", J.storyforge.seasonFormatRepairPrompt(out, n, sec, style), "Return a complete corrected season JSON with exactly " + n + " episodes. Do not omit any episode or required field.", { maxTokens: 12000, timeout: 110000, signal: job.signal });
+        s = J.storyforge.parseSeason(repairedFormat, n);
+      }
+      if (!s) { shMsg("The season draft was incomplete after a format retry. Nothing was saved. Try again with 10 episodes or a shorter story seed."); return; }
       s.style = style; s.sec = sec; s.research = research; s.audit = J.storyforge.auditFullSeason(s);
-      if (s.audit.issues.length) { const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 12000, timeout: 110000 }); const fixed = J.storyforge.parseSeason(repair, n); if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditFullSeason(fixed); if (fixed.audit.score > s.audit.score) Object.assign(s, fixed); } }
-      if (s.audit.score < 70) { shMsg("Season draft rejected by StoryForge quality gate (" + s.audit.score + "/100): " + s.audit.issues.join("; ")); return; }
+      if (s.audit.issues.length) {
+        try {
+          const repair = await storyforgeAsk("friday", J.storyforge.seasonRepairPrompt(s, s.audit), "Repair the season plan. Return the full JSON.", { maxTokens: 12000, timeout: 110000, signal: job.signal });
+          const fixed = J.storyforge.parseSeason(repair, n);
+          if (fixed) { fixed.style = style; fixed.sec = sec; fixed.research = research; fixed.audit = J.storyforge.auditFullSeason(fixed); if (fixed.audit.score > s.audit.score) s = fixed; }
+        } catch (repairError) { if (isCancelled(repairError)) throw repairError; console.warn("StoryForge quality repair unavailable; keeping first valid draft", repairError); }
+      }
+      if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
+      if (s.audit.score < 70) { shMsg("Season draft needs another pass (" + s.audit.score + "/100): " + s.audit.issues.join("; ") + ". Nothing was saved."); return; }
       saveSeries([s].concat(allSeries())); renderSeries(s.id);
-      shMsg("StoryForge season ready: \"" + s.title + "\" — " + s.episodes.length + " episodes, season bible, mysteries and payoff map. Quality gate: " + s.audit.score + "/100. Pick an episode and write it.");
-    } catch (e) { shMsg("Could not plan the series: " + e.message); } finally { shortBusy = false; }
+      shMsg("Series planned: \"" + s.title + "\" — " + s.episodes.length + " connected episodes, series bible, recurring cast, mysteries and payoff map. Quality gate: " + s.audit.score + "/100.");
+    } catch (e) { shMsg(isCancelled(e) ? "Cancelled. The incomplete series was not saved." : "Could not plan the series: " + e.message); } finally { shortBusy = false; finishShortJob(job); }
   }
   async function writeEpisode() {
     const s = activeSeries(), n = Number($("shEpPick").value); if (!s || !n) { shMsg("Choose a series and an episode first."); return; }
@@ -150,22 +237,23 @@
   }
 
   async function findIdeas() {
-    if (shortBusy) return; shortBusy = true; bar(null); $("shIdeas").innerHTML = ""; shMsg("⏳ VISION is working on ideas...");
+    if (shortBusy) return; shortBusy = true; const job = beginShortJob("VISION is researching ideas…"); bar(null); $("shIdeas").innerHTML = "";
     try {
-      const notes = await researchBrief(true, $("shTopic").value, $("shStyle").value);
-      const out = await storyforgeAsk("vision", J.storyforge.opportunityPrompt($("shStyle").value, notes), notes ? "Use this dossier to find differentiated opportunities. Return 10 ideas." : "Research could not be verified. Generate original timeless ideas and clearly label all trend claims as unknown.");
+      const notes = await researchBrief(true, $("shTopic").value, $("shStyle").value, { signal: job.signal });
+      const out = await storyforgeAsk("vision", J.storyforge.opportunityPrompt($("shStyle").value, notes), notes ? "Use this dossier to find differentiated opportunities. Return 10 ideas." : "Research could not be verified. Generate original timeless ideas and clearly label all trend claims as unknown.", { signal: job.signal });
+      if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
       const ideas = J.shorts.parseIdeas(out);
       if (!ideas.length) { shMsg("VISION did not return usable ideas. Try again, or type your own idea."); return; }
       ideas.forEach(i => { const b = el("button", "link", i.idea + (i.game ? " (" + i.game + ")" : "") + (i.episodeEngine ? " — " + i.episodeEngine : "")); b.type = "button"; b.onclick = () => { $("shTopic").value = i.idea + (i.game ? " Set in " + i.game + "." : "") + (i.hook ? " Opening hook direction: " + i.hook + "." : "") + (i.worldRule ? " World rule: " + i.worldRule + "." : "") + (i.heroWant ? " Hero wants: " + i.heroWant + "." : "") + (i.episodeEngine ? " Series engine: " + i.episodeEngine + "." : "") + (i.visualSignature ? " Visual signature: " + i.visualSignature + "." : ""); }; $("shIdeas").appendChild(b); });
       shMsg("Pick an idea (or type your own), then press Write script.");
-    } catch (e) { shMsg("Could not get ideas: " + e.message); } finally { shortBusy = false; bar(false); }
+    } catch (e) { shMsg(isCancelled(e) ? "Cancelled. No ideas were added." : "Could not get ideas: " + e.message); } finally { shortBusy = false; finishShortJob(job); bar(false); }
   }
   async function writeScript(extra) {
     extra = extra && extra.series ? extra : null; if (!extra) curEp = null;
     if (shortBusy) return; const topic = $("shTopic").value.trim(); if (!topic) { shMsg("Type or pick a story idea first."); return; }
-    shortBusy = true; bar(null); shMsg("⏳ FRIDAY is writing the script...");
+    shortBusy = true; const job = beginShortJob("FRIDAY is writing the script…"); bar(null);
     try {
-      const research = extra && extra.series.research || await researchBrief(false, topic, $("shStyle").value), ctx = { research };
+      const research = extra && extra.series.research || await researchBrief(false, topic, $("shStyle").value, { signal: job.signal }), ctx = { research };
       if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-5).map(e => ({ n: e.n, summary: e.summary, hook: e.actualHook || e.hook })); }
       const anim = $("shLook").value !== "footage"; let rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx);
       rules += "\nFULL VISION RESEARCH DOSSIER (evidence and interpretation; use for topic/hook taste, never copy):\n" + String(research || "").slice(0, 5200) + "\n";
@@ -175,23 +263,24 @@
       let hook = ""; const sec = $("shLen").value;
       try {
         shMsg("Step 1 of 2: StoryForge is testing 8 different hook angles...");
-        hook = ((J.storyforge.parseHookLab(await storyforgeAsk("friday", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.")) || {}).best || "");
-      } catch (e) { hook = ""; }
+        hook = ((J.storyforge.parseHookLab(await storyforgeAsk("friday", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.", { signal: job.signal })) || {}).best || "");
+      } catch (e) { if (isCancelled(e)) throw e; hook = ""; }
+      if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
       shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
-      let s = parse(await storyforgeAsk("friday", rules, brief));
+      let s = parse(await storyforgeAsk("friday", rules, brief, { signal: job.signal }));
       const hookMismatch = candidate => !!(hook && candidate && !J.storyforge.hookMatches(candidate.script, hook));
       let bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
       if (hookMismatch(s)) bad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
       // Independent editor pass catches story weaknesses that deterministic checks cannot understand.
       if (s && anim) {
         try {
-          const review = J.shorts.parseStoryJudge(await storyforgeAsk("khonshu", J.shorts.storyJudgeRules(), JSON.stringify({ topic, title: s.title, script: s.script, characters: s.story.characters, scenes: s.story.scenes })));
+          const review = J.shorts.parseStoryJudge(await storyforgeAsk("khonshu", J.shorts.storyJudgeRules(), JSON.stringify({ topic, title: s.title, script: s.script, characters: s.story.characters, scenes: s.story.scenes }), { signal: job.signal }));
           if (review && review.score < 82) {
             const notes = review.fixes.concat(review.problems).slice(0, 6);
             bad.push("KHONSHU story review " + review.score + "/100: " + notes.join("; "));
           }
-        } catch (e) { console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
+        } catch (e) { if (isCancelled(e)) throw e; console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
       }
       let episodeAudit = s && extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(s, $("shLen").value, extra.ep, ctx.prev) : null;
       if (episodeAudit && episodeAudit.issues.length) bad = bad.concat(episodeAudit.issues);
@@ -202,7 +291,9 @@
         const critique = bad.slice(0, 10).join("; ");
         shMsg("Editor pass " + (pass + 1) + "/2: improving " + critique);
         const repairBrief = brief + "\n\nEDITOR NOTES: " + critique + ". Rewrite the complete story, not just the notes. Strengthen cause and effect, character choices, escalation, twist setup/payoff and visual specificity. Keep the premise and series continuity. Do not pad the word count.";
-        const candidate = parse(await storyforgeAsk("friday", rules, repairBrief));
+        if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
+        const candidate = parse(await storyforgeAsk("friday", rules, repairBrief, { signal: job.signal }));
+        if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
         if (hookMismatch(candidate)) candidateBad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
@@ -212,13 +303,14 @@
         const candidateScore = Math.max(0, candidateBaseScore - (hookMismatch(candidate) ? 12 : 0));
         if (candidateScore > bestScore || (candidateScore === bestScore && candidateBad.length < bad.length)) { s = candidate; bad = candidateBad; bestScore = candidateScore; }
       }
+      if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
       if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + (extra.ep.n < extra.series.episodes.length ? "Part " + extra.ep.n + " of " + extra.series.episodes.length + ". Follow for part " + (extra.ep.n + 1) + "!" : "The final part. Thanks for watching the whole story!")).trim(); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
       if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160), actualHook: s.script.split(/(?<=[.!?])\\s+/)[0] || "" });
       const qualityNote = anim && s.story ? " Storyboard quality: " + J.shorts.quality(s, $("shLen").value).score + "/100." : "";
       shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + "." + qualityNote + " You can edit it below." : "Script ready." + qualityNote + " Edit anything you like, then press Make video.");
-    } catch (e) { shMsg("Could not write the script: " + e.message); } finally { shortBusy = false; bar(false); }
+    } catch (e) { shMsg(isCancelled(e) ? "Cancelled. The unfinished script was not saved." : "Could not write the script: " + e.message); } finally { shortBusy = false; finishShortJob(job); bar(false); }
   }
 
   // ---- recording the video in the browser ----
@@ -244,6 +336,9 @@
   const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   let offlineWhy = "", renderPath = "";
   async function renderOffline(buf, dur, timeline, opt, drawAt, cv, onProgress) {
+    const signal = opt && opt.signal;
+    const checkCancelled = () => { if (signal && signal.aborted) { const e = new Error("Cancelled by user"); e.cancelled = true; throw e; } };
+    checkCancelled();
     offlineWhy = "";
     if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData || !window.OfflineAudioContext || !(J.mp4 && J.mp4.build)) { offlineWhy = "this browser has no WebCodecs video/audio encoder"; return null; }
     const W = cv.width, H = cv.height, FPS = 30, total = dur + 0.4, N = Math.ceil(total * FPS), SR = 48000;
@@ -255,14 +350,14 @@
     if (onProgress) onProgress(0, "audio");
     const oc = new OfflineAudioContext(1, Math.ceil(total * SR), SR), vs = oc.createBufferSource(); vs.buffer = buf; vs.connect(oc.destination); vs.start(0);
     if (timeline && opt.sfx) addBed(oc, oc.destination, timeline, dur, 0, opt.style);
-    const mixed = (await oc.startRendering()).getChannelData(0);
+    const renderedAudio = await oc.startRendering(); checkCancelled(); const mixed = renderedAudio.getChannelData(0);
     let err = null, avcC = null, asc = null; const vsamples = [], asamples = [];
     const venc = new VideoEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); vsamples.push({ data: d, dur: 3000, key: c.type === "key" }); if (m && m.decoderConfig && m.decoderConfig.description) avcC = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description); }, error: e => { err = e; } });
     const aenc = new AudioEncoder({ output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); asamples.push({ data: d, dur: 1024 }); if (m && m.decoderConfig && m.decoderConfig.description) asc = new Uint8Array(m.decoderConfig.description.buffer ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description); }, error: e => { err = e; } });
     venc.configure(vcfg); aenc.configure(acfg);
     for (let o = 0; o < mixed.length; o += 4800) { const part = mixed.slice(o, Math.min(mixed.length, o + 4800)); const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: part.length, numberOfChannels: 1, timestamp: Math.round(o * 1e6 / SR), data: part }); aenc.encode(ad); ad.close(); }
     for (let i = 0; i < N; i++) {
-      if (err) throw err;
+      checkCancelled(); if (err) throw err;
       drawAt(Math.min(i / FPS, dur + 0.3));
       const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); venc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
       while (venc.encodeQueueSize > 6) { await new Promise(r => { const t = setTimeout(r, 50); venc.addEventListener("dequeue", () => { clearTimeout(t); r(); }, { once: true }); }); if (err) throw err; }
@@ -274,9 +369,9 @@
     return new Blob([bytes], { type: "video/mp4" });
   }
   async function renderShort(wav, script, footage, onProgress, opt) {
-    opt = opt || {}; const story = opt.story || null;
+    opt = opt || {}; const signal = opt.signal, checkCancelled = () => { if (signal && signal.aborted) { const e = new Error("Cancelled by user"); e.cancelled = true; throw e; } }; checkCancelled(); const story = opt.story || null;
     const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
-    const buf = await ac.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength)), dur = buf.duration;
+    const buf = await ac.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength)); checkCancelled(); const dur = buf.duration;
     const caps = J.shorts.timeCaptions(J.shorts.splitCaptions(script), dur);
     const timeline = story ? J.scenes.timeScenes(J.scenes.rescene(script, story.scenes), dur) : null, capY = story ? 0.86 : 0.62;
     const W = 720, H = 1280, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
@@ -334,17 +429,19 @@
     const mime = pickMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     const done = new Promise(res => { rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType || "video/webm" })); });
-    let stop = false;
+    let stop = false, abortLive = null;
     const frame = () => {
-      if (stop) return; const t = Math.max(0, ac.currentTime - t0);
+      if (stop || (signal && signal.aborted)) return; const t = Math.max(0, ac.currentTime - t0);
       drawAt(t); if (onProgress) onProgress(Math.min(1, t / dur), "live");
       requestAnimationFrame(frame);
     };
-    await ac.resume(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addBed(ac, dest, timeline, dur, t0, opt.style); requestAnimationFrame(frame);
+    await ac.resume(); checkCancelled(); rec.start(250); t0 = ac.currentTime + 0.05; src.start(t0); if (timeline && opt.sfx) addBed(ac, dest, timeline, dur, t0, opt.style); requestAnimationFrame(frame);
+    if (signal) { abortLive = () => { stop = true; try { src.stop(); } catch (e) {} if (rec.state !== "inactive") try { rec.stop(); } catch (e) {} }; signal.addEventListener("abort", abortLive, { once: true }); }
     await new Promise(res => { src.onended = res; });
-    await sleep(500); stop = true; rec.stop(); const blob = await done;
+    if (!(signal && signal.aborted)) await sleep(500); stop = true; if (rec.state !== "inactive") rec.stop(); const blob = await done;
+    if (signal && abortLive) signal.removeEventListener("abort", abortLive);
     if (vid) { vid.pause(); URL.revokeObjectURL(vurl); } try { await ac.close(); } catch (e) { /* fine */ }
-    return blob;
+    checkCancelled(); return blob;
   }
 
   async function makeVideo() {
@@ -353,22 +450,23 @@
     if (look !== "footage" && !d.story) { shMsg("Press Write script first: the cartoon needs the scenes it creates (or choose the own-footage look)."); return false; }
     if (bad.length) { shMsg("Fix this first: " + bad.join("; ")); return false; }
     if (!window.MediaRecorder && !window.VideoEncoder) { shMsg("This browser cannot make video. Use Chrome or Edge."); return; }
-    let madeOk = false; shortBusy = true; $("shMake").disabled = true; $("shMake").textContent = "Making video..."; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
+    let madeOk = false; shortBusy = true; const job = beginShortJob("Making your Roblox Short…"); $("shMake").disabled = true; $("shMake").textContent = "Making video..."; $("shResult").hidden = true; store.set("jarvis.shortsDraft", d);
+    const checkJob = () => { if (job.signal.aborted) { const e = new Error("Cancelled by user"); e.cancelled = true; throw e; } };
     try {
       const stopTick = ticking("Step 1 of 2: making the voice (usually 10 to 20 seconds, gives up at 45)");
       let wav, vs; const spoken = d.script.split(/\s+/).filter(Boolean).length, voiceOk = w => { const st = J.shorts.wavStats(w); return st.peak >= 0.02 && st.sec >= Math.max(3, spoken / 6); };
-      try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); if (!voiceOk(wav)) { shMsg("The voice came back silent or cut short, trying once more..."); wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim()); } } finally { stopTick(); }
-      vs = J.shorts.wavStats(wav); if (!voiceOk(wav)) throw new Error("The voice came back silent or too short (" + vs.sec.toFixed(1) + " s of sound, loudness " + Math.round(vs.peak * 100) + "%, expected about " + Math.round(spoken / 3) + " s). Try Make video again or pick another voice.");
+      try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim(), undefined, job.signal); checkJob(); if (!voiceOk(wav)) { shMsg("The voice came back silent or cut short, trying once more..."); wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim(), undefined, job.signal); checkJob(); } } finally { stopTick(); }
+      checkJob(); vs = J.shorts.wavStats(wav); if (!voiceOk(wav)) throw new Error("The voice came back silent or too short (" + vs.sec.toFixed(1) + " s of sound, loudness " + Math.round(vs.peak * 100) + "%, expected about " + Math.round(spoken / 3) + " s). Try Make video again or pick another voice.");
       shMsg("Building the video...");
-      const opts = { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value }; let how = "", cloudBlob = null;
+      const opts = { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value, signal: job.signal }; let how = "", cloudBlob = null;
       if ($("shCloud") && $("shCloud").checked && look !== "footage" && ghToken()) {
-        try { cloudBlob = await J.cloud.render(ghToken(), store.get("jarvis.cloudRepo", "mayank1530721/jarvis"), { script: d.script, title: d.title, story: d.story, look, caps: opts.caps, sfx: opts.sfx, style: opts.style }, wav, { status: m => { $("shMsg").textContent = "⏳ " + m; } }); how = "built in the cloud, smooth 30 fps"; }
-        catch (ce) { shMsg("The cloud render did not work (" + ce.message + "). Building it in this browser instead..."); await sleep(2500); }
+        try { cloudBlob = await J.cloud.render(ghToken(), store.get("jarvis.cloudRepo", "mayank1530721/jarvis"), { script: d.script, title: d.title, story: d.story, look, caps: opts.caps, sfx: opts.sfx, style: opts.style }, wav, { status: m => { $("shMsg").textContent = "⏳ " + m; }, signal: job.signal }); checkJob(); how = "built in the cloud, smooth 30 fps"; }
+        catch (ce) { if (isCancelled(ce) || job.signal.aborted) throw ce; shMsg("The cloud render did not work (" + ce.message + "). Building it in this browser instead..."); await sleep(2500); checkJob(); }
       }
-      const blob = cloudBlob || await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value });
+      const blob = cloudBlob || await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value, signal: job.signal });
       if (shortUrl) URL.revokeObjectURL(shortUrl); shortBlob = blob; shortUrl = URL.createObjectURL(blob);
       $("shVideo").src = shortUrl; $("shResult").hidden = false; if (curEp) saveEpisode({ done: true }); madeOk = true; logEv("made", { title: $("shTitle").value, series: curEp ? curEp.sid : "", ep: curEp ? curEp.n : 0 }); shMsg("✅ Video is READY (" + (blob.size / 1048576).toFixed(1) + " MB, " + (/mp4/.test(blob.type) ? "MP4" : "WebM") + ", voice " + vs.sec.toFixed(0) + " s). " + (how || (renderPath === "offline" ? "Built in this browser frame by frame, smooth 30 fps." : "Recorded LIVE, so it can look choppy: " + (offlineWhy || "unknown reason") + ". Turn on the cloud option for smooth video.")) + " Scroll down: watch it, then download or post." + (J.scenes.health.fallbacks ? " (" + J.scenes.health.fallbacks + " frame(s) used a simpler look after a drawing problem: " + J.scenes.health.last + ")" : "")); try { $("shResult").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* fine */ }
-    } catch (e) { shMsg("Could not make the video: " + e.message); logEv("failed", { title: $("shTitle").value, note: "video: " + e.message }); } finally { shortBusy = false; $("shMake").disabled = false; $("shMake").textContent = "Make video"; bar(false); }
+    } catch (e) { if (isCancelled(e) || job.signal.aborted) shMsg("Cancelled. The unfinished video was discarded."); else { shMsg("Could not make the video: " + e.message); logEv("failed", { title: $("shTitle").value, note: "video: " + e.message }); } } finally { shortBusy = false; finishShortJob(job); $("shMake").disabled = false; $("shMake").textContent = "Make video"; bar(false); }
     return madeOk;
   }
   // FRIDAY posts the finished video through Uplika (you approve the caption and channels first)
@@ -401,7 +499,7 @@
 
   // every button is wired on its own and any error shows on screen (one missing element can no longer break the others)
   const wire = (id, ev, fn) => { const e = $(id); if (!e) { console.warn("Shorts: missing element " + id); return; } e[ev] = async (...args) => { try { await fn(...args); } catch (err) { shMsg("Something broke: " + (err && err.message || err) + ". Press Ctrl+Shift+R and try again; if it repeats, tell me this exact line."); shortBusy = false; } }; };
-  wire("shSeriesPick", "onchange", renderEpisodes); wire("shSeriesNew", "onclick", planSeries); wire("shEpWrite", "onclick", writeEpisode);
+  wire("shCancel", "onclick", cancelShortJob); wire("shSeriesPick", "onchange", renderEpisodes); wire("shSeriesNew", "onclick", planSeries); wire("shEpWrite", "onclick", writeEpisode);
   wire("shEpOpen", "onclick", () => { const s = activeSeries(), e = s && s.episodes.find(x => x.n === Number($("shEpPick").value)); if (e && e.draft) { curEp = { sid: s.id, n: e.n }; fillScript(e.draft); $("shTopic").value = e.beat; shMsg("Episode " + e.n + " opened. Press Make video."); } else shMsg("That episode has no script yet. Press Write this episode."); });
   wire("shIdeasBtn", "onclick", findIdeas); wire("shWrite", "onclick", () => writeScript()); wire("shMake", "onclick", makeVideo); wire("shDownload", "onclick", downloadShort); wire("shPost", "onclick", () => postShort()); wire("shCopy", "onclick", copyShortDetails);
   wire("shScript", "oninput", updateCount); wire("shClose", "onclick", () => $("shortsDlg").close());

@@ -1,5 +1,21 @@
 # Jarvis progress log
 
+## StoryForge cancellation and series planner recovery (branch fix/storyforge-cancel-and-series-planner)
+- Added a visible Cancel control for VISION research, idea generation, season planning, script writing, AI review/repair, speech generation, local video rendering and optional cloud rendering. Abort signals reach model fetch/streams, VISION web-search/source extraction, TTS, local recording/encoding and the GitHub Actions cloud render; cloud workflow runs are named so Jarvis can cancel the exact active run. Incomplete plans/scripts/videos are discarded.
+- Fixed the series planner's optional research dependency: if VISION research is unavailable (including exhausted daily quota), FRIDAY still attempts to build a series using the other configured free providers or an original premise. User cancellation still stops the workflow.
+- Plan a series now works with an empty story seed and asks FRIDAY to invent an original Roblox series concept from scratch. It reuses a recent six-hour VISION research dossier when available.
+- Added one bounded format-recovery pass when FRIDAY returns malformed or incomplete season JSON; it explicitly requests the exact episode count and complete series bible. Existing structural/cinematic quality audit and minimum score gate remain in place.
+- Added tests for abort propagation/no fallback after cancellation, VISION web-search cancellation, speech cancellation, cloud-render workflow cancellation, optional-research error classification and the season format-recovery prompt. Service-worker cache bumped to v92.
+- Validation: GitHub Actions passed on code commit `8feef52de536fafbd769d69597b499edacc2c85e` — JavaScript syntax checks and all 241 logic checks passed. Live provider and browser interaction testing remain outstanding; the ₹0-only provider gate and free-only fallback restrictions remain unchanged.
+
+## Vision free-tier quota recovery (branch fix/vision-free-tier-quota-fallback)
+- Root cause found in the merged StoryForge request wrapper: it forced `fallbacks: ""`, unintentionally disabling configured free Gemini Flash model fallbacks along with paid fallbacks. An exhausted Gemini daily quota therefore surfaced as a hard failure even when other free models were configured.
+- Fix implemented: restore only provider-verified free model fallbacks; retry remaining free provider configurations (including OpenRouter `:free` and local Ollama when configured) after a provider quota/rate-limit failure. Paid models/endpoints remain excluded by the StoryForge allowlist. Shared Gemini fallbacks are not leaked into OpenRouter or local Ollama configurations.
+- Daily quota exhaustion now produces a clear next-step message and stops the research flow from immediately making a second doomed AI request.
+- Added pure-logic coverage for same-provider free fallback filtering and bumped the service-worker cache to v90.
+- GitHub Actions passed on code commit `55e54d9e35e10ebc77d11070c37feeca30186652`: JavaScript syntax checks and the complete `node jarvis-web/tests/logic.test.js` suite both succeeded. No live provider calls were made; no API quota was consumed. Browser/live-provider verification remains outstanding.
+
+
 ## Build BD (branch claude/studio, on top of BC; user: "make a branch and make it till it's good"): this branch is for the video studio quality work, NOT merged until the user says so
 - Callouts: each scene may carry `callout` (1-4 words, e.g. "1.5 BILLION TIRES"), drawn as a bouncing yellow stamp in the upper third; the writer is told to use up to 4 per video.
 - Transitions: fade / whip-pan with motion trails / zoom-through / flash cut (hard cut for shake, quake, burst and jump-scare scenes), chosen per scene; the countdown clock is drawn once after the transition so it no longer ghosts.

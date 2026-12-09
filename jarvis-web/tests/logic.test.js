@@ -47,6 +47,30 @@ test("StoryForge allows only zero-price provider routes and blocks paid endpoint
   ];
   paid.forEach(c => assert.equal(J.storyforge.isFreeProvider(c), false, JSON.stringify(c)));
 });
+test("StoryForge may continue season planning after optional research fails, but not after cancellation", () => {
+  assert.equal(J.storyforge.isResearchCancellation(new Error("Network problem")), false);
+  assert.equal(J.storyforge.isResearchCancellation(Object.assign(new Error("Cancelled by user"), { cancelled: true })), true);
+  assert.equal(J.storyforge.isResearchCancellation({ name: "AbortError" }), true);
+});
+test("StoryForge free failover keeps only free models on the same provider", () => {
+  const google = { base:"https://generativelanguage.googleapis.com/v1beta/openai", model:"gemini-3.6-flash" };
+  assert.deepEqual(J.storyforge.freeFallbacks(google,
+    "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gpt-4.1,openrouter/free"),
+    "gemini-3.5-flash-lite,gemini-3.1-flash-lite");
+  const openrouter = { base:"https://openrouter.ai/api/v1", model:"openrouter/free" };
+  assert.equal(J.storyforge.freeFallbacks(openrouter,
+    "meta-llama/llama-3.3-70b-instruct:free,anthropic/claude-sonnet,gpt-4.1"),
+    "meta-llama/llama-3.3-70b-instruct:free");
+  assert.equal(J.storyforge.freeFallbacks(
+    { base:"https://api.openai.com/v1", model:"gpt-4.1" }, "gpt-4.1,gemini-3.5-flash-lite"), "");
+});
+test("StoryForge can recover a malformed season response with a strict requested-count repair prompt", () => {
+  const prompt = J.storyforge.seasonFormatRepairPrompt("partial JSON", 10, 30, "mystery");
+  assert.match(prompt, /EXACTLY 10 episodes/);
+  assert.match(prompt, /centralQuestion/);
+  assert.match(prompt, /mystery seeds/);
+  assert.match(prompt, /mystery/);
+});
 test("StoryForge research query plan targets hooks, viewer signals and series potential", () => {
   const q = J.storyforge.researchQueries("mystery school", "scary", 2026);
   assert.ok(q.length >= 7);
@@ -987,6 +1011,21 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     assert.ok(J.model.isCooling({ base: "https://q429.example/v1" }));
     J.model.resetHealth();
   });
+  await testAsync("AI request cancellation aborts the active fetch and never falls through to a backup model", async () => {
+    let calls = 0;
+    const controller = new AbortController();
+    globalThis.fetch = async (u, o) => {
+      calls++;
+      return new Promise((resolve, reject) => {
+        o.signal.addEventListener("abort", () => { const e = new Error("aborted"); e.name = "AbortError"; reject(e); }, { once: true });
+      });
+    };
+    const pending = J.model.call({ ...base, cfg: { ...PRIMARY, fallbacks: "backup-model" },
+      alt: BACKUP, signal: controller.signal });
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(() => pending, /Cancelled by user/);
+    assert.equal(calls, 1, "cancelled request did not try model/provider fallbacks");
+  });
   await testAsync("Groq 'request too large' makes one smaller request to the same model before trying another", async () => {
     const sizes = [];
     globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); sizes.push(JSON.stringify(b.messages).length + ":" + b.model); return sizes.length === 1 ? badReply(413, "Request too large for model: tokens per minute (TPM): Limit 8000, Requested 9500") : goodReply("fits now"); };
@@ -1239,6 +1278,18 @@ test("the vault text shown to the private chat agent is capped: newest entries k
     const f = async (u) => { calls.push(u); return u.includes("interactions") ? { ok: false, status: 404, json: async () => ({ error: { message: "no model" } }) } : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: pcm, mimeType: "audio/L16;rate=24000" } }] } }] }) }; };
     const w = await J.shorts.speak("k", "hello", "Puck", "", f); assert.equal(calls.length, 2); assert.equal(w.length, 444);
     await assert.rejects(() => J.shorts.speak("", "x"), /Gemini key/);
+    await testAsync("speech generation aborts promptly and does not try the backup TTS endpoint", async () => {
+      const controller = new AbortController(); let calls = 0;
+      const pending = J.shorts.speak("k", "hello", "Puck", "", (url, options) => {
+        calls++;
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => { const e = new Error("aborted"); e.name = "AbortError"; reject(e); }, { once: true });
+        });
+      }, controller.signal);
+      setTimeout(() => controller.abort(), 10);
+      await assert.rejects(() => pending, /Cancelled by user/);
+      assert.equal(calls, 1);
+    });
   });
   test("scenes: unknown names are replaced, text is re-cut across scenes, timing adds up", () => {
     const sc = J.scenes, n = sc.normalize({ characters: [{ id: "a", color: "RED" }], scenes: [{ text: "One two. Three four.", bg: "weird", chars: [{ id: "zzz", act: "moonwalk", pos: "left" }] }, { text: "Five.", bg: "night", chars: [] }, { text: "" }] });
@@ -1474,6 +1525,14 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
     assert.deepEqual(d.results[0].engines, ["DuckDuckGo", "Mojeek", "Brave"]);
     assert.ok(d.diagnostics.length >= 3);
     assert.deepEqual(await J.build.webSearch(" ", f), []);
+  });
+  await testAsync("build: VISION search aborts promptly when the user cancels", async () => {
+    const controller = new AbortController();
+    const pending = J.build.webSearchDetailed("Roblox Shorts trends", async (url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => { const e = new Error("aborted"); e.name = "AbortError"; reject(e); }, { once: true });
+    }), controller.signal);
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(() => pending, /Cancelled by user/);
   });
   test("build: html is extracted from fenced, unfenced and cut-off replies and checked", () => {
     const good = "<!doctype html><html><head><title>T</title><meta name=\"viewport\" content=\"width=device-width\"><style>body{}</style></head><body>" + "x".repeat(1600) + "</body></html>";
@@ -1787,5 +1846,28 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
     } finally { globalThis.fetch = realFetch; }
   });
 
+  await testAsync("cloud render: Cancel stops waiting and cancels the matching GitHub Actions run", async () => {
+    const controller = new AbortController(), calls = []; let renderName = "";
+    const realFetch = globalThis.fetch;
+    const json = body => ({ ok: true, status: 200, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) });
+    globalThis.fetch = async (url, options) => {
+      const method = options && options.method || "GET", path = url.replace("https://api.github.com", "");
+      calls.push(method + " " + path);
+      if (method === "GET" && /git\/ref\/heads\/renders/.test(path)) return json({ object: { sha: "abc" } });
+      if (method === "PUT") return json({ content: { sha: "file" } });
+      if (method === "POST" && /dispatches/.test(path)) { renderName = JSON.parse(options.body).inputs.name; return { ok: true, status: 204, json: async () => ({}) }; }
+      if (method === "GET" && /actions\/workflows\/render-short.yml\/runs/.test(path)) return json({ workflow_runs: [{ id: 456, created_at: new Date().toISOString(), display_title: "Render " + renderName, status: "in_progress" }] });
+      if (method === "POST" && /actions\/runs\/456\/cancel/.test(path)) return { ok: true, status: 202, json: async () => ({}) };
+      if (method === "GET" && /contents\/renders\//.test(path)) return json({ sha: "file" });
+      if (method === "DELETE") return { ok: true, status: 200, json: async () => ({}) };
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+    try {
+      await assert.rejects(() => J.cloud.render("tok", "o/r", { script: "hi" }, new Uint8Array([9]), {
+        signal: controller.signal, sleep: async () => controller.abort(), status: () => {}
+      }), /Cancelled by user/);
+      assert.ok(calls.some(x => x === "POST /repos/o/r/actions/runs/456/cancel"), "the matching remote workflow was cancelled");
+    } finally { globalThis.fetch = realFetch; }
+  });
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();
