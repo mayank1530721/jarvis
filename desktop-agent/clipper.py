@@ -84,18 +84,54 @@ def parse_vtt(text, block=20):
     return "\n".join(out)
 
 
+def _fetch_command(folder, url, player_client=None):
+    """Build one yt-dlp attempt. The default client is tried first; mweb is a fallback."""
+    args = ["yt-dlp", "--no-playlist", "-f",
+            "bv*[height<=1080]+ba/b[height<=1080]/b",
+            "--merge-output-format", "mp4",
+            "--write-auto-subs", "--write-subs", "--sub-langs", "en.*,en",
+            "--sub-format", "vtt",
+            "-o", os.path.join(folder, "%(id)s.%(ext)s"),
+            "--print", "after_move:filepath"]
+    if player_client:
+        args += ["--extractor-args", "youtube:player_client=default," + player_client]
+    args.append(url)
+    return args
+
+
+def _download_with_fallback(folder, url):
+    """Try yt-dlp's maintained default client selection, then mweb.
+
+    PO Token provider plugins are auto-discovered by yt-dlp. The mweb retry is
+    useful when the default clients hit the SABR-only path from issue #12482.
+    Do not hard-code tv/ios clients: YouTube's experiments change frequently.
+    """
+    failures = []
+    for client in (None, "mweb"):
+        label = "default client selection" if client is None else "mweb fallback"
+        try:
+            return _run(_fetch_command(folder, url, client), 1500).strip().splitlines()
+        except ClipError as e:
+            failures.append(label + ": " + str(e))
+    detail = "\n".join(failures)
+    raise ClipError(
+        "yt-dlp could not download this video after the default and mweb attempts. "
+        "Update yt-dlp first. If the log mentions a missing GVS PO Token or HTTP 403, "
+        "install a supported PO Token provider (the official yt-dlp guide recommends "
+        "bgutil-ytdlp-pot-provider), then retry. Details: " + detail[-900:]
+    )
+
+
 def fetch(root, url):
     need("yt-dlp")
     if not str(url).startswith("https://"):
         raise ClipError("Use a full https link.")
     folder = os.path.join(root, "clips", "source")
     os.makedirs(folder, exist_ok=True)
-    out = _run(["yt-dlp", "--no-playlist", "-f", "bv*[height<=720]+ba/b[height<=720]/b", "--merge-output-format", "mp4",
-                "--write-auto-subs", "--write-subs", "--sub-langs", "en.*,en", "--sub-format", "vtt",
-                "-o", os.path.join(folder, "%(id)s.%(ext)s"), "--print", "after_move:filepath", url], 1500).strip().splitlines()
+    out = _download_with_fallback(folder, url)
     path = out[-1] if out else ""
     if not path or not os.path.isfile(path):
-        raise ClipError("The download did not produce a file.")
+        raise ClipError("The download did not produce a file. yt-dlp output: " + " | ".join(out[-3:]))
     base = os.path.splitext(path)[0]
     vtts = [f for f in os.listdir(folder) if f.startswith(os.path.basename(base)) and f.endswith(".vtt")]
     transcript = ""
