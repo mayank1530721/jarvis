@@ -1479,7 +1479,7 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
     assert.deepEqual(put, ["https://up.example/x", "video/mp4"]);
     assert.match(calls[0], /POST \/media\/presign .*"fileName":"a.MP4".*"bytes":10/);
     assert.match(calls[1], /POST \/media\/m1\/complete/);
-    assert.match(calls[2], /POST \/posts .*"mediaIds":\["m1"\].*"youtube":\{"title":"T"\}/);
+    assert.match(calls[2], /POST \/posts .*"mediaIds":\["m1"\].*"youtube":\{"title":"T","privacyStatus":"public"\}/);
     await assert.rejects(() => J.uplika.publishVideo("k", { fileName: "a.avi", bytes: 5, putFile: async () => {} }), /mp4/);
   });
 

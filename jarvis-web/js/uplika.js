@@ -70,7 +70,7 @@
     var body = { content: o.content || "", accountIds: o.accountIds, mediaIds: [pre.id] };
     if (o.scheduledAt) body.scheduledAt = o.scheduledAt;
     var yt = (o.platforms || []).indexOf("youtube") >= 0;
-    if (yt) body.options = { youtube: { title: String(o.title || o.content || "Video").slice(0, 100) } };
+    if (yt) body.options = { youtube: { title: String(o.title || o.content || "Video").slice(0, 100), privacyStatus: o.privacy || "public" } };   // Uplika's own default is private
     return step("creating the post", call(key, "POST", "/posts", body));
   }
 
