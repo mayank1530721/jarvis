@@ -13,6 +13,27 @@ const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error("
 const testAsync = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error("FAIL: " + name + "\n  " + e.message); process.exitCode = 1; } };
 
 // ---------- STORYFORGE ----------
+
+test("StoryForge original-first series idea prompt prioritizes serial depth without trend claims", () => {
+  const prompt=J.storyforge.seriesIdeaPrompt("mystery","",6);
+  assert.match(prompt,/ORIGINAL MODE \(DEFAULT\)/);
+  assert.match(prompt,/8-15 episodes/);
+  assert.match(prompt,/Serial depth and originality matter most/);
+  assert.doesNotMatch(prompt,/trending topics/i);
+  const researched=J.storyforge.seriesIdeaPrompt("mystery","SOURCE: audience asks for mysteries",6);
+  assert.match(researched,/RESEARCH MODE/);
+  assert.match(researched,/Never invent trend statistics/);
+});
+test("StoryForge parses and ranks complete series ideas and clamps malformed scores", () => {
+  const ideas=J.storyforge.parseSeriesIdeas(JSON.stringify({ideas:[
+    {title:"The Last Respawn",premise:"A player loses one memory each time they respawn.",hook:"Why does the spawn point remember him?",worldRule:"Every respawn costs a memory.",heroWant:"Remember his sister.",episodeEngine:"Each death reveals a new map clue and costs a relationship.",scores:{curiosity:5,serial:5,originality:4,visual:4}},
+    {title:"",premise:"Missing title",episodeEngine:"Should be dropped"},
+    {title:"Broken Lobby",premise:"A lobby changes when nobody watches.",episodeEngine:"Players test the changing rooms.",scores:{curiosity:99,serial:-4,originality:"bad",visual:3}}
+  ]}),6);
+  assert.equal(ideas.length,2); assert.equal(ideas[0].title,"The Last Respawn"); assert.equal(ideas[0].score,91);
+  assert.equal(ideas[1].scores.curiosity,5); assert.equal(ideas[1].scores.serial,0); assert.equal(ideas[1].scores.originality,0);
+});
+
 test("StoryForge allows only zero-price provider routes and blocks paid endpoints", () => {
   const free = [
     { base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
