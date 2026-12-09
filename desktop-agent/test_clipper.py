@@ -1,6 +1,6 @@
 """Regression tests for the yt-dlp SABR fallback in Clip Desk.
 
-Run from the repository root: python -m unittest desktop-agent.test_clipper
+Run from the repository root: python desktop-agent/test_clipper.py
 """
 import os
 import sys
