@@ -316,9 +316,9 @@
       if (s && anim) {
         try {
           const review = J.shorts.parseStoryJudge(await storyforgeAsk("khonshu", J.shorts.storyJudgeRules(), JSON.stringify({ topic, title: s.title, script: s.script, characters: s.story.characters, scenes: s.story.scenes }), { signal: job.signal }));
-          if (review && review.score < 82) {
+          if (review && (review.score < 70 || review.stock)) {
             const notes = review.fixes.concat(review.problems).slice(0, 6);
-            bad.push("KHONSHU story review " + review.score + "/100: " + notes.join("; "));
+            bad.push("KHONSHU story review " + review.score + "/100" + (review.stock ? " (reads as a stock game plot)" : "") + ": " + notes.join("; "));
           }
         } catch (e) { if (isCancelled(e)) throw e; console.warn("KHONSHU story review unavailable; using deterministic checks:", e); }
       }
