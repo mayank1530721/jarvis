@@ -1479,7 +1479,7 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
     assert.deepEqual(put, ["https://up.example/x", "video/mp4"]);
     assert.match(calls[0], /POST \/media\/presign .*"fileName":"a.MP4".*"bytes":10/);
     assert.match(calls[1], /POST \/media\/m1\/complete/);
-    assert.match(calls[2], /POST \/posts .*"mediaIds":\["m1"\].*"youtube":\{"title":"T"\}/);
+    assert.match(calls[2], /POST \/posts .*"mediaIds":\["m1"\].*"youtube":\{"title":"T","privacyStatus":"public"\}/);
     await assert.rejects(() => J.uplika.publishVideo("k", { fileName: "a.avi", bytes: 5, putFile: async () => {} }), /mp4/);
   });
 
@@ -1890,5 +1890,21 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
       assert.ok(calls.some(x => x === "POST /repos/o/r/actions/runs/456/cancel"), "the matching remote workflow was cancelled");
     } finally { globalThis.fetch = realFetch; }
   });
-  console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
+  await testAsync("relay worker forwards the video upload steps and still blocks everything else", async () => {
+  const w = (await import("file://" + path.join(__dirname, "..", "..", "uplika-relay", "worker.js"))).default;
+  const seen = []; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => { seen.push(String(u)); return new Response("{}", { status: 200 }); };
+  try {
+    const call = (method, p) => w.fetch(new Request("https://relay.example" + p, { method, headers: { Origin: "http://localhost:8080", authorization: "Bearer k" }, body: method === "POST" ? "{}" : undefined }));
+    assert.equal((await call("POST", "/v1/media/presign")).status, 200);
+    assert.equal((await call("POST", "/v1/media/med_abc123/complete")).status, 200);
+    assert.equal((await call("POST", "/v1/posts")).status, 200);
+    assert.equal((await call("GET", "/v1/accounts")).status, 200);
+    assert.equal((await call("POST", "/v1/media/a/b/complete")).status, 404);
+    assert.equal((await call("POST", "/v1/automations")).status, 404);
+    assert.equal(seen.length, 4);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();

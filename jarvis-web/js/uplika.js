@@ -57,19 +57,21 @@
   function baseName(p) { return String(p || "").replace(/\\/g, "/").split("/").pop(); }
   // Video post: presign -> the desktop agent PUTs the file -> complete -> post with the media id.
   // putFile(uploadUrl, contentType) is supplied by the page (it asks the desktop agent, since a browser can't read the file).
+  // Say which of the upload steps failed; a bare "Uplika error 404" cost a real post once.
+  async function step(name, p) { try { return await p; } catch (e) { e.message = "Step \"" + name + "\" failed: " + e.message + (J.uplika.relay && /404/.test(e.message) ? " (You use a relay; redeploy uplika-relay/worker.js from the repo, the old one blocks video uploads.)" : ""); throw e; } }
   async function publishVideo(key, o) {
     var type = videoType(o.fileName);
     if (!type) throw new Error("Only .mp4, .mov or .webm videos can be posted.");
     if (!o.bytes) throw new Error("The video file looks empty.");
-    var pre = await call(key, "POST", "/media/presign", { fileName: baseName(o.fileName), contentType: type, bytes: o.bytes });
+    var pre = await step("upload address (media/presign)", call(key, "POST", "/media/presign", { fileName: baseName(o.fileName), contentType: type, bytes: o.bytes }));
     if (!pre || !pre.id || !pre.uploadUrl) throw new Error("Uplika did not give an upload address.");
     await o.putFile(pre.uploadUrl, type);
-    await call(key, "POST", "/media/" + encodeURIComponent(pre.id) + "/complete", {});
+    await step("confirming the upload (media complete)", call(key, "POST", "/media/" + encodeURIComponent(pre.id) + "/complete", {}));
     var body = { content: o.content || "", accountIds: o.accountIds, mediaIds: [pre.id] };
     if (o.scheduledAt) body.scheduledAt = o.scheduledAt;
     var yt = (o.platforms || []).indexOf("youtube") >= 0;
-    if (yt) body.options = { youtube: { title: String(o.title || o.content || "Video").slice(0, 100) } };
-    return call(key, "POST", "/posts", body);
+    if (yt) body.options = { youtube: { title: String(o.title || o.content || "Video").slice(0, 100), privacyStatus: o.privacy || "public" } };   // Uplika's own default is private
+    return step("creating the post", call(key, "POST", "/posts", body));
   }
 
   // Which accounts the user meant: ids, platform names or handles. No names given = every active account.

@@ -1,5 +1,5 @@
 // Tiny relay so the Jarvis web page can talk to Uplika. Deploy it on Cloudflare Workers (free).
-// It only forwards GET /v1/accounts and POST /v1/posts, only for your Jarvis page, and stores nothing:
+// It only forwards GET /v1/accounts, POST /v1/posts and the two video-upload steps (POST /v1/media/presign and POST /v1/media/<id>/complete), only for your Jarvis page, and stores nothing:
 // your Uplika key travels from your browser to this worker to Uplika, and nowhere else.
 const ALLOWED_ORIGIN = "https://mayank1530721.github.io";   // change if your Jarvis page lives elsewhere
 const UPSTREAM = "https://api.uplika.com";
@@ -17,7 +17,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (!ok) return new Response("Forbidden origin", { status: 403, headers: cors });
     const url = new URL(req.url);
-    const allowed = (req.method === "GET" && url.pathname === "/v1/accounts") || (req.method === "POST" && url.pathname === "/v1/posts");
+    const allowed = (req.method === "GET" && url.pathname === "/v1/accounts") || (req.method === "POST" && (url.pathname === "/v1/posts" || url.pathname === "/v1/media/presign" || /^\/v1\/media\/[A-Za-z0-9_-]+\/complete$/.test(url.pathname)));
     if (!allowed) return new Response("Not allowed", { status: 404, headers: cors });
     const upstream = await fetch(UPSTREAM + url.pathname, {
       method: req.method,
