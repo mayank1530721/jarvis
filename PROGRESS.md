@@ -1,11 +1,11 @@
-## Build BH (branch `claude/uplika-media-404`, on top of main, NOT merged): "Uplika error 404" when posting a video
-- Report: Dec 8, 10:20 pm, failed, "The Misplaced Punch: Dash to the Weapon (Ep 1) (post: Uplika error 404.)". Everything else in the autopilot worked.
-- Most likely cause (found in code, not yet confirmed against the user's settings): `uplika-relay/worker.js` only forwarded `GET /v1/accounts` and `POST /v1/posts` and answered everything else with plain-text 404 "Not allowed". A video post first calls `POST /v1/media/presign` and `POST /v1/media/<id>/complete`, so through the relay it fails before posting, with no error code, matching the bare message. The "post:" prefix in the log covers the whole publishVideo flow, so it never said which step failed.
-- Fix: worker now also forwards those two POST paths (strict path match, everything else still 404). `publishVideo` now names the failing step ("upload address", "confirming the upload", "creating the post") and tells relay users to redeploy the worker on a 404. New test (fails on the old worker). Service worker cache v94 (note: branch claude/script-rewrite also uses v94; bump on merge).
-- USER ACTION: the Cloudflare worker must be redeployed with the new `uplika-relay/worker.js`; merging alone does not update it. If the app is NOT using a relay, this is not the cause: then the 404 is from Uplika itself and the new step label will show which call.
-- Privacy: `publishVideo` now sends `privacyStatus: "public"` for YouTube (user decided; Uplika's own default is private). Caller can pass `privacy` to override. Descriptions and hashtags: the writer returns a one-line description plus up to 8 tags; the post caption is description + hashtags, shown for approval before posting (tags go in the caption text, not YouTube's separate tags field).
-- User says Uplika itself is fine and the content was the problem; the earlier "low reach via Uplika" guess is withdrawn.
-- Also seen: the "Misplaced Punch" video exists on YouTube (posted 16:57 UTC, caption "trial reel #trial #storytime"), with no Uplika post record, so it was probably uploaded by hand after the failure.
+## Release 2026-12-10: anti-stock scripts (BG) and new props (BI) merged to main
+- User said "merge it". Combined `claude/script-rewrite` and `claude/props-weapons` on top of main (which already had the Uplika 404 fix, PR #17); resolved log/test conflicts by keeping both sides; service-worker cache bumped to v95. 247 logic checks pass locally.
+- Still NOT verified: whether the new script rules produce better stories with live free-tier models; props not checked inside a full video render; the Cloudflare relay worker must be redeployed by the user for the Uplika fix to take effect.
+
+## Build BI (branch `claude/props-weapons`, on top of main): "pistol" showed the wrong picture
+- Cause: the prop library had no gun/dagger/shield/map/flashlight/backpack, and any unknown prop name from the model silently became "none" or a mismatched picture.
+- Fix: 6 new drawn props (gun, dagger, shield, map, flashlight, backpack; checked by rendering in headless Chromium); aliases (pistol/handgun/revolver/blaster/rifle -> gun, knife/blade -> dagger, torch -> flashlight, bag -> backpack); when the model gives no valid prop, the narration is scanned for those nouns; the writer prompt tells the model to use gun/dagger; the visual-quality check now flags a scene that names a gun/dagger/shield/map/flashlight/backpack without showing it. Test added. 244 checks pass.
+- Not covered: other weapons (bow, axe, laser), and 3D mode reuses the same sprites, so it was not separately checked in a full video render.
 
 ## Clip Desk yt-dlp SABR recovery — merged to main (PR #16)
 - User's existing clipping tool is Jarvis Clip Desk, backed by `desktop-agent/clipper.py` and the existing VISION/ULTRON flow. This work upgrades that pipeline rather than creating a separate downloader.
