@@ -1,0 +1,132 @@
+/* Polish layer: loaded after app.css. Spacing scale, one button style, roomier and smoother dialogs.
+   Nothing here changes behaviour or element ids; delete this file (and its <link>) to get the old look back.
+   The Shorts studio dialog (#shortsDlg.sf-dialog) has its own design and is left alone. */
+
+:root, body {
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --focus: 0 0 0 3px rgba(var(--c-rgb), .28);
+}
+html { scroll-behavior: smooth; }
+
+/* ---------- one focus style everywhere ---------- */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: none; box-shadow: var(--focus); border-color: var(--c);
+}
+
+/* ---------- main window: more air ---------- */
+#app { gap: var(--sp-4); padding: var(--sp-5); }
+.panel { padding: 16px 18px; border-radius: 14px; }
+.col { gap: var(--sp-4); padding: 0 var(--sp-1) 28px 0; scroll-behavior: smooth; }
+/* soft fade where a side column scrolls, so a half-visible panel never looks like a bug */
+.col { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+.top { padding: 10px 18px; gap: var(--sp-4); }
+.brand { flex: 1 1 0; } .actions { flex: 2 1 0; gap: 8px; flex-wrap: wrap; }
+.actions button { padding: 7px 11px; border-radius: 9px; white-space: nowrap; }
+.quick { gap: 8px !important; }
+.quick button { padding: 9px 10px; border-radius: 9px; min-height: 38px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; transition: color .18s, border-color .18s, background .18s, transform .18s var(--ease); }
+.quick button:active { transform: scale(.97); }
+#chips { gap: 10px; }
+form button, .actions button, .quick button, #chips button, .top button { -webkit-tap-highlight-color: transparent; }
+
+@media (min-width: 1200px) { #app { grid-template-columns: 296px minmax(0, 1fr) 296px; } }
+
+/* ---------- dialogs ---------- */
+dialog:not(.sf-dialog) {
+  width: min(580px, calc(100vw - 32px)); padding: 26px 28px 0; border-radius: 18px; max-height: min(88vh, 900px);
+  scrollbar-width: thin; scroll-padding-bottom: 80px; overscroll-behavior: contain;
+}
+dialog:not(.sf-dialog)::backdrop { background: rgba(0, 3, 8, .74); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+dialog[style*="940px"] { width: min(940px, calc(100vw - 32px)) !important; }
+
+dialog:not(.sf-dialog) h3 {
+  margin: 0 0 var(--sp-4); padding-bottom: var(--sp-3); font-size: 13px; letter-spacing: 3px;
+  border-bottom: 1px solid rgba(var(--base-rgb), .18);
+}
+dialog:not(.sf-dialog) h4 { margin: var(--sp-5) 0 var(--sp-2); font: 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; color: var(--c); }
+dialog:not(.sf-dialog) p, dialog:not(.sf-dialog) small { line-height: 1.6; }
+dialog:not(.sf-dialog) small { display: block; margin-top: var(--sp-2); font-size: 12px; }
+
+/* labels: readable sentence case instead of a wall of shouting mono */
+dialog:not(.sf-dialog) label {
+  margin: var(--sp-5) 0 var(--sp-2); font-family: inherit; font-weight: 600; font-size: 12.5px; line-height: 1.55; letter-spacing: .1px; text-transform: none; color: rgba(var(--hi-rgb), .72);
+}
+dialog:not(.sf-dialog) h3 + label, dialog:not(.sf-dialog) label:first-child { margin-top: 0; }
+/* a label that wraps a checkbox is a row, not a heading */
+dialog:not(.sf-dialog) label:has(> input[type="checkbox"]), dialog:not(.sf-dialog) label:has(> input[type="radio"]) {
+  display: flex; align-items: flex-start; gap: var(--sp-3); margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4); cursor: pointer;
+  text-transform: none; letter-spacing: .2px; font-family: inherit; font-weight: 400; font-size: 13.5px; line-height: 1.5; color: var(--text);
+  border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .2); transition: border-color .18s, background .18s;
+}
+dialog:not(.sf-dialog) label:has(> input[type="checkbox"]):hover { border-color: rgba(var(--c-rgb), .5); background: rgba(var(--c-rgb), .06); }
+dialog:not(.sf-dialog) input[type="checkbox"], dialog:not(.sf-dialog) input[type="radio"] {
+  width: 18px; height: 18px; min-height: 0; padding: 0; margin: 2px 0 0; flex: none; accent-color: var(--c); cursor: pointer;
+}
+
+/* form controls: one height, one radius, a visible focus */
+dialog:not(.sf-dialog) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+dialog:not(.sf-dialog) select, dialog:not(.sf-dialog) textarea {
+  min-height: 42px; padding: 10px 13px; border-radius: 10px; background: rgba(0, 0, 0, .38); font-size: 14px; line-height: 1.4;
+  transition: border-color .18s, box-shadow .18s, background .18s;
+}
+dialog:not(.sf-dialog) textarea { min-height: 120px; resize: vertical; }
+dialog:not(.sf-dialog) input::placeholder, dialog:not(.sf-dialog) textarea::placeholder { color: rgba(255, 255, 255, .28); }
+dialog:not(.sf-dialog) input:hover:not(:focus), dialog:not(.sf-dialog) select:hover:not(:focus), dialog:not(.sf-dialog) textarea:hover:not(:focus) { border-color: rgba(var(--c-rgb), .45); }
+dialog:not(.sf-dialog) input[type="range"] { min-height: 0; padding: 0; accent-color: var(--c); }
+dialog:not(.sf-dialog) select { cursor: pointer; }
+dialog:not(.sf-dialog) canvas { border-radius: 10px; margin-top: var(--sp-3); }
+
+/* every dialog button shares one look */
+dialog:not(.sf-dialog) button {
+  min-height: 40px; padding: 9px 16px; border-radius: 10px; cursor: pointer; margin-top: var(--sp-2);
+  font: 600 11px var(--mono); letter-spacing: 1.3px; text-transform: uppercase; color: var(--text);
+  border: 1px solid rgba(var(--base-rgb), .3); background: rgba(var(--c-rgb), .06);
+  transition: background .18s, border-color .18s, color .18s, transform .18s var(--ease), box-shadow .18s;
+}
+dialog:not(.sf-dialog) button:hover:not(:disabled) { border-color: var(--c); color: var(--c); background: rgba(var(--c-rgb), .13); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
+dialog:not(.sf-dialog) button:active:not(:disabled) { transform: translateY(0) scale(.97); box-shadow: none; }
+dialog:not(.sf-dialog) button:disabled { opacity: .45; cursor: not-allowed; }
+dialog:not(.sf-dialog) button.primary, dialog:not(.sf-dialog) .drow button.primary {
+  background: var(--c); color: var(--ink); border-color: var(--c); box-shadow: 0 0 22px rgba(var(--c-rgb), .25);
+}
+dialog:not(.sf-dialog) button.primary:hover:not(:disabled) { color: var(--ink); background: var(--c); filter: brightness(1.1); box-shadow: 0 8px 26px rgba(var(--c-rgb), .38); }
+dialog:not(.sf-dialog) button.danger { color: var(--warn); border-color: rgba(255, 184, 77, .45); background: rgba(255, 184, 77, .06); }
+dialog:not(.sf-dialog) button.danger:hover:not(:disabled) { color: var(--warn); border-color: var(--warn); background: rgba(255, 184, 77, .14); }
+
+/* buttons that sit in a row inside a dialog breathe the same way */
+dialog:not(.sf-dialog) .rows button, dialog:not(.sf-dialog) .vc-row button { margin-top: 0; }
+
+/* the action row stays pinned to the bottom of a scrolling dialog; rows that hold fields are ordinary rows */
+dialog:not(.sf-dialog) .drow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: var(--sp-4); }
+dialog:not(.sf-dialog) .drow:last-child:not(:has(select, input, textarea)) {
+  position: sticky; bottom: 0; z-index: 2; margin: var(--sp-5) -28px 0; padding: var(--sp-4) 28px;
+  background: linear-gradient(to bottom, rgba(var(--deep-rgb), 0), rgb(var(--deep-rgb)) 38%); border-top: 1px solid rgba(var(--base-rgb), .12);
+}
+dialog:not(.sf-dialog) .drow button { margin-top: 0; }
+dialog:not(.sf-dialog) .drow select { width: auto; flex: 1 1 140px; }
+
+dialog:not(.sf-dialog) details { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .16); }
+dialog:not(.sf-dialog) summary { cursor: pointer; color: var(--c); font: 11px var(--mono); letter-spacing: 1px; padding: var(--sp-1) 0; }
+dialog:not(.sf-dialog) summary:hover { text-decoration: underline; }
+
+/* ---------- smooth open and close ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:not(.sf-dialog) { animation: dlgIn .26s var(--ease) both; }
+  dialog[open]:not(.sf-dialog)::backdrop { animation: dlgFade .26s ease both; }
+  @keyframes dlgIn { from { opacity: 0; transform: translateY(14px) scale(.975); } to { opacity: 1; transform: none; } }
+  @keyframes dlgFade { from { opacity: 0; } to { opacity: 1; } }
+  .panel { transition: border-color .25s ease, box-shadow .25s ease, transform .25s var(--ease); }
+  .actions button:active, form button:active, #chips button:active { transform: scale(.96); }
+}
+
+/* ---------- phones: bigger touch targets, dialogs as near-full sheets ---------- */
+@media (max-width: 760px) {
+  #app { padding: var(--sp-3); gap: var(--sp-3); }
+  .panel { padding: 14px; }
+  dialog:not(.sf-dialog) { width: calc(100vw - 20px); max-height: 92dvh; padding: 20px 18px 0; border-radius: 16px; }
+  dialog:not(.sf-dialog) .drow:last-child:not(:has(select, input, textarea)) { margin: var(--sp-4) -18px 0; padding: var(--sp-3) 18px calc(var(--sp-3) + env(safe-area-inset-bottom)); }
+  dialog:not(.sf-dialog) .drow button { flex: 1 1 auto; min-height: 44px; }
+  dialog:not(.sf-dialog) button { min-height: 44px; }
+  dialog:not(.sf-dialog) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), dialog:not(.sf-dialog) select { min-height: 46px; font-size: 16px; }
+  .col { -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+}

@@ -33,3 +33,23 @@ jobs:
           node --check jarvis-web/sw.js
       - name: Run complete logic test suite
         run: node jarvis-web/tests/logic.test.js
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bot requirements
+        run: pip install -r requirements.txt
+      - name: Run Python tests (Telegram bot, desktop agent, clip desk)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tests/test_publisher.py
+          python tests/test_agent.py
+          python tests/test_clipper.py
+          python desktop-agent/test_clipper.py
