@@ -1,3 +1,8 @@
+## Build BI (branch `claude/props-weapons`, on top of main): "pistol" showed the wrong picture
+- Cause: the prop library had no gun/dagger/shield/map/flashlight/backpack, and any unknown prop name from the model silently became "none" or a mismatched picture.
+- Fix: 6 new drawn props (gun, dagger, shield, map, flashlight, backpack; checked by rendering in headless Chromium); aliases (pistol/handgun/revolver/blaster/rifle -> gun, knife/blade -> dagger, torch -> flashlight, bag -> backpack); when the model gives no valid prop, the narration is scanned for those nouns; the writer prompt tells the model to use gun/dagger; the visual-quality check now flags a scene that names a gun/dagger/shield/map/flashlight/backpack without showing it. Test added. 244 checks pass.
+- Not covered: other weapons (bow, axe, laser), and 3D mode reuses the same sprites, so it was not separately checked in a full video render.
+
 ## Clip Desk yt-dlp SABR recovery — merged to main (PR #16)
 - User's existing clipping tool is Jarvis Clip Desk, backed by `desktop-agent/clipper.py` and the existing VISION/ULTRON flow. This work upgrades that pipeline rather than creating a separate downloader.
 - Fixed the recovery path for YouTube's SABR-only format behavior described in [yt-dlp issue #12482](https://github.com/yt-dlp/yt-dlp/issues/12482): first try yt-dlp's maintained default YouTube client selection; if that attempt fails, retry with the `mweb` player client. Do not pin `tv` or `ios` because YouTube's client experiments change.

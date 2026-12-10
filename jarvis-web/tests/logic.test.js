@@ -1890,5 +1890,17 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
       assert.ok(calls.some(x => x === "POST /repos/o/r/actions/runs/456/cancel"), "the matching remote workflow was cancelled");
     } finally { globalThis.fetch = realFetch; }
   });
+  test("props: pistol/knife/torch map to real props, narration infers one, and every prop draws without error", () => {
+    const mk = (text, prop) => ({ text, bg: "street", cam: "wide", chars: [{ id: "a", pos: "center", act: "talk", prop }] });
+    const n = J.scenes.normalize({ characters: [{ id: "a" }], scenes: [mk("He raised the pistol.", "pistol"), mk("She hid a knife.", "knife"), mk("He grabbed a torch.", "torch"), mk("The old map was torn.", "nonsense"), mk("He ran.", "none")] });
+    const props = n.scenes.map(x => x.chars[0].prop);
+    assert.deepEqual(props, ["gun", "dagger", "flashlight", "map", "none"]);
+    const noop = () => {}, g = new Proxy({}, { get: (t, k) => (k in t ? t[k] : noop), set: (t, k, v) => { t[k] = v; return true; } });
+    ["gun", "dagger", "shield", "map", "flashlight", "backpack", "sword"].forEach(name => assert.doesNotThrow(() => J.scenes._i.prop(g, name, 0, 0, 1, 0.3), name));
+    assert.ok(J.scenes.lib().includes("gun") && J.scenes.lib().includes("backpack"));
+    const miss = J.shorts.quality({ script: "x", story: { scenes: [{ text: "He raised the pistol.", bg: "street", cam: "wide", chars: [{ id: "a", act: "talk", prop: "none" }] }] } }, 30);
+    assert.ok(miss.issues.some(x => /object|prop|show/i.test(x)), JSON.stringify(miss.issues));
+  });
+
   console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();
