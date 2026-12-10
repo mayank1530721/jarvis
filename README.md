@@ -1,5 +1,21 @@
 # Jarvis for ClipCore
 
+## Where things live
+| Folder or file | What it is |
+|---|---|
+| `jarvis-web/` | **The main app**: browser-based JARVIS with the agents (JARVIS, ULTRON, FRIDAY, KHONSHU, VISION), the Roblox Shorts studio (StoryForge), Uplika posting and the video renderer. Open `jarvis-web/index.html` or its GitHub Pages address. Docs: `jarvis-web/README.md`. |
+| `jarvis-web/css/` | `theme.css` (agent colours), `app.css` (layout and panels), `polish.css` (spacing, buttons and dialogs; delete it to get the old look back). |
+| `desktop-agent/` | Helper that runs on your PC: file access for ULTRON and the Clip Desk downloader (`clipper.py`). Docs: `desktop-agent/README.md`. |
+| `uplika-relay/` | Optional Cloudflare Worker that lets the browser app reach Uplika. Redeploy it whenever `worker.js` changes. |
+| `tools/cloud-render/` | The GitHub Actions video renderer used by the cloud-render option. |
+| `bot.py`, `copywriter.py`, `publisher.py`, `transcribe.py`, `requirements.txt`, `.env.example` | The older ClipCore Telegram bot (described below). They stay at the top level because the bot's host starts it with `python bot.py`. |
+| `tests/` | Python tests for the bot and the desktop agent. The app's own tests are `jarvis-web/tests/logic.test.js`. |
+| `docs/` | Research notes. |
+| `archive/` | Old pieces kept for reference only. |
+| `PROGRESS.md` | The build log, newest entry first. Read the top before starting new work. |
+
+**Run all checks:** `node jarvis-web/tests/logic.test.js`, then `python tests/test_publisher.py`, `python tests/test_agent.py`, `python tests/test_clipper.py` and `python desktop-agent/test_clipper.py`. GitHub runs both sets on every push.
+
 > **The main app is now `jarvis-web/`**: a browser-based JARVIS with specialist agents (see `jarvis-web/README.md`). This page describes the older Telegram bot that writes YouTube titles for campaigns. `desktop-agent/` is an early, read-only helper for controlling your PC later.
 
 A Telegram bot that writes YouTube titles and descriptions that follow a campaign's rules, and waits for your approval. Everything it uses has a free tier, so it costs nothing to run at this size.

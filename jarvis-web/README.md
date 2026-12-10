@@ -87,6 +87,7 @@ A web page can only use the voices installed on your computer, so "deep male" is
 index.html        the page (markup only)
 css/theme.css     colours for each agent (one block per agent)
 css/app.css       layout and components, reads the colours above
+css/polish.css       spacing, buttons and dialogs (delete this file to get the old look back)
 js/agents.js      the agent registry: personas, voices, wording. Add or edit an agent here.
 js/github.js      GitHub connection for ULTRON (read, plan, branch + PR)
 js/uplika.js      Uplika connection (accounts, publish)
