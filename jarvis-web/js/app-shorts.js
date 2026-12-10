@@ -535,11 +535,18 @@
     return postOk;
   }
   function downloadShort() { if (!shortBlob) return; const a = el("a"); a.href = shortUrl; a.download = (($("shTitle").value || "short").replace(/[^\w]+/g, "-").slice(0, 40) || "short") + (/mp4/.test(shortBlob.type) ? ".mp4" : ".webm"); a.click(); }
+  function exportShots() {
+    const d = readDraft(), spec = d.story && J.shotspec ? J.shotspec.buildShots(d.story, { title: d.title, look: $("shLook").value, seed: d.title }) : null;
+    if (!spec) { shMsg("Write the animated story first (3D, blocky or stickman style); the shot list is built from its scenes."); return; }
+    const blob = new Blob([J.shotspec.toMarkdown(spec)], { type: "text/markdown" }), a = el("a");
+    a.href = URL.createObjectURL(blob); a.download = ((d.title || "short").replace(/[^\w]+/g, "-").slice(0, 40) || "short") + "-shots.md"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    shMsg("Shot list saved: " + spec.shots.length + " shots. Paste each prompt into a video tool, or use it later with a local video model.");
+  }
   async function copyShortDetails() { const d = readDraft(); try { await navigator.clipboard.writeText(d.title + "\n\n" + d.description + "\n\n" + d.tags.map(t => "#" + t).join(" ") + " #shorts"); shMsg("Title, description and tags copied."); } catch (e) { shMsg("Could not copy. Select the text and copy it yourself."); } }
 
   // every button is wired on its own and any error shows on screen (one missing element can no longer break the others)
   const wire = (id, ev, fn) => { const e = $(id); if (!e) { console.warn("Shorts: missing element " + id); return; } e[ev] = async (...args) => { try { await fn(...args); } catch (err) { shMsg("Something broke: " + (err && err.message || err) + ". Press Ctrl+Shift+R and try again; if it repeats, tell me this exact line."); shortBusy = false; } }; };
   wire("shCancel", "onclick", cancelShortJob); wire("shSeriesPick", "onchange", renderEpisodes); wire("shSeriesNew", "onclick", planSeries); wire("shEpWrite", "onclick", writeEpisode);
   wire("shEpOpen", "onclick", () => { const s = activeSeries(), e = s && s.episodes.find(x => x.n === Number($("shEpPick").value)); if (e && e.draft) { curEp = { sid: s.id, n: e.n }; fillScript(e.draft); $("shTopic").value = e.beat; shMsg("Episode " + e.n + " opened. Press Make video."); } else shMsg("That episode has no script yet. Press Write this episode."); });
-  wire("shIdeasBtn", "onclick", () => findIdeas("research")); wire("shOriginalIdeasBtn", "onclick", () => findIdeas("original")); wire("shWrite", "onclick", () => writeScript()); wire("shMake", "onclick", makeVideo); wire("shDownload", "onclick", downloadShort); wire("shPost", "onclick", () => postShort()); wire("shCopy", "onclick", copyShortDetails);
+  wire("shIdeasBtn", "onclick", () => findIdeas("research")); wire("shOriginalIdeasBtn", "onclick", () => findIdeas("original")); wire("shWrite", "onclick", () => writeScript()); wire("shMake", "onclick", makeVideo); wire("shDownload", "onclick", downloadShort); wire("shShots", "onclick", exportShots); wire("shPost", "onclick", () => postShort()); wire("shCopy", "onclick", copyShortDetails);
   wire("shScript", "oninput", updateCount); wire("shClose", "onclick", () => $("shortsDlg").close());

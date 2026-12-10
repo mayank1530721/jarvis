@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1933,4 +1933,22 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
 
 
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
-})();
+})();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
+    const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [
+      { text: "Marta sold fourteen umbrellas.", bg: "shop", cam: "push_in", chars: [{ id: "a", act: "talk", prop: "gift" }] },
+      { text: "The till started charging her in minutes.", bg: "shop", cam: "zoom_in", chars: [{ id: "a", act: "scared", prop: "clock" }, { id: "b", act: "point" }] },
+      { text: "Odd bolted for the door!", bg: "street", cam: "push_in", chars: [{ id: "b", act: "run", move: "cross_right" }] },
+      { text: "Nine minutes left.", bg: "street", cam: "push_in", chars: [{ id: "a", act: "stand" }] }] });
+    const spec = J.shotspec.buildShots(story, { title: "The Till", look: "roblox3d" }), again = J.shotspec.buildShots(story, { title: "The Till", look: "roblox3d" });
+    assert.equal(spec.shots.length, 4); assert.deepEqual(spec.shots.map(s => s.seed), again.shots.map(s => s.seed));
+    assert.equal(new Set(spec.shots.map(s => s.seed)).size, 4);
+    assert.deepEqual(spec.shots.map(s => s.camera), ["slow_push_in", "crash_zoom", "fpv_fly", "low_angle_hero"]);
+    spec.shots.forEach(s => { assert.ok(s.prompt.includes("Marta: a blocky Roblox-style character with a red body wearing a hat"), "character sheet repeated"); assert.ok(s.seconds >= 2 && s.seconds <= 5); assert.ok(/text, subtitles/.test(s.negative)); });
+    assert.ok(/a clock/.test(spec.shots[1].prompt) && /pointing/.test(spec.shots[1].prompt));
+    const md = J.shotspec.toMarkdown(spec); assert.ok(md.includes("## Shot 01") && md.includes("## Shot 04") && md.includes("```") && md.includes("01.mp4"));
+    assert.equal(J.shotspec.buildShots({ scenes: [] }, {}), null); assert.equal(J.shotspec.buildShots(null, {}), null);
+    assert.equal(JSON.parse(J.shotspec.toJson(spec)).version, 1);
+    Object.keys(J.shotspec.CAM_FROM_SCENE).forEach(k => assert.ok(J.shotspec.CAMERA[J.shotspec.CAM_FROM_SCENE[k]], k));
+  });
+
+
