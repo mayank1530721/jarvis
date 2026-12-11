@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("variety.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -1947,6 +1947,22 @@ test("sitecheck: finds the cafe's own Instagram handle, ignores posts and share 
   assert.equal(f("no links here"), "");
   assert.equal(J.leads.handle("https://instagram.com/Brew_Hub/"), "brew_hub");
   assert.equal(J.leads.handle("@Cafe.One"), "cafe.one");
+});
+test("variety: weapon in the first scene, repeated openers and copied wording are sent back; a fresh episode passes", () => {
+  const mk = (scenes, script) => ({ story: J.scenes.normalize({ characters: [{ id: "a", name: "Kai" }], scenes: scenes.map(([bg, cam, prop]) => ({ text: "t", bg, cam, chars: [{ id: "a", act: "talk", prop }] })) }), script });
+  const e1 = mk([["city", "push_in", "dagger"], ["night", "orbit", "none"], ["rooftop", "wide", "none"]], "Kai stole a dagger and the rank changed. Nobody saw the gate close behind him. He ran until the lights died.");
+  const fp1 = J.variety.fingerprint(e1.story, e1.script);
+  assert.deepEqual(fp1.weaponScenes, [0]);
+  const r1 = J.variety.check(e1.story, e1.script, []); assert.ok(r1.hard.some(x => /first scene/.test(x)));
+  const same = J.variety.check(mk([["city", "push_in", "none"], ["night", "orbit", "none"], ["rooftop", "wide", "none"]], "Kai stole a dagger and the rank changed. Nobody saw the gate close behind him. He ran until the lights died.").story, "Kai stole a dagger and the rank changed. Nobody saw the gate close behind him. He ran until the lights died.", [fp1]);
+  assert.ok(same.hard.some(x => /same background and camera/.test(x)) && same.hard.some(x => /same/.test(x)));
+  const fresh = J.variety.check(mk([["school", "zoom_in", "none"], ["beach", "still", "map"], ["cave", "pan_left", "none"]], "A bell rang twice at noon, which never happened. Mira counted the empty desks, then counted again.").story, "A bell rang twice at noon, which never happened. Mira counted the empty desks, then counted again.", [fp1]);
+  assert.deepEqual(fresh.hard, []);
+  const b = J.variety.brief([fp1], "s:2", {}); assert.ok(/WEAPONS/.test(b) && /city, night, rooftop/.test(b) && /Never show a weapon in the first scene/.test(b));
+  assert.notEqual(J.variety.plan("a", { shapes: ["countdown"] }).shape[0], "countdown");
+  assert.notEqual(J.variety.cta(2, 12, "s"), J.variety.cta(3, 12, "s") + "x"); assert.ok(/final part/i.test(J.variety.cta(12, 12, "s")));
+  const ctas = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(n => J.variety.cta(n, 12, "series1").replace(/\d+/g, "#"))); assert.ok(ctas.size >= 4, "calls to action should vary");
+  assert.ok(J.variety.tags(3, "s", ["#roblox", "#story"]).includes("#shorts"));
 });
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
