@@ -297,6 +297,10 @@
       if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-5).map(e => ({ n: e.n, summary: e.summary, hook: e.actualHook || e.hook })); }
       const anim = $("shLook").value !== "footage"; let rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx);
       rules += "\nFULL VISION RESEARCH DOSSIER (evidence and interpretation; use for topic/hook taste, never copy):\n" + String(research || "").slice(0, 5200) + "\n";
+      const prior = extra ? extra.series.episodes.filter(e => e.n < extra.ep.n && e.draft && e.draft.story).slice(-4) : [], recentFp = prior.map(e => J.variety.fingerprint(e.draft.story, e.draft.script));
+      const vOpts = { shapes: prior.map(e => e.shape).filter(Boolean), endings: prior.map((e, i) => recentFp[i].ending) }, vSeed = (extra ? extra.series.id + ":" + extra.ep.n : topic) + ":" + (extra && extra.ep.redo || 0);
+      if (anim) rules += J.variety.brief(recentFp, vSeed, vOpts);
+      const vCheck = c => { if (!(anim && c && c.story)) return []; const r = J.variety.check(c.story, c.script, recentFp); return r.hard.map(x => "VARIETY: " + x); };
       if (extra && extra.series.engine === "storyforge-v1") rules += J.storyforge.episodeRules({ series: extra.series, episode: extra.ep, prev: ctx.prev });
       const parse = anim ? (t => J.shorts.parseStory(t, extra ? extra.series.characters : null)) : J.shorts.parseScript;
       // Step 1: eight distinct StoryForge hooks are generated and judged, step 2: the story is written around the winner.
@@ -312,6 +316,7 @@
       const hookMismatch = candidate => !!(hook && candidate && !J.storyforge.hookMatches(candidate.script, hook));
       let bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
       if (hookMismatch(s)) bad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
+      bad = bad.concat(vCheck(s));
       // Independent editor pass catches story weaknesses that deterministic checks cannot understand.
       if (s && anim) {
         try {
@@ -337,6 +342,7 @@
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
         if (hookMismatch(candidate)) candidateBad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
+        candidateBad.push.apply(candidateBad, vCheck(candidate));
         const candidateAudit = extra && extra.series.engine === "storyforge-v1" ? J.storyforge.auditEpisode(candidate, $("shLen").value, extra.ep, ctx.prev) : null;
         if (candidateAudit && candidateAudit.issues.length) candidateBad.push.apply(candidateBad, candidateAudit.issues);
         const candidateBaseScore = candidateAudit ? candidateAudit.score : (candidate.story ? J.shorts.quality(candidate, $("shLen").value).score : Math.max(0, 100 - candidateBad.length * 12));
@@ -345,10 +351,11 @@
       }
       if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
       if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
-      if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + (extra.ep.n < extra.series.episodes.length ? "Part " + extra.ep.n + " of " + extra.series.episodes.length + ". Follow for part " + (extra.ep.n + 1) + "!" : "The final part. Thanks for watching the whole story!")).trim(); }
+      if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + J.variety.cta(extra.ep.n, extra.series.episodes.length, extra.series.id)).trim(); if (Array.isArray(s.tags)) s.tags = J.variety.tags(extra.ep.n, extra.series.id, s.tags.slice(0, 2)); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
-      if (extra) saveEpisode({ draft: s, summary: s.summary || s.script.slice(0, 160), actualHook: s.script.split(/(?<=[.!?])\\s+/)[0] || "" });
+      if (extra) saveEpisode({ shape: J.variety.plan(vSeed, vOpts).shape[0], draft: s, summary: s.summary || s.script.slice(0, 160), actualHook: s.script.split(/(?<=[.!?])\\s+/)[0] || "" });
       const qualityNote = anim && s.story ? " Storyboard quality: " + J.shorts.quality(s, $("shLen").value).score + "/100." : "";
+      if (anim && s.story) { const vs = J.variety.check(s.story, s.script, recentFp).soft; if (vs.length) bad = bad.concat(vs.map(x => "variety note: " + x)); }
       shMsg(bad.length ? "Script ready, but check this: " + bad.join("; ") + "." + qualityNote + " You can edit it below." : "Script ready." + qualityNote + " Edit anything you like, then press Make video.");
     } catch (e) { shMsg(isCancelled(e) ? "Cancelled. The unfinished script was not saved." : "Could not write the script: " + e.message); } finally { shortBusy = false; finishShortJob(job); bar(false); }
   }
