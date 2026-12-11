@@ -130,3 +130,17 @@ dialog:not(.sf-dialog) summary:hover { text-decoration: underline; }
   dialog:not(.sf-dialog) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), dialog:not(.sf-dialog) select { min-height: 46px; font-size: 16px; }
   .col { -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
 }
+
+/* leads: tools row, instagram row; tools menu section labels */
+.ltools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.ltools button { padding: 7px 12px; font-size: 12.5px; }
+.lig { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lig input { flex: 0 1 190px; min-width: 130px; }
+.lig a { font-size: 12.5px; }
+.lig button { padding: 5px 10px; font-size: 12px; }
+.quick .qh, .toolmenu .qh { grid-column: 1 / -1; font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: 8px 2px 0; }
+.quick .qh:first-child, .toolmenu .qh:first-child { margin-top: 0; }
+
+.lacts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lacts button { padding: 6px 11px; font-size: 12px; }
+#leadsList a { color: var(--c); }
