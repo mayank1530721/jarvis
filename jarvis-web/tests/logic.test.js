@@ -1932,6 +1932,13 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
   });
 
 
+test("world3d: a 3D frame with moving characters draws without throwing (it used to fall back to plain 2D)", () => {
+  const store = {}, g = new Proxy(store, { get: (t, k) => k in t ? t[k] : k === "measureText" ? () => ({ width: 10 }) : /^create/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
+  const story = J.scenes.normalize({ characters: [{ id: "a", name: "Kai", color: "blue" }, { id: "b", name: "Jax", color: "red" }], scenes: [{ text: "Kai runs", bg: "city", cam: "push_in", chars: [{ id: "a", pos: "left", move: "cross_right", act: "run", prop: "dagger" }, { id: "b", pos: "right", move: "enter_right", act: "scared" }] }] });
+  const prev = J.scenes.health.fallbacks, hadDoc = "document" in globalThis; if (!hadDoc) globalThis.document = { createElement: () => ({ getContext: () => g, width: 0, height: 0 }) };
+  try { J.scenes.drawScene(g, 540, 960, "roblox3d", story, story.scenes[0], 0.5, 0.5, 0.5); } finally { if (!hadDoc) delete globalThis.document; }
+  assert.equal(J.scenes.health.fallbacks, prev, "3D drawing fell back: " + J.scenes.health.last);
+});
 test("sitecheck: finds the cafe's own Instagram handle, ignores posts and share links", () => {
   const f = J.sitecheck.instagramFrom;
   assert.equal(f('<a href="https://www.instagram.com/brew_hub/">IG</a>'), "brew_hub");
