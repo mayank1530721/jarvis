@@ -1932,6 +1932,15 @@ test("daily: time sense, log, weekly counts, ask phrases and the briefing", () =
   });
 
 
+test("sitecheck: finds the cafe's own Instagram handle, ignores posts and share links", () => {
+  const f = J.sitecheck.instagramFrom;
+  assert.equal(f('<a href="https://www.instagram.com/brew_hub/">IG</a>'), "brew_hub");
+  assert.equal(f('<a href="https://instagram.com/p/AbC123/">post</a><a href="https://www.instagram.com/brewhub.in?hl=en">x</a>'), "brewhub.in");
+  assert.equal(f('<a href="https://www.instagram.com/sharer/sharer.php">share</a><a href="https://instagram.com/explore/tags/coffee/">t</a>'), "");
+  assert.equal(f("no links here"), "");
+  assert.equal(J.leads.handle("https://instagram.com/Brew_Hub/"), "brew_hub");
+  assert.equal(J.leads.handle("@Cafe.One"), "cafe.one");
+});
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [

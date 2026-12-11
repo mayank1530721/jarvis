@@ -218,6 +218,16 @@
   <textarea id="huntDesc" style="min-height:90px" maxlength="500" placeholder="Newly opened cafes in Pune with a plain website or none"></textarea>
   <div class="drow"><button id="huntNo" type="button">Cancel</button><button class="primary" id="huntGo" type="button">Start</button></div>
 </dialog>
+<dialog id="pitchDlg">
+  <h3>Pitch a cafe</h3>
+  <small>Name a cafe you picked. VISION researches it (website, Instagram, reviews) and FRIDAY writes a message built only from what was found. Nothing is sent: you review it in Leads.</small>
+  <label>Cafe name</label><input id="pName" maxlength="80" placeholder="Blue Tokai, Koregaon Park">
+  <label>City</label><input id="pCity" maxlength="60" placeholder="Pune">
+  <label>Instagram, website or Google Maps link (optional)</label><input id="pLink" maxlength="200" placeholder="@cafehandle or https://...">
+  <label>What should the pitch lead with?</label><select id="pAngle"><option value="">Let Jarvis decide from the research</option><option value="NFC review card">NFC review card</option><option value="table ordering with the NFC/QR card">Table ordering</option><option value="a new website">New website</option></select>
+  <small id="pMsg"></small>
+  <div class="drow"><button id="pNo" type="button">Cancel</button><button class="primary" id="pGo" type="button">Research and write pitch</button></div>
+</dialog>
 <dialog id="shortsDlg" class="sf-dialog" aria-labelledby="sf-title">
   <div class="sf-shell">
     <header class="sf-hero">
@@ -381,6 +391,7 @@
 <dialog id="leadsDlg">
   <h3 id="leadsTitle">Leads</h3>
   <small id="leadsCounts"></small>
+  <div class="ltools" id="leadsTools"><button id="leadsFind" type="button">Find cafes</button><button id="leadsPitch" type="button">Pitch a cafe</button><button id="leadsNfc" type="button">NFC card page</button><button id="leadsNlink" type="button">NFC tag link</button><button id="leadsPhotos" type="button">Photos</button><button id="leadsOffer" type="button">My offer</button></div>
   <select id="leadsFilter" style="margin:8px 0"><option value="all">All</option><option>found</option><option>audited</option><option>drafted</option><option>pitched</option><option>replied</option><option>sold</option><option>dead</option></select>
   <div id="leadsList" style="max-height:55vh;overflow:auto"></div>
   <div class="drow"><button id="leadsCsv" type="button">Export CSV</button><button class="primary" id="leadsClose" type="button">Close</button></div>

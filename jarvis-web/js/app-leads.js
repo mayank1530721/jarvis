@@ -5,12 +5,22 @@
   let leadsMode = "all";   // "all" or "batch"
   function leadCard(x, batch) {
     const c = el("div"); c.style.cssText = "border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;display:flex;flex-direction:column;gap:5px";
+    const acts = el("div"); acts.className = "lacts";
     const top = el("div"); top.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
     const nm = el("b", "", x.name + (x.city ? " · " + x.city : "")); top.appendChild(nm);
     if (x.score != null) { const s = el("span", "", "site " + x.score + "/100"); s.style.cssText = "font-size:11px;opacity:.8"; top.appendChild(s); }
     const sel = el("select"); J.leads.STATUSES.forEach(s => { const o = el("option", "", s); o.value = s; if (s === x.status) o.selected = true; sel.appendChild(o); });
-    sel.onchange = () => { J.leads.update(x.id, { status: sel.value }); renderLeads(); }; top.appendChild(sel);
+    sel.style.width = "auto"; sel.onchange = () => { J.leads.update(x.id, { status: sel.value }); renderLeads(); }; top.appendChild(sel);
     c.appendChild(top);
+    { const ir = el("div"); ir.className = "lig";
+      const ih = J.leads.handle(x.instagram), inp = el("input"); inp.value = ih ? "@" + ih : ""; inp.placeholder = "@instagram handle"; inp.setAttribute("aria-label", "Instagram handle for " + x.name); inp.maxLength = 40;
+      inp.onchange = () => { const h = J.leads.handle(inp.value); J.leads.update(x.id, { instagram: h }); renderLeads(); };
+      ir.appendChild(inp);
+      if (ih) {
+        const o = el("a", "", "Open Instagram"); o.href = "https://instagram.com/" + ih; o.target = "_blank"; o.rel = "noopener noreferrer"; ir.appendChild(o);
+        const cp = el("button", "", "Copy @" + ih); cp.type = "button"; cp.onclick = async () => { try { await navigator.clipboard.writeText("@" + ih); cp.textContent = "Copied"; } catch (e) { cp.textContent = "Select it and copy"; } }; ir.appendChild(cp);
+      } else { const n = el("small", "", "Not found yet. Type it if you know it."); ir.appendChild(n); }
+      c.appendChild(ir); }
     if (x.website) { const a = el("a", "", x.website); a.href = /^https?:/i.test(x.website) ? x.website : "https://" + x.website; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
     if (x.segment || x.reviews || x.rating || x.signals) { const sg = el("small", "", [x.segment ? "Type: " + x.segment.replace("_", " ") : "", x.reviews ? x.reviews + " reviews" : "", x.rating ? "rating " + x.rating : "", x.signals ? "Evidence: " + x.signals : ""].filter(Boolean).join(" · ")); c.appendChild(sg); }
     if (x.problems && x.problems.length) { const p = el("small", "", "Verified problems: " + x.problems.join("; ")); c.appendChild(p); }
@@ -20,21 +30,20 @@
       const bs = el("button", "", x.sample ? "Rebuild sample site" : "Build sample site"); bs.type = "button"; bs.style.alignSelf = "flex-start";
       bs.title = "VISION researches this cafe, ULTRON builds a preview site. You review it, then Save to GitHub (public) to get a link.";
       bs.onclick = () => { $("leadsDlg").close(); runBuild("build a website for " + x.name + (x.city ? " " + x.city : "") + (x.website ? " " + x.website : "") + ". This is a SAMPLE redesign preview made for the owner, so put a small footer line saying 'Sample design preview'.", x.id); };
-      c.appendChild(bs);
+      acts.appendChild(bs);
     }
     if (x.draft) {
       const t = el("textarea"); t.value = x.draft; t.style.cssText = "min-height:90px;font-size:12px"; t.onchange = () => J.leads.update(x.id, { draft: t.value }); c.appendChild(t);
       const row = el("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
       const cp = el("button", "", "Copy message"); cp.type = "button"; cp.onclick = async () => { try { await navigator.clipboard.writeText(t.value); cp.textContent = "Copied"; } catch (e) { cp.textContent = "Select the text and copy it"; } };
       row.appendChild(cp);
-      const ig = J.leads.handle(x.instagram);
-      if (ig) { const o = el("a", "", "Open Instagram"); o.href = "https://instagram.com/" + ig; o.target = "_blank"; o.rel = "noopener noreferrer"; o.style.cssText = "align-self:center;font-size:12px"; row.appendChild(o); }
       if (x.status === "drafted") { const m = el("button", "primary", "I sent it"); m.type = "button"; m.onclick = () => { J.leads.update(x.id, { status: "pitched" }); logActivity("Marked " + x.name + " as pitched", S.agent); renderLeads(); }; row.appendChild(m); }
       c.appendChild(row);
     }
-    if (!batch && x.status !== "dead") { const lb = el("button", "", "Make NFC tag link"); lb.type = "button"; lb.style.alignSelf = "flex-start"; lb.onclick = () => { $("leadsDlg").close(); showNlink(x); }; c.appendChild(lb); }
-    if (!batch && x.status !== "dead") { const nb = el("button", "", "Build NFC card page"); nb.type = "button"; nb.style.alignSelf = "flex-start"; nb.onclick = () => { $("leadsDlg").close(); openNfc(x); }; c.appendChild(nb); }
-    if (!batch) { const rm = el("button", "", "Remove"); rm.type = "button"; rm.style.alignSelf = "flex-start"; rm.onclick = () => { if (confirm("Remove " + x.name + " from the list?")) { J.leads.remove(x.id); renderLeads(); } }; c.appendChild(rm); }
+    if (!batch && x.status !== "dead") { const lb = el("button", "", "Make NFC tag link"); lb.type = "button"; lb.style.alignSelf = "flex-start"; lb.onclick = () => { $("leadsDlg").close(); showNlink(x); }; acts.appendChild(lb); }
+    if (!batch && x.status !== "dead") { const nb = el("button", "", "Build NFC card page"); nb.type = "button"; nb.style.alignSelf = "flex-start"; nb.onclick = () => { $("leadsDlg").close(); openNfc(x); }; acts.appendChild(nb); }
+    if (!batch) { const rm = el("button", "", "Remove"); rm.type = "button"; rm.style.alignSelf = "flex-start"; rm.onclick = () => { if (confirm("Remove " + x.name + " from the list?")) { J.leads.remove(x.id); renderLeads(); } }; acts.appendChild(rm); }
+    if (acts.children.length) c.appendChild(acts);
     return c;
   }
   function renderLeads() {
@@ -49,6 +58,13 @@
   }
   function showLeads(mode) { leadsMode = mode || "all"; $("leadsTitle").textContent = leadsMode === "batch" ? "Today's batch" : "Leads"; renderLeads(); $("leadsDlg").showModal(); }
   $("leadsFilter").onchange = renderLeads;
+  const fromLeads = fn => () => { $("leadsDlg").close(); fn(); };
+  $("leadsFind").onclick = fromLeads(() => { $("huntDlg").showModal(); $("huntDesc").focus(); });
+  $("leadsPitch").onclick = fromLeads(() => showPitch());
+  $("leadsNfc").onclick = fromLeads(() => openNfc(null));
+  $("leadsNlink").onclick = fromLeads(() => showNlink(null));
+  $("leadsPhotos").onclick = fromLeads(() => showPhotos());
+  $("leadsOffer").onclick = fromLeads(() => showOffer());
   $("leadsClose").onclick = () => $("leadsDlg").close();
   $("leadsCsv").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([J.leads.csv()], { type: "text/csv" })); a.download = "leads.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 
@@ -95,18 +111,22 @@
 
   // ---------- hunt: find cafes -> rank -> draft a different pitch for each ----------
   const QUICK = [
+    ["#", "Cafe sales"],
     ["Find cafes", () => { $("huntDlg").showModal(); $("huntDesc").focus(); }, "wide"],
+    ["Pitch a cafe", () => showPitch(), "wide"],
     ["Leads", () => showLeads("all")], ["Today's batch", () => showLeads("batch")],
+    ["#", "Videos"],
     ["Roblox Shorts", () => showShorts()],
-    ["Progress & autopilot", () => showProgress(), "wide"], ["Daily update", () => showBriefing(true)],
-    ["My offer", () => showOffer()], ["NFC card page", () => openNfc(null)], ["NFC tag link", () => showNlink(null)],
-    ["Photos", () => showPhotos()], ["History", () => showHistory()],
+    ["Progress & autopilot", () => showProgress(), "wide"],
+    ["#", "General"],
+    ["Daily update", () => showBriefing(true)], ["History", () => showHistory()],
     ["Undo last", () => undoLatest()]
   ];
   function renderQuick() {
     document.querySelectorAll('[data-render="quick"]').forEach(box => {
       box.innerHTML = "";
       QUICK.forEach(([label, fn, cls]) => {
+        if (label === "#") { const h = document.createElement("div"); h.className = "qh"; h.textContent = fn; box.appendChild(h); return; }
         const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (cls) b.className = cls;
         b.onclick = () => { $("toolMenu").hidden = true; $("toolsBtn").setAttribute("aria-expanded", "false"); Promise.resolve(fn()).catch(e => add("sys", "That did not work: " + (e && e.message || e))); };
         box.appendChild(b);
@@ -119,6 +139,34 @@
     $("huntGo").onclick = () => { const d = $("huntDesc").value.trim(); if (!d) { $("huntDesc").focus(); return; } $("huntDlg").close(); (async () => { if (S.agent !== "jarvis") await switchAgent("jarvis"); runHunt(d); })(); };
   }
   renderQuick();
+  // Cafes saved without an Instagram handle get one search each, so the user can message them straight away.
+  async function findHandles(list) {
+    const need = list.map(x => J.leads.get(x.id) || x).filter(x => !J.leads.handle(x.instagram)).slice(0, 6);
+    if (!need.length) return;
+    add("sys", "Looking up the Instagram page of " + need.length + " cafe(s) so you can message them directly.");
+    await send("These cafes have no Instagram handle yet: " + need.map(x => x.name + (x.city ? " in " + x.city : "") + " (lead id " + x.id + ")").join("; ") + ". For each, web_search \"<name> <city> instagram\" (all searches together in one turn, at most 6). Save a handle with leads_update (id and instagram) ONLY when a search result or page clearly shows that account belongs to this exact cafe (same name and city). If unsure, leave it blank: a wrong handle means messaging a stranger. Then reply with one line per cafe: handle or 'not found'.", "vision");
+  }
+  function showPitch() { $("pMsg").textContent = ""; $("pitchDlg").showModal(); $("pName").focus(); }
+  $("pNo").onclick = () => $("pitchDlg").close();
+  $("pGo").onclick = () => {
+    const name = $("pName").value.trim(), city = $("pCity").value.trim(), link = $("pLink").value.trim(), angle = $("pAngle").value;
+    if (!name) { $("pMsg").textContent = "Type the cafe's name first."; $("pName").focus(); return; }
+    $("pitchDlg").close(); (async () => { if (S.agent !== "jarvis") await switchAgent("jarvis"); runPitch(name, city, link, angle); })();
+  };
+  async function runPitch(name, city, link, angle) {
+    if (S.busy) { add("sys", "Jarvis is busy right now. Try again in a moment."); return; }
+    const ig = /instagram\.com|^@/i.test(link) ? J.leads.handle(link) : "", web = /^(https?:\/\/|www\.)/i.test(link) && !/instagram\.com|google\.[a-z.]+\/maps|goo\.gl|maps\.app/i.test(link) ? link : "";
+    let lead;
+    try { lead = J.leads.add({ name, city, website: web, instagram: ig, source: "picked by you" }).lead; } catch (e) { add("sys", "Could not add that cafe: " + e.message); return; }
+    if (lead.website && lead.score == null) { try { const au = await J.sitecheck.audit(lead.website, u => J.build.fetchHtml(u)); if (au.reachable) { lead = J.leads.update(lead.id, { audit: au, instagram: lead.instagram ? null : au.facts.instagram || null }); } } catch (e) {} }
+    add("sys", "On it. VISION researches " + name + ", then FRIDAY writes a pitch from what he finds. About a minute. Nothing is sent.");
+    await send("Research this one cafe for a sales pitch: " + name + (city ? " in " + city : "") + " (lead id " + lead.id + ")" + (link ? ", the user gave this link: " + link : "") + ". web_search for its own website, Instagram page, Google rating and review count, price level and when it opened (all searches together in one turn, at most 3 searches and 4 pages read). Save only facts you actually read: call leads_add with the same name and city plus the website, instagram, reviews, rating, signals and segment (it merges into the existing lead and audits the site), and use leads_update with instagram if you only found the handle. Never guess. Then give 3 to 5 lines: what you found, and which need (review card, table ordering, new website) fits this cafe best and why.", "vision");
+    const cur = J.leads.get(lead.id) || lead;
+    await findHandles([cur]);
+    await send("Draft ONE pitch for this lead (lead id " + lead.id + ", " + name + "), built from its own saved data (use leads_list)" + (angle ? ". The user wants it to lead with: " + angle : "") + ". Follow your PITCH STRATEGY, then save it with leads_save_drafts and fix it if it comes back with FIX notes. Do not send anything.", "friday");
+    const done = J.leads.get(lead.id);
+    add("sys", done && done.draft ? "The pitch for " + name + " is ready" + (J.leads.handle(done.instagram) ? " with its Instagram handle (@" + J.leads.handle(done.instagram) + ")" : ", but no Instagram handle was found, so add it by hand") + ". Open Today's batch to copy and send it yourself." : "No pitch was saved for " + name + ". Open Leads to see what is missing.");
+  }
   async function runHunt(desc) {
     if (S.busy) { add("sys", "Jarvis is busy right now. Try again in a moment."); return; }
     const before = new Set(J.leads.list().map(x => x.id));
@@ -126,6 +174,7 @@
     await send("Find cafes for me to pitch. My description: " + String(desc).slice(0, 300) + ". Follow your FINDING CAFES rules. Aim for about 6 to 8 real cafes and be quick: at most 3 searches and 4 pages read, called together. Save each with leads_add including its website (it audits the site by itself; segment and evidence only if you actually read it), then give a short ranked list, best targets first, one line each.", "vision");
     const fresh = J.leads.list().filter(x => !before.has(x.id) && !x.draft && x.status !== "dead").slice(0, 8);
     if (!fresh.length) { add("sys", "No new cafes were saved, so there is nothing for FRIDAY to draft yet. Try describing the city and the kind of cafe again."); return; }
+    await findHandles(fresh);
     await send("Draft a pitch for each of these new leads, one at a time, each message different and built from that lead's own data (use leads_list): " + fresh.map(x => x.name + " (lead id " + x.id + ")").join("; ") + ". Follow your PITCH STRATEGY. Write all the messages first, then save them with ONE call to leads_save_drafts, fixing only the ones that come back with FIX notes. Do not send anything.", "friday");
     const ready = J.leads.batch(20).length;
     add("sys", ready ? ready + " message(s) are ready. Open Today's batch to review, copy and send them yourself." : "FRIDAY did not save any drafts. Open /leads to see what is missing.");

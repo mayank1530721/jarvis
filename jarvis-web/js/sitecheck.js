@@ -37,11 +37,19 @@
     return { reachable: true, score: pts, verdict: pts >= 80 ? "good" : pts >= 60 ? "ok" : "dull", problems: problems, opportunities: opps,
       facts: { title: title.trim().slice(0, 80), viewport: viewport, images: imgs, textLength: t.length, builder: builder, years: yrs.slice(0, 3) } };
   }
+  // The cafe's own Instagram handle, only if its page links to it (profile links, not posts or share buttons).
+  var IG_SKIP = /^(p|reel|reels|tv|explore|accounts|stories|share|sharer|about|developer|direct|web|legal|privacy|oauth|embed|instagram|lite)$/i;
+  function instagramFrom(html) {
+    var seen = {}, best = "", m, re = /instagram\.com\/(?:_u\/)?([A-Za-z0-9._]{2,30})(?=["'\/?#\s<&]|$)/gi, h = String(html || "");
+    while ((m = re.exec(h))) { var n = m[1].replace(/\.+$/, "").toLowerCase(); if (!n || IG_SKIP.test(n)) continue; seen[n] = (seen[n] || 0) + 1; }
+    Object.keys(seen).forEach(function (k) { if (!best || seen[k] > seen[best]) best = k; });
+    return best;
+  }
   async function audit(url, fetchHtml) {
     var u = String(url || "").trim(); if (!/^https?:\/\//i.test(u)) u = "https://" + u;
     var html = await fetchHtml(u);
     if (!html) return { url: u, reachable: false, verdict: "unreadable", problems: [], opportunities: [], score: null, facts: {} };
-    var r = score(html, u); r.url = u; return r;
+    var r = score(html, u); r.url = u; if (r.reachable) r.facts.instagram = instagramFrom(html); return r;
   }
   // Plain facts that are safe to put in an outreach message: only what the audit really found.
   function summary(r) {
@@ -49,6 +57,6 @@
     return "Website " + r.url + " scored " + r.score + "/100 (" + r.verdict + ").\nVERIFIED PROBLEMS:\n" + (r.problems.length ? r.problems.map(function (p) { return "- " + p; }).join("\n") : "- none found") +
       "\nOPPORTUNITIES:\n" + (r.opportunities.length ? r.opportunities.map(function (p) { return "- " + p; }).join("\n") : "- none");
   }
-  J.sitecheck = { score: score, audit: audit, summary: summary };
+  J.sitecheck = { score: score, audit: audit, summary: summary, instagramFrom: instagramFrom };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
