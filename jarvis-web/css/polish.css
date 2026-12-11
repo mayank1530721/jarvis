@@ -144,3 +144,15 @@ dialog:not(.sf-dialog) summary:hover { text-decoration: underline; }
 .lacts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lacts button { padding: 6px 11px; font-size: 12px; }
 #leadsList a { color: var(--c); }
+
+/* suggestion cards in the agent side columns */
+.act-card { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 9px 12px; margin: 0 0 7px; border: 1px solid rgba(var(--base-rgb), .2); border-radius: 10px; background: rgba(var(--c-rgb), .04); color: var(--text); cursor: pointer; transition: border-color .15s, background .15s, transform .12s; }
+.act-card:last-child { margin-bottom: 0; }
+.act-card:hover { border-color: var(--c); background: rgba(var(--c-rgb), .1); }
+.act-card:active { transform: scale(.985); }
+.act-card > span { color: var(--c); font: 11px var(--mono); opacity: .85; }
+.act-card b { display: block; font: 600 11px var(--mono); letter-spacing: 1.2px; color: var(--text); text-transform: none; }
+.act-card small { display: block; margin-top: 3px; color: var(--dim); font: 10px/1.45 var(--mono); }
+/* calmer empty states */
+.empty { padding: 14px 12px; border: 1px dashed rgba(var(--base-rgb), .22); border-radius: 10px; color: var(--dim); font: 11px/1.6 var(--mono); text-align: center; }
+.panel .ph { margin-bottom: 10px; }

@@ -49,6 +49,12 @@
     <section class="panel"><div class="ph">Session</div><div id="vitalsU"></div></section>
     <section class="panel grow"><div class="ph">Projects</div><div class="rows" id="projList"></div>
       <div class="link-row"><button class="link" id="projNew" type="button">New project</button><button class="link" id="projEdit" type="button">Edit</button></div></section>
+    <section class="panel"><div class="ph">Start with</div>
+      <button type="button" class="act-card" data-fill="Build a website for "><span>01</span><div><b>Build a website</b><small>For a cafe or a small business</small></div></button>
+      <button type="button" class="act-card" data-fill="Fix this error: "><span>02</span><div><b>Fix an error</b><small>Paste the error message</small></div></button>
+      <button type="button" class="act-card" data-fill="Review this code for bugs: "><span>03</span><div><b>Review my code</b><small>Find bugs and risky parts</small></div></button>
+      <button type="button" class="act-card" data-fill="Make a small tool that "><span>04</span><div><b>Make a small tool</b><small>A calculator, tracker or script</small></div></button>
+    </section>
   </aside>
   <aside class="col right" data-only="ultron">
     <section class="panel grow"><div class="ph">Code blocks</div><div class="rows" id="codeList"></div></section>
@@ -81,6 +87,10 @@
   <aside class="col left" data-only="khonshu">
     <section class="panel"><div class="ph">Session</div><div id="vitalsD"></div></section>
     <section class="panel grow"><div class="ph">The council</div><div class="rows" id="councilList"></div></section>
+    <section class="panel"><div class="ph">Ask the council</div>
+      <button type="button" class="act-card" data-fill="Stress-test this plan: "><span>01</span><div><b>Stress-test a plan</b><small>Where could it fail?</small></div></button>
+      <button type="button" class="act-card" data-fill="Should I "><span>02</span><div><b>Should I do this?</b><small>Pros, cons and a verdict</small></div></button>
+    </section>
   </aside>
   <aside class="col right" data-only="khonshu">
     <section class="panel"><div class="ph">Verdict</div><div id="verdictBox"></div></section>
@@ -98,6 +108,11 @@
   </aside>
   <aside class="col right" data-only="vision">
     <section class="panel grow"><div class="ph">Sources read</div><div class="rows" id="sourceList"></div></section>
+    <section class="panel"><div class="ph">Try asking</div>
+      <button type="button" class="act-card" data-fill="Find cafes in "><span>01</span><div><b>Find cafes to pitch</b><small>New or weak-website cafes in a city</small></div></button>
+      <button type="button" class="act-card" data-fill="Research "><span>02</span><div><b>Research a topic</b><small>Sources and how sure it is</small></div></button>
+      <button type="button" class="act-card" data-fill="Compare "><span>03</span><div><b>Compare options</b><small>Side by side, with links</small></div></button>
+    </section>
     <section class="panel vision-note"><div class="ph">VISION directive</div><p>Check before you claim. Wikipedia is one source, not the last word.</p><span>RESEARCH · CORE 05</span></section>
   </aside>
 
@@ -153,6 +168,9 @@
   <div class="drow" style="justify-content:flex-start;gap:8px;align-items:center"><button type="button" id="sTestGh">Test GitHub</button><small id="sTestGhOut" style="white-space:pre-wrap"></small></div>
   <label>Uplika API key (lets JARVIS and FRIDAY post after you approve each post)</label>
   <input type="password" id="sUplika" placeholder="from uplika.com dashboard, API Keys">
+  <label>Uplika relay address (needed: browsers block direct calls to Uplika with a CORS error, so this free Cloudflare worker passes them on; see uplika-relay/)</label>
+  <input type="text" id="sRelay" placeholder="https://your-relay.workers.dev">
+  <div class="drow" style="justify-content:flex-start;gap:8px;align-items:center"><button type="button" id="sTestUplika">Test Uplika</button><small id="sTestUplikaOut" style="white-space:pre-wrap"></small></div>
   <label>Desktop agent token (lets ULTRON work in your workspace folder; start desktop-agent/agent.py and paste the token it prints)</label>
   <input type="password" id="sAgentToken" placeholder="printed by agent.py each time it starts">
   <label>Desktop agent address</label>
@@ -166,8 +184,6 @@
     <input type="text" id="sFallbacks">
     <div style="margin-top:8px"><button id="sLocal" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Use local model (Ollama, works offline)</button></div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sChime" style="width:auto"> Let other agents jump into a chat now and then (costs one extra AI call each time)</label>
-    <label>Uplika relay address (only if the browser blocks Uplika)</label>
-    <input type="text" id="sRelay" placeholder="https://your-relay.workers.dev">
     <label>API base URL for this agent only</label>
     <input type="text" id="aBase">
     <label>API key for this agent only</label>
