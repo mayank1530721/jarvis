@@ -133,6 +133,83 @@
     return { head: hp, foot: foot, hand: hand };
   }
 
+
+  // ---- real 3D scenery: buildings, trees, lamp posts, walls and props placed in the world, so the background has depth and
+  // parallax when the camera moves (the painted backdrop stays behind it as the sky). Everything is boxes, in the same blocky style as the avatars.
+  var ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function hexN(h) { var n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function mix(a, b, k) { var A = hexN(a), B = hexN(b); return "#" + [0, 1, 2].map(function (i) { return ("0" + Math.round(A[i] + (B[i] - A[i]) * k).toString(16)).slice(-2); }).join(""); }
+  var FOG = { city: "#b6c0d4", street: "#d9d2c0", night: "#101a38", forest: "#c9e8c4", school: "#cfe6c8", beach: "#cfe8f5", haunted: "#2b2145", shop: "#d8c3a0", room: "#d8c3a0", arena: "#2f3454", rooftop: "#b6c0d4", lobby: "#565b72", cave: "#3d2f27", space: "#1a1f3f" };
+  function scenery(list, cam, bg, t) {
+    var fog = FOG[bg] || FOG.street;
+    function B(x, y0, z, w, h, d, col, noFog) {
+      var k = noFog ? 0 : Math.max(0, Math.min(0.62, (-z - 250) / 2600));
+      box(list, cam, [x, y0 + h / 2, z], ID, w, h, d, k ? mix(col, fog, k) : col);
+    }
+    function windows(x, z, w, h, d, lit, inward) {   // a few lit windows on the front (and the side facing the street)
+      var cols = w > 200 ? 3 : 2, rows = Math.max(1, Math.min(3, Math.floor(h / 150)));
+      for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+        var wx = x - w / 2 + (c + 0.5) * (w / cols), wy = 70 + r * 130;
+        if (rnd(x * 0.013 + r * 7 + c * 3 + z * 0.002) > 0.72) continue;
+        B(wx, wy, z + d / 2 + 1, 34, 52, 2, lit);
+      }
+      if (inward) for (var r2 = 0; r2 < rows; r2++) B(x + (inward > 0 ? w / 2 + 1 : -w / 2 - 1), 70 + r2 * 130, z, 2, 52, 34, lit);
+    }
+    function building(x, z, w, h, d, col, lit, side) { B(x, 0, z, w, h, d, col); B(x, h, z, w + 14, 14, d + 14, mix(col, "#000000", 0.25)); windows(x, z, w, h, d, lit, side); }
+    function lamp(x, z, on) { B(x, 0, z, 14, 250, 14, "#3b3f4a"); B(x, 250, z, 54, 22, 54, on ? "#ffe08a" : "#e8e2c0"); }
+    function tree(x, z, h0, leaf) { var h = h0 || 150; B(x, 0, z, 36, h, 36, "#7a4b2a"); B(x, h, z, 150, 100, 150, leaf || "#3f9d4a"); B(x, h + 100, z, 96, 70, 96, mix(leaf || "#3f9d4a", "#ffffff", 0.12)); }
+    function crate(x, z, s, col) { B(x, 0, z, s, s, s, col || "#b9854f"); }
+    var i, side, z, x, w, h;
+    if (bg === "city" || bg === "street" || bg === "night" || bg === "rooftop") {
+      var pal = bg === "night" ? ["#27325c", "#2f3b6b", "#222b50"] : bg === "street" ? ["#d9a273", "#c98d6b", "#e3c08d"] : ["#8d9bb8", "#a3adc4", "#7b89a8"], lit = bg === "night" ? "#ffe9a0" : "#dbe9ff";
+      if (bg === "rooftop") {
+        B(0, 0, -330, 1700, 70, 40, "#9aa0b4"); B(0, 70, -330, 1700, 14, 54, "#b8bed0");
+        for (i = 0; i < 9; i++) { x = -1100 + i * 280 + rnd(i) * 80; h = 260 + rnd(i + 20) * 520; building(x, -1100 - (i % 3) * 360, 220 + rnd(i + 9) * 120, h, 180, pal[i % 3], lit, 0); }
+        return;
+      }
+      for (i = 0; i < 6; i++) for (side = -1; side <= 1; side += 2) {
+        x = side * (610 + rnd(i * 3 + side) * 90); z = -140 - i * 340; w = 250 + rnd(i * 5 + side) * 110; h = 320 + rnd(i * 11 + side * 2) * 420;
+        building(x, z, w, h, 220, pal[(i + (side > 0 ? 1 : 0)) % 3], lit, -side);
+      }
+      for (i = 0; i < 4; i++) building(-500 + i * 340, -2300, 300, 520 + rnd(i + 40) * 360, 200, pal[i % 3], lit, 0);
+      for (i = 0; i < 5; i++) for (side = -1; side <= 1; side += 2) lamp(side * 360, -100 - i * 480, bg === "night");
+      B(0, 0, -1400, 60, 6, 1800, "#6f7380", true);   // road line
+    } else if (bg === "forest") {
+      for (i = 0; i < 14; i++) { side = i % 2 ? 1 : -1; x = side * (300 + rnd(i) * 560); z = 80 - i * 150 - rnd(i + 5) * 70; tree(x, z, 120 + rnd(i + 9) * 110, rnd(i + 3) > 0.5 ? "#3f9d4a" : "#2f8a45"); }
+      for (i = 0; i < 6; i++) B(-500 + i * 200 + rnd(i + 30) * 60, 0, -300 - rnd(i + 7) * 700, 60 + rnd(i + 2) * 40, 40, 50, "#8c8f99");
+    } else if (bg === "school") {
+      B(0, 0, -950, 1250, 380, 200, "#c9684a"); B(0, 380, -950, 1290, 26, 230, "#8f4a36"); windows(-300, -950, 500, 380, 200, "#cfe9ff", 0); windows(300, -950, 500, 380, 200, "#cfe9ff", 0); B(0, 0, -840, 120, 190, 14, "#6b4a2a");
+      for (side = -1; side <= 1; side += 2) { tree(side * 640, -520, 150); tree(side * 880, -980, 180); }
+      B(0, 0, -520, 1100, 26, 14, "#7a5b3a"); B(-480, 26, -520, 14, 70, 14, "#7a5b3a"); B(480, 26, -520, 14, 70, 14, "#7a5b3a");
+    } else if (bg === "beach") {
+      for (i = 0; i < 4; i++) { side = i % 2 ? 1 : -1; x = side * (360 + i * 130); z = -150 - i * 300; B(x, 0, z, 26, 250 + i * 20, 26, "#8a6a3a"); B(x, 250 + i * 20, z, 190, 20, 40, "#2f9a55"); B(x, 250 + i * 20, z, 40, 20, 190, "#3fae63"); B(x, 270 + i * 20, z, 70, 24, 70, "#2a8a4a"); }
+      B(430, 0, -260, 12, 170, 12, "#e8e2d0"); B(430, 170, -260, 210, 18, 210, "#e85a5a"); B(-470, 0, -420, 220, 130, 170, "#b99863"); B(-470, 130, -420, 250, 24, 200, "#8a6a3a");
+      for (i = 0; i < 5; i++) B(-700 + i * 350, 0, -1500 - (i % 2) * 300, 420, 50 + rnd(i) * 40, 260, "#eddba0");
+    } else if (bg === "haunted") {
+      for (i = 0; i < 9; i++) { side = i % 2 ? 1 : -1; x = side * (280 + rnd(i) * 520); z = 60 - i * 190; h = 190 + rnd(i + 4) * 120; B(x, 0, z, 26, h, 26, "#1a1226"); B(x + side * 40, h * 0.62, z, 90, 14, 14, "#1a1226"); B(x - side * 30, h * 0.8, z, 70, 12, 12, "#1a1226"); }
+      for (i = 0; i < 7; i++) { x = -520 + i * 175 + rnd(i + 12) * 50; z = -120 - rnd(i + 2) * 260; B(x, 0, z, 54, 84 + rnd(i) * 30, 14, "#6d6a80"); B(x, 84 + rnd(i) * 30, z, 40, 14, 14, "#6d6a80"); }
+      B(0, 0, -1100, 760, 420, 220, "#2b2040"); B(0, 420, -1100, 560, 200, 190, "#352753"); B(0, 600, -1100, 220, 130, 150, "#3d2d5e"); B(-60, 130, -985, 40, 60, 2, "#ffd36b"); B(70, 300, -985, 40, 60, 2, "#ffd36b");
+      for (i = 0; i < 12; i++) B(-660 + i * 120, 0, -80, 14, 80, 14, "#241a38");
+    } else if (bg === "shop" || bg === "room" || bg === "lobby") {
+      var wall = bg === "lobby" ? "#6a7090" : bg === "shop" ? "#e8d3a8" : "#e4cba9";
+      B(0, 0, -720, 1700, 560, 30, wall, true); B(-860, 0, -330, 30, 560, 780, mix(wall, "#000000", 0.08), true); B(860, 0, -330, 30, 560, 780, mix(wall, "#000000", 0.12), true); B(0, 0, -706, 1700, 22, 6, "#6b4a2a", true);
+      if (bg === "shop") { B(-330, 0, -430, 560, 120, 110, "#8a5a34", true); B(-330, 120, -430, 600, 16, 130, "#b9855a", true); for (i = 0; i < 3; i++) { B(430, 100 + i * 120, -660, 360, 14, 50, "#8a5a34", true); for (var j = 0; j < 4; j++) B(300 + j * 80, 114 + i * 120, -660, 44, 56, 40, ["#e86a6a", "#6ab0e8", "#f0c850", "#7ad08a"][(i + j) % 4], true); } B(-330, 140, -430, 70, 50, 60, "#d9d9e6", true); }
+      else if (bg === "lobby") { B(-420, 0, -400, 360, 90, 140, "#383c52", true); B(-420, 90, -400, 380, 14, 160, "#5a5f7c", true); B(380, 0, -520, 90, 160, 90, "#2f9a6a", true); B(380, 160, -520, 140, 90, 140, "#3fae80", true); B(0, 300, -704, 400, 90, 6, "#f0c850", true); }
+      else { B(-480, 0, -520, 260, 160, 120, "#7a5b9a", true); B(-480, 160, -570, 260, 120, 30, "#8a6bb0", true); B(420, 0, -560, 200, 110, 90, "#8a5a34", true); B(420, 110, -560, 230, 14, 110, "#b9855a", true); B(-120, 260, -704, 220, 170, 6, "#bfe3ff", true); B(-120, 260, -702, 240, 190, 2, "#6b4a2a", true); }
+    } else if (bg === "arena") {
+      for (i = 0; i < 6; i++) { B(-1000, 0, -150 - i * 330, 120, 420, 120, "#4a4f78"); B(1000, 0, -150 - i * 330, 120, 420, 120, "#4a4f78"); B(-1000, 420, -150 - i * 330, 150, 26, 150, "#ffd36b"); B(1000, 420, -150 - i * 330, 150, 26, 150, "#ffd36b"); }
+      for (i = 0; i < 4; i++) B(0, i * 70, -1400 - i * 150, 1900 - i * 120, 70, 140, mix("#3a3f66", "#6a70a8", i / 4));
+      B(-480, 0, -560, 90, 200, 90, "#6a70a8"); B(480, 0, -560, 90, 200, 90, "#6a70a8");
+    } else if (bg === "cave") {
+      for (i = 0; i < 10; i++) { side = i % 2 ? 1 : -1; x = side * (260 + rnd(i) * 520); z = 60 - i * 170; h = 150 + rnd(i + 3) * 240; B(x, 0, z, 110, h * 0.5, 110, "#4a3a30"); B(x, h * 0.5, z, 76, h * 0.3, 76, "#56443a"); B(x, h * 0.8, z, 42, h * 0.2, 42, "#625046"); }
+      for (i = 0; i < 6; i++) B(-420 + i * 170, 0, -400 - rnd(i + 8) * 500, 70 + rnd(i) * 50, 50 + rnd(i + 1) * 40, 60, "#5a4a40"); B(-520, 0, -300, 16, 30, 16, "#7ad0ff"); B(540, 0, -240, 16, 40, 16, "#7ad0ff");
+    } else if (bg === "space") {
+      for (i = 0; i < 9; i++) { x = -820 + i * 205 + rnd(i) * 40; z = -200 - rnd(i + 6) * 1100; B(x, 40 + rnd(i + 2) * 420 + Math.sin(t * 0.7 + i) * 14, z, 70 + rnd(i + 4) * 90, 50 + rnd(i + 8) * 60, 70 + rnd(i) * 60, i % 3 ? "#7a7fa8" : "#6a8ac8", true); }
+      B(-560, 0, -300, 60, 220, 60, "#9aa0c8", true); B(-560, 220, -300, 140, 14, 14, "#c8d0ff", true); B(560, 0, -420, 120, 80, 120, "#5a6090", true); B(560, 80, -420, 70, 70, 70, "#7a82b8", true);
+    }
+  }
+
   function drawFaces(g, list) {
     list.sort(function (a, b) { return b.z - a.z; });
     var rr = S()._i, i;
@@ -210,9 +287,10 @@
     var bg = bgCv.getContext("2d"); bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, W, H); I.background(bg, W, H, scene.bg, t);
     var hz = cam.to([0, 0, -2600]), yh = hz ? hz.y : H * 0.45, gy = H * I.GROUND;
     g.save(); g.fillStyle = "#222"; g.fillRect(0, 0, W, H);
-    g.translate(W / 2 - theta * 260, yh); g.scale(1.28, 1.28); g.translate(-W / 2, -gy); g.drawImage(bgCv, 0, 0); g.restore();
+    var bsc = Math.min(2.2, 1.28 + Math.abs(theta) * 520 / W); g.translate(W / 2 - theta * 260, yh); g.scale(bsc, bsc); g.translate(-W / 2, -gy); g.drawImage(bgCv, 0, 0); g.restore();
     drawFloor(g, W, H, cam, scene.bg, camZ);
     var list = [], marks = [];
+    scenery(list, cam, scene.bg, t);
     scene.chars.forEach(function (a, i) {
       var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = (POSX[a.pos] != null ? POSX[a.pos] : 0) * (n > 2 ? 1.25 : 1);
       var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease); var travel = 0;
