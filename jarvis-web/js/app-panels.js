@@ -225,3 +225,9 @@
   setInterval(tickClock, 500);
   window.addEventListener("online", renderVitals); window.addEventListener("offline", renderVitals);
 
+
+  // Suggestion cards: put the starter text in the chat box so the user only has to finish the sentence.
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-fill]"); if (!b) return;
+    const box = $("box"); if (!box) return; box.value = b.getAttribute("data-fill"); box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+  });

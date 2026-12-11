@@ -38,6 +38,18 @@
     for (const b of $("sAgentPick").children) b.classList.toggle("on", b.dataset.id === draftAgent);
   }
   // ---------- storage info, backup and restore ----------
+  $("sTestUplika").onclick = async () => {
+    const out = $("sTestUplikaOut"), key = $("sUplika").value.trim(), relay = $("sRelay").value.trim(), keep = J.uplika.relay;
+    if (!key) { out.textContent = "Paste your Uplika API key above first."; return; }
+    out.textContent = "Testing..."; J.uplika.relay = relay;
+    try {
+      const a = await J.uplika.accounts(key);
+      out.textContent = "OK. " + (relay ? "Relay works. " : "Direct call works (no relay needed). ") + (a.length ? a.length + " channel(s): " + a.map(x => x.platform + (x.handle ? " " + x.handle : "")).join(", ") : "No channels are connected in Uplika yet.");
+    } catch (e) {
+      const m = String(e.message || e);
+      out.textContent = "Problem: " + m + (!relay && /CORS|blocked/i.test(m) ? "\nPaste your relay address (the https://....workers.dev link of your Cloudflare worker) in the box above, then test again." : relay && /reach|failed to fetch|network/i.test(m) ? "\nCheck the worker address, and that its ALLOWED_ORIGIN line matches the address you opened Jarvis from (" + location.origin + ")." : "");
+    } finally { J.uplika.relay = keep; }
+  };
   $("sTestGh").onclick = async () => {
     const out = $("sTestGhOut"), tok = $("sGithub").value.trim();
     if (!tok) { out.textContent = "Paste a token above first."; return; }
