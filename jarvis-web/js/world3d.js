@@ -215,7 +215,7 @@
     var list = [], marks = [];
     scene.chars.forEach(function (a, i) {
       var c = story.characters.filter(function (x) { return x.id === a.id; })[0] || story.characters[0], x = (POSX[a.pos] != null ? POSX[a.pos] : 0) * (n > 2 ? 1.25 : 1);
-      var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease), travel = 0;
+      var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease); var travel = 0;
       if (a.move === "enter_left") travel = (1 - ease) * -480;
       else if (a.move === "enter_right") travel = (1 - ease) * 480;
       else if (a.move === "exit_left") travel = -ease * 480;
