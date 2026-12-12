@@ -49,7 +49,7 @@
     var u = String(url || "").trim(); if (!/^https?:\/\//i.test(u)) u = "https://" + u;
     var html = await fetchHtml(u);
     if (!html) return { url: u, reachable: false, verdict: "unreadable", problems: [], opportunities: [], score: null, facts: {} };
-    var r = score(html, u); r.url = u; if (r.reachable) r.facts.instagram = instagramFrom(html); return r;
+    var r = score(html, u); r.url = u; if (r.reachable) { r.facts.instagram = instagramFrom(html); r.facts.email = (J.gmail && J.gmail.emailsFrom(html)[0]) || ""; } return r;
   }
   // Plain facts that are safe to put in an outreach message: only what the audit really found.
   function summary(r) {

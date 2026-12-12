@@ -274,11 +274,11 @@
     },
     leads_add: async a => {
       try {
-        const r = J.leads.add({ name: a.name, city: a.city, website: a.website, instagram: a.instagram, phone: a.phone, source: a.source_url, notes: a.notes, segment: J.leads.SEGMENTS.includes(a.segment) ? a.segment : "", signals: a.signals, reviews: a.reviews, rating: a.rating });
+        const r = J.leads.add({ name: a.name, city: a.city, website: a.website, instagram: a.instagram, phone: a.phone, email: J.gmail.validEmail(a.email) ? a.email.trim().toLowerCase() : "", source: a.source_url, notes: a.notes, segment: J.leads.SEGMENTS.includes(a.segment) ? a.segment : "", signals: a.signals, reviews: a.reviews, rating: a.rating });
         logActivity((r.created ? "Added lead: " : "Already listed: ") + r.lead.name, S.acting || S.agent);
         let audit = "";
         if (r.lead.website && r.lead.score == null) {
-          try { const au = await J.sitecheck.audit(r.lead.website, u => J.build.fetchHtml(u)); if (au.reachable) { J.leads.update(r.lead.id, { audit: au }); audit = "\n" + J.sitecheck.summary(au); if (au.facts.instagram && !r.lead.instagram) { J.leads.update(r.lead.id, { instagram: au.facts.instagram }); audit += "\nInstagram handle taken from the cafe's own site: @" + au.facts.instagram; } } else audit = "\nThe website could not be opened, so nothing is known about its quality."; } catch (e) { audit = "\nThe website could not be checked."; }
+          try { const au = await J.sitecheck.audit(r.lead.website, u => J.build.fetchHtml(u)); if (au.reachable) { J.leads.update(r.lead.id, { audit: au }); audit = "\n" + J.sitecheck.summary(au); if (au.facts.email && !r.lead.email) J.leads.update(r.lead.id, { email: au.facts.email }); if (au.facts.instagram && !r.lead.instagram) { J.leads.update(r.lead.id, { instagram: au.facts.instagram }); audit += "\nInstagram handle taken from the cafe's own site: @" + au.facts.instagram; } } else audit = "\nThe website could not be opened, so nothing is known about its quality."; } catch (e) { audit = "\nThe website could not be checked."; }
         }
         return (r.created ? "Added " : "Already on the list (details merged): ") + r.lead.name + " (id " + r.lead.id + ")." + (r.lead.website ? " Its website was checked automatically; you do not need site_audit." + audit : " It has no website on record, which is itself a sales opening.");
       } catch (e) { return "Not added: " + e.message; }
@@ -301,6 +301,7 @@
       const x = J.leads.get(String(a.id || "")); if (!x) return "No lead has that id. Use leads_list to see the ids.";
       const patch = {};
       if (a.notes) patch.notes = a.notes;
+      if (a.email) { if (!J.gmail.validEmail(a.email)) return "That is not a valid email address."; patch.email = a.email.trim().toLowerCase(); }
       if (a.instagram) { const hd = J.leads.handle(a.instagram); if (!hd) return "That is not a valid Instagram handle or link."; patch.instagram = hd; }
       if (a.status) { if (!["found", "audited", "drafted", "dead"].includes(a.status)) return "Only the user can mark a lead pitched, replied or sold. You may set found, audited, drafted or dead."; patch.status = a.status; }
       if (a.draft) {

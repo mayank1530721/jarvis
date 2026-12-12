@@ -1,0 +1,52 @@
+// Gmail sending from Jarvis. Google sign-in uses the user's own OAuth client ID (free); the "send only" permission cannot read any mail.
+// Every email is shown first and goes only when the user presses Send now.
+"use strict";
+  const GM = J.gmail;
+  let gToken = "", gExp = 0, gisLoading = null;
+  const clientId = () => String(store.get("jarvis.googleClient", "") || "").trim();
+  function loadGis() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    if (gisLoading) return gisLoading;
+    gisLoading = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = res; s.onerror = () => { gisLoading = null; rej(new Error("Could not load Google sign-in. Check your internet or an ad blocker.")); }; document.head.appendChild(s); });
+    return gisLoading;
+  }
+  async function token(force) {
+    if (!clientId()) throw new Error("Paste your Google OAuth client ID in Settings > Advanced first.");
+    if (!force && gToken && Date.now() < gExp - 60000) return gToken;
+    await loadGis();
+    return new Promise((res, rej) => {
+      const tc = google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: "https://www.googleapis.com/auth/gmail.send", callback: r => {
+        if (r.error) return rej(new Error(r.error === "popup_closed_by_user" ? "The Google window was closed." : "Google said: " + r.error + (r.error_description ? " (" + r.error_description + ")" : "")));
+        gToken = r.access_token; gExp = Date.now() + (Number(r.expires_in) || 3000) * 1000; res(gToken);
+      }, error_callback: e => rej(new Error("Google sign-in did not open: " + (e && e.type || "blocked") + ". Allow pop-ups for this page.")) });
+      tc.requestAccessToken({ prompt: gToken ? "" : "consent" });
+    });
+  }
+  async function sendRaw(to, subject, body) {
+    const raw = GM.raw({ to, subject, body });
+    let t = await token(false), r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ raw }) });
+    if (r.status === 401) { t = await token(true); r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ raw }) }); }
+    if (!r.ok) { let m = ""; try { m = (await r.json()).error.message; } catch (e) {} throw new Error("Gmail refused it (" + r.status + ")" + (m ? ": " + m : "") + (r.status === 403 ? ". Check the Gmail API is enabled and your address is a test user." : "")); }
+  }
+  let mailLead = null;
+  function openMail(lead) {
+    mailLead = lead; $("mTo").value = lead.email || ""; $("mSub").value = "Quick idea for " + lead.name;
+    $("mBody").value = lead.draft || ""; const n = GM.canSend(); $("mStat").textContent = n.sent + " of " + n.cap + " sent today."; $("mSend").disabled = false;
+    $("leadsDlg").open && $("leadsDlg").close(); $("mailDlg").showModal();
+  }
+  $("mCancel").onclick = () => $("mailDlg").close();
+  $("mOpen").onclick = () => { const to = $("mTo").value.trim(); if (!GM.validEmail(to)) { $("mStat").textContent = "That is not a valid email address."; return; } window.open(GM.composeUrl(to, $("mSub").value, GM.withOptOut($("mBody").value)), "_blank", "noopener"); };
+  $("mSend").onclick = async () => {
+    const to = $("mTo").value.trim(), sub = $("mSub").value.trim(), body = GM.withOptOut($("mBody").value), cap = GM.canSend();
+    if (!cap.ok) { $("mStat").textContent = "Daily limit reached (" + cap.cap + "). Sending more from a small Gmail account can get it blocked. Try tomorrow."; return; }
+    $("mSend").disabled = true; $("mStat").textContent = "Sending...";
+    try {
+      await sendRaw(to, sub, body); GM.record(to, sub);
+      if (mailLead) { J.leads.update(mailLead.id, { status: "pitched", draft: $("mBody").value }); logActivity("Emailed " + mailLead.name, S.agent); }
+      $("mStat").textContent = "Sent."; setTimeout(() => { $("mailDlg").close(); try { renderLeads(); } catch (e) {} }, 700);
+    } catch (e) { $("mStat").textContent = e.message; $("mSend").disabled = false; }
+  };
+  $("sGmailConnect").onclick = async () => {
+    const m = $("sGmailMsg"); store.set("jarvis.googleClient", $("sGoogleClient").value.trim()); m.textContent = "Opening Google...";
+    try { await token(true); m.textContent = "Connected. Jarvis can now send, one email at a time, when you press Send now."; } catch (e) { m.textContent = e.message; }
+  };
