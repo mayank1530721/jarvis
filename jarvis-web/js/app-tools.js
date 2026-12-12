@@ -15,6 +15,14 @@
         parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
     { type: "function", function: { name: "set_timer", description: "Set a timer that alerts the user when it ends.",
         parameters: { type: "object", properties: { seconds: { type: "number" }, label: { type: "string" } }, required: ["seconds"] } } },
+    { type: "function", function: { name: "calendar_add", description: "Put an event on the user's calendar. 'when' is plain words such as 'tomorrow 5pm', 'friday 10am', '15 dec 7pm' or 'in 2 hours'. Reminds 10 minutes before unless told otherwise.",
+        parameters: { type: "object", properties: { title: { type: "string" }, when: { type: "string" }, remind_minutes: { type: "number" }, repeat: { type: "string", enum: ["none", "daily", "weekly", "monthly", "weekdays"] } }, required: ["title", "when"] } } },
+    { type: "function", function: { name: "calendar_list", description: "List what is on the user's calendar in the next N days (default 7)." , parameters: { type: "object", properties: { days: { type: "number" } } } } },
+    { type: "function", function: { name: "calendar_remove", description: "Delete a calendar event by a few words of its title.", parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } } },
+    { type: "function", function: { name: "alarm_set", description: "Set an alarm that rings (sound, pop-up and a spoken line) while Jarvis is open. Give 'time' as 24-hour HH:MM for a daily or weekday alarm, or 'when' in plain words for a one-time alarm.",
+        parameters: { type: "object", properties: { label: { type: "string" }, time: { type: "string" }, when: { type: "string" }, repeat: { type: "string", enum: ["once", "daily", "weekdays"] } } } } },
+    { type: "function", function: { name: "alarm_list", description: "List the user's alarms." } },
+    { type: "function", function: { name: "alarm_cancel", description: "Delete an alarm by a few words of its label or its time.", parameters: { type: "object", properties: { label: { type: "string" } }, required: ["label"] } } },
     { type: "function", function: { name: "add_task", description: "Add one item to the user's to-do list (the Tasks panel on their screen). Use it when they ask you to add a task, put something on their list, or not let them forget a to-do. One short line of plain text.",
         parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } } },
     { type: "function", function: { name: "list_tasks", description: "List the open items on the user's to-do list." } },
@@ -559,6 +567,22 @@
       }, secs * 1000);
       return "Timer set for " + secs + " seconds.";
     },
+    calendar_add: ({ title, when, remind_minutes, repeat }) => {
+      const w = J.calendar.parseWhen(when || "", Date.now()); const at = w && (w.at || w);
+      if (!at) return "I could not read that time. Ask the user for a clearer day and time.";
+      const e = J.calendar.addEvent({ title, start: at, remind: [remind_minutes == null ? 10 : remind_minutes], repeat }); logActivity("Calendar: " + e.title, S.acting || S.agent);
+      return "Added '" + e.title + "' for " + J.calendar.fmt(e.start, true) + ".";
+    },
+    calendar_list: ({ days }) => { const u = J.calendar.upcoming(Date.now(), days || 7); return u.length ? u.slice(0, 20).map(o => J.calendar.fmt(o.start, true) + " " + o.title).join("\n") : "Nothing on the calendar."; },
+    calendar_remove: ({ title }) => J.calendar.removeEvent(title) ? "Removed." : "No event matched that.",
+    alarm_set: ({ label, time, when, repeat }) => {
+      let a;
+      if (time && repeat !== "once") a = J.calendar.addAlarm({ time, label, days: repeat === "weekdays" ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6] });
+      else { const w = J.calendar.parseWhen(when || time || "", Date.now()); const at = w && (w.at || w); if (!at) return "I could not read that time."; a = J.calendar.addAlarm({ at, label }); }
+      logActivity("Alarm set: " + a.label, S.acting || S.agent); return "Alarm '" + a.label + "' set for " + (a.time || J.calendar.fmt(a.at, true)) + ". It rings while Jarvis is open.";
+    },
+    alarm_list: () => { const l = J.calendar.load().alarms; return l.length ? l.map(a => (a.time || J.calendar.fmt(a.at, true)) + " " + a.label + (a.enabled ? "" : " (off)")).join("\n") : "No alarms."; },
+    alarm_cancel: ({ label }) => J.calendar.removeAlarm(label) ? "Alarm removed." : "No alarm matched that.",
     add_task: ({ text }) => {
       const s = taskAdd(text);
       if (s === "added") { logActivity("Task added: " + J.tasks.clean(text), S.acting || S.agent); return "Added to the Tasks panel."; }

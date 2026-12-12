@@ -156,3 +156,16 @@ dialog:not(.sf-dialog) summary:hover { text-decoration: underline; }
 /* calmer empty states */
 .empty { padding: 14px 12px; border: 1px dashed rgba(var(--base-rgb), .22); border-radius: 10px; color: var(--dim); font: 11px/1.6 var(--mono); text-align: center; }
 .panel .ph { margin-bottom: 10px; }
+
+/* Talk mode: side bars go away and the voice visual gets the whole centre */
+body.talking #app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "center" "form"; }
+body.talking .col { display: none !important; }
+body.talking .center { max-width: 1100px; width: 100%; margin: 0 auto; }
+body.talking .stage { flex: 1 1 auto; min-height: 46vh; }
+#app, .stage { transition: all .25s ease; }
+.caldlg{width:min(560px,94vw)}.calhead{display:flex;justify-content:space-between;align-items:center}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:6px 0;text-align:center}.calgrid i{font-style:normal;opacity:.6;font-size:11px}
+.calgrid button{padding:6px 0;border-radius:8px;border:1px solid transparent;background:transparent;color:inherit}.calgrid .today{border-color:var(--accent,#5cf)}.calgrid .pick{background:rgba(120,180,255,.25)}.calgrid .has{font-weight:700;text-decoration:underline}
+.calrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:3px 0}.calrow button{margin-left:auto}.calclocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}.calclock{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column}
+#calDlg input,#calDlg select{margin:3px 0;max-width:100%}.filebtn{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#calDlg,#ringDlg{background:#0a1620;color:#dff}

@@ -234,6 +234,24 @@
   <textarea id="huntDesc" style="min-height:90px" maxlength="500" placeholder="Newly opened cafes in Pune with a plain website or none"></textarea>
   <div class="drow"><button id="huntNo" type="button">Cancel</button><button class="primary" id="huntGo" type="button">Start</button></div>
 </dialog>
+<dialog id="calDlg" class="caldlg">
+  <h3>Calendar, alarms and clocks</h3>
+  <div class="calhead"><button type="button" id="calPrev">‹</button><b id="calTitle"></b><button type="button" id="calNext">›</button></div>
+  <div id="calGrid" class="calgrid"></div>
+  <div id="calDay"></div><div id="calUp"></div>
+  <h4>Add an event</h4>
+  <input id="calTitleIn" maxlength="120" placeholder="What (Call with the cafe owner)">
+  <input id="calWhen" maxlength="60" placeholder="When (tomorrow 5pm, friday 10am, 15 dec 7pm)">
+  <div class="drow"><select id="calRemind"><option value="10">Remind 10 min before</option><option value="0">Remind at start</option><option value="30">30 min before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select>
+  <select id="calRepeat"><option value="none">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="weekdays">Weekdays</option></select><button class="primary" id="calAddGo" type="button">Add</button></div>
+  <h4>Alarms</h4><div id="calAlarms"></div>
+  <div class="drow"><input id="calAlarmTime" type="time"><input id="calAlarmLabel" maxlength="60" placeholder="Label (optional)"><select id="calAlarmRep"><option value="once">Once</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option></select><button class="primary" id="calAlarmGo" type="button">Set</button></div>
+  <h4>Clocks</h4><div id="calClocks" class="calclocks"></div>
+  <small id="calMsg"></small>
+  <small>Alarms and reminders ring while Jarvis is open in a browser tab. To get events into Google Calendar, use the Google link on an event, or export an .ics file and import it there.</small>
+  <div class="drow"><label class="filebtn">Import .ics<input id="calImport" type="file" accept=".ics,text/calendar" hidden></label><button id="calExport" type="button">Export .ics</button><button id="calClose" type="button">Close</button></div>
+</dialog>
+<dialog id="ringDlg"><h3>⏰ Jarvis</h3><p id="ringText" style="white-space:pre-line;font-size:18px"></p><div class="drow"><button id="ringSnooze" type="button">Snooze 10 min</button><button class="primary" id="ringStop" type="button">Stop</button></div></dialog>
 <dialog id="pitchDlg">
   <h3>Pitch a cafe</h3>
   <small>Name a cafe you picked. VISION researches it (website, Instagram, reviews) and FRIDAY writes a message built only from what was found. Nothing is sent: you review it in Leads.</small>
@@ -496,7 +514,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "daily.js", "music.js", "cloudrender.js", "shorts.js", "storyforge.js", "shotspec.js", "variety.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-shorts.js", "app-progress.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=StoryForge3";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "daily.js", "music.js", "cloudrender.js", "shorts.js", "storyforge.js", "shotspec.js", "variety.js", "calendar.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-calendar.js", "app-shorts.js", "app-progress.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=StoryForge3";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

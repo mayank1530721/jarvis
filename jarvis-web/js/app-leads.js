@@ -119,6 +119,7 @@
     ["Roblox Shorts", () => showShorts()],
     ["Progress & autopilot", () => showProgress(), "wide"],
     ["#", "General"],
+    ["Calendar & alarms", () => showCalendar(), "wide"],
     ["Daily update", () => showBriefing(true)], ["History", () => showHistory()],
     ["Undo last", () => undoLatest()]
   ];
