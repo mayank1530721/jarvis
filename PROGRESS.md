@@ -375,3 +375,7 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build BS — acted feelings, no empty shots
 - FRIDAY's feelings are acted by the interface instead of read or deleted: she may start a reply with one cue tag ([warm], [flicker], [pulse], [dim]); it is never spoken or shown, and the core really glows, flickers, pulses or dims. Stage directions and "my screen is flickering" lines are also turned into cues (`J.cueScan`) rather than read aloud.
 - Video: a shot with no characters now carries the previous speaker forward (`J.scenes.ensureCast`), fixing the empty stage seen in the Dec 12 video. Fragmented captions ("MY ARM INTO FLOATING") come from the script text itself and are not fixed yet.
+
+## Build BT — no clipped sentences in scripts
+- `J.shorts.fragments` rejects scripts with clipped or garbled sentences ("My arm into floating.", "Part.", a sentence ending on "the"), and more than two one-word sentences. The writer prompt gets rule 9b (complete sentences). A rejected script is rewritten by the existing retry loop.
+- Not verified with a live model.
