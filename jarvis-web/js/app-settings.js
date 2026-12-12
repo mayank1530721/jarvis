@@ -27,12 +27,11 @@
     $("sPersonaLabel").textContent = a.name + " personality";
     $("sVoiceHeading").textContent = a.name + " VOICE";
     $("aProvider").value = d.provider || "shared";
-    $("aProvider").disabled = !GROQ_AGENTS.includes(draftAgent);
     $("aModel").value = d.model; $("aBase").value = d.base; $("aKey").value = d.key;
-    const usingGroq = $("aProvider").value === "groq";
+    const usingGroq = $("aProvider").value === "groq", usingOllama = $("aProvider").value === "ollama";
     $("aModel").placeholder = usingGroq ? "default llama-3.3-70b-versatile; for coding try openai/gpt-oss-120b" : "e.g. qwen2.5-coder:32b";
     if (usingGroq) $("aModel").setAttribute("list", "groqModels"); else $("aModel").removeAttribute("list");
-    $("aBase").disabled = usingGroq; $("aKey").disabled = usingGroq;
+    $("aBase").disabled = usingGroq || usingOllama; $("aKey").disabled = usingGroq || usingOllama; if (usingOllama) $("aModel").placeholder = "leave blank to use the Ollama model above";
     $("sPersona").value = d.persona; $("sRate").value = d.rate; $("sPitch").value = d.pitch;
     refreshVoiceOptions(); paintVoiceValues();
     for (const b of $("sAgentPick").children) b.classList.toggle("on", b.dataset.id === draftAgent);
@@ -89,7 +88,7 @@
   window.addEventListener("jarvis-storage-error", e => { add("sys", "Could not save to this browser's storage: " + ((e.detail) || "unknown error") + ". Make a backup from Settings."); });
   $("setBtn").onclick = () => {
     const c = cfg();
-    $("sKey").value = c.key; $("sGroq").value = store.get("jarvis.groqKey", ""); $("sOr").value = store.get("jarvis.orKey", ""); $("sMistral").value = store.get("jarvis.mistralKey", ""); $("sChime").checked = chimeOn(); $("sModel").value = c.model; $("sBase").value = c.base; $("sFallbacks").value = c.fallbacks; $("sName").value = c.name; $("sUplika").value = uplikaKey(); $("sGithub").value = ghToken(); $("sAgentToken").value = handsToken(); $("sAgentBase").value = String(store.get("jarvis.agentBase", "") || ""); $("sRelay").value = J.uplika.relay;
+    $("sKey").value = c.key; $("sGroq").value = store.get("jarvis.groqKey", ""); $("sOllamaModel").value = store.get("jarvis.ollamaModel", ""); $("sOr").value = store.get("jarvis.orKey", ""); $("sMistral").value = store.get("jarvis.mistralKey", ""); $("sChime").checked = chimeOn(); $("sModel").value = c.model; $("sBase").value = c.base; $("sFallbacks").value = c.fallbacks; $("sName").value = c.name; $("sUplika").value = uplikaKey(); $("sGithub").value = ghToken(); $("sAgentToken").value = handsToken(); $("sAgentBase").value = String(store.get("jarvis.agentBase", "") || ""); $("sRelay").value = J.uplika.relay;
     draft = {}; draftAgent = agent().status === "online" ? S.agent : "jarvis";
     for (const id of onlineAgents()) { const p = J.prefs.get(id); draft[id] = { provider: p.provider || "shared", model: p.model, base: p.base, key: p.key, persona: p.persona, voiceURI: p.voice.voiceURI, rate: p.voice.rate, pitch: p.voice.pitch }; }
     const pick = $("sAgentPick"); pick.innerHTML = "";
@@ -108,13 +107,10 @@
     J.speak(agent(draftAgent).voice.sample, draftAgent, {}, 12000,
       { voiceURI: $("sVoice").value, rate: Number($("sRate").value), pitch: Number($("sPitch").value) });
   };
-  $("sLocal").onclick = () => {
-    $("sBase").value = "http://localhost:11434/v1";
-    $("sFallbacks").value = "";
-    if (!$("sKey").value.trim()) $("sKey").value = "ollama";   // local servers ignore the key; Jarvis just needs something here
-    if (!$("sModel").value.trim() || $("sModel").value.startsWith("gemini")) $("sModel").value = "";
-    $("sModel").placeholder = "type the model name you pulled in Ollama";
-    $("sModel").focus();
+  $("sOllamaTest").onclick = async () => {
+    const msg = $("sOllamaMsg"); msg.textContent = "Testing...";
+    const want = $("sOllamaModel").value.trim() || "qwen2.5:1.5b", r = await J.model.testKey("http://localhost:11434/v1", "ollama", want);
+    msg.textContent = r.ok ? (r.models && r.models.length && r.models.indexOf(want) < 0 ? "Ollama is running, but \"" + want + "\" is not downloaded. Run: ollama pull " + want : "Ollama is running" + (r.models && r.models.length ? " with " + r.models.join(", ") : "") + ".") : "Could not reach Ollama. Open Ollama, run: setx OLLAMA_ORIGINS \"*\" then restart it. Use Chrome or Edge.";
   };
   $("aProvider").onchange = () => { formToDraft(); draftToForm(); };
   $("sGroqTest").onclick = async () => {
@@ -140,7 +136,7 @@
     store.set("jarvis.mistralKey", $("sMistral").value.trim());
     store.set("jarvis.orKey", $("sOr").value.trim());
     if ($("sOr").value.trim()) refreshOrModels($("sOr").value.trim()).catch(() => {});
-    store.set("jarvis.groqKey", $("sGroq").value.trim());
+    store.set("jarvis.groqKey", $("sGroq").value.trim()); store.set("jarvis.ollamaModel", $("sOllamaModel").value.trim());
     if ($("sGroq").value.trim()) refreshGroqModels($("sGroq").value.trim()).then(() => renderVitals()).catch(() => {});
     store.set("jarvis.chime", $("sChime").checked);
     store.set("jarvis.uplika", $("sUplika").value.trim());

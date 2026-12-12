@@ -307,7 +307,7 @@
       var persona = (p.persona || "").trim();
       if (persona && persona !== a.persona) entry.persona = persona;
       entry.voice = { voiceURI: p.voice.voiceURI || "", rate: num(p.voice.rate, a.voice.rate), pitch: num(p.voice.pitch, a.voice.pitch) };
-      if (p.provider === "groq") entry.provider = "groq";
+      if (p.provider === "groq" || p.provider === "ollama") entry.provider = p.provider;
       ["model", "base", "key"].forEach(function (k) { var v = (p[k] || "").trim(); if (v) entry[k] = v; });
       all[id] = entry;
       J.store.set("jarvis.agentprefs", all);
