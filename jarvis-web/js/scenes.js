@@ -384,8 +384,8 @@
       var slide = (1 - ease) * (a.pos === "left" ? -260 : a.pos === "right" ? 260 : 0), drop = a.pos === "center" ? (1 - ease) * -80 : 0, travel = 0, lift = 0;
       if (a.move === "enter_left") travel = (1 - ease) * -W * 0.42;
       else if (a.move === "enter_right") travel = (1 - ease) * W * 0.42;
-      else if (a.move === "exit_left") travel = -ease * W * 0.42;
-      else if (a.move === "exit_right") travel = ease * W * 0.42;
+      else if (a.move === "exit_left") travel = -Math.min(1, p * 1.15) * W * 0.38;
+      else if (a.move === "exit_right") travel = Math.min(1, p * 1.15) * W * 0.38;
       else if (a.move === "cross_left") travel = (0.5 - p) * W * 0.34;
       else if (a.move === "cross_right") travel = (p - 0.5) * W * 0.34;
       else if (a.move === "jump") lift = -Math.sin(p * Math.PI) * 100;

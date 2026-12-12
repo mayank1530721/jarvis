@@ -276,12 +276,13 @@
     else if (cam0 === "over_shoulder") { dist = 520; theta = dir * 0.48; hgt = 145; }
     else if (cam0 === "wide") { dist = 1120; theta = dir * 0.12; hgt = 250; }
     else { dist = 800; theta = dir * 0.2 + Math.sin(t * 0.8) * 0.05; }
+    dist = Math.max(dist, 660);   // closer than this crops the character at the frame edge
     if (n > 2) dist += 140;
     theta += Math.sin(t * 0.9) * 0.012;
     var focusX = 0;
     scene.chars.forEach(function (a) { focusX += (POSX[a.pos] != null ? POSX[a.pos] : 0); });
     focusX = scene.chars.length ? focusX / scene.chars.length : 0;
-    var camZ = Math.cos(theta) * dist, pos = [Math.sin(theta) * dist + shx + focusX * 0.12, hgt + shy, camZ], cam = camera(W, H, pos, [focusX * 0.18, 104, 0]);
+    var camZ = Math.cos(theta) * dist, pos = [Math.sin(theta) * dist + shx + focusX * 0.4, hgt + shy, camZ], cam = camera(W, H, pos, [focusX * 0.45, 104, 0]);
     // backdrop (the 2D scene painted far away), aligned to the horizon of the 3D floor
     if (!bgCv) { bgCv = document.createElement("canvas"); bgCv.width = W; bgCv.height = H; }
     var bg = bgCv.getContext("2d"); bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, W, H); I.background(bg, W, H, scene.bg, t);
@@ -296,8 +297,8 @@
       var ease = Math.min(1, lt / 0.35); ease = 1 - (1 - ease) * (1 - ease); var travel = 0;
       if (a.move === "enter_left") travel = (1 - ease) * -480;
       else if (a.move === "enter_right") travel = (1 - ease) * 480;
-      else if (a.move === "exit_left") travel = -ease * 480;
-      else if (a.move === "exit_right") travel = ease * 480;
+      else if (a.move === "exit_left") travel = -Math.min(1, p * 1.15) * 430;
+      else if (a.move === "exit_right") travel = Math.min(1, p * 1.15) * 430;
       else if (a.move === "cross_left") travel = (0.5 - p) * 420;
       else if (a.move === "cross_right") travel = (p - 0.5) * 420;
       x += travel; var flip = x > 10 && n > 1;

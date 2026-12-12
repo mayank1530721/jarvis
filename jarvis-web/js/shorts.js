@@ -25,6 +25,7 @@
     "7. RETENTION (from research on top Shorts): something must change every 2 to 3 seconds (a new scene, a new reveal, a new line of dialogue); put a pattern interrupt (a question, a number, a reversal) every 3rd scene; the payoff must match the promise of the hook; keep sentences under 10 words; NO filler like \"in this video\" or \"let me tell you\"; never begin with waking up, eating or introductions.\n" +
     "8. HOOK FORMULAS that work (pick one): RULE + CONTRADICTION (\"In this town every pet can turn human... so why did my cat never change?\"); START MID-STORY (open at the tension peak, explain after); CURIOSITY GAP (name something hidden and tie it to an outcome, then pay it off); DIRECT STAKE (\"I had 30 seconds before the server closed.\"). The first line is also the on-screen text: make it readable in 2 seconds.\n" +
     "9. LOOP: for a single story, make the last line echo a word or idea from the first line so a replay feels natural; never end with goodbyes, \"follow for more\" or a moral. In a series the last line is the cliffhanger instead.\n" +
+    "9b. COMPLETE SENTENCES ONLY: the script is read aloud and captioned a few words at a time, so every sentence needs a subject and a verb and must end on a meaningful word. Never clip a sentence (\"My arm into floating.\", \"Part.\", \"Spike!\"). One-word sentences are allowed at most twice, and only real words like \"Run.\" or \"Nothing.\". Say what physically happens in normal grammar (\"My arm started floating away from my shoulder.\").\n" +
     "10. RETENTION (YouTube Shorts are judged on how many people stay to the end, so a boring middle is a failure): every sentence must do ONE job, raise the stakes, reveal something new, or flip what we thought. Delete any sentence that only explains, describes the weather or repeats. Average sentence length 6 to 12 words; a few 3-word punches are good. Open a question in the first 5 seconds (what is it? why? who?) and do NOT answer it until the last third. At about 40 percent of the video add a RE-HOOK: a line that breaks the pattern (\"But that was the easy part.\", \"Then the number changed.\"). Speak straight to the viewer with you and your at least twice. Use exact specifics (a number, a name, a color, an exact time) instead of general words like \"something\", \"a lot\" or \"weird\". Never start with a greeting, a channel intro or \"in this video\". The final line is the payoff or the twist, never a summary or a moral.\n" +
     "11. ANTI-STOCK (free AI models drift to the same stories, so fight it): before writing, silently list the 3 most obvious versions of this idea and DO NOT write any of them. Build the story on ONE odd, concrete detail a stranger would not guess (a weirdly specific rule, an unexpected job, a strange object with a price or a number on it). BANNED stock words and plots: forbidden, ancient, corrupted/corruption, glitch/glitched, mysterious, dark power, chosen one, secret society, cursed, Level 0 underdog who steals a rank, a dagger/sword that carries a curse, a hidden bot, an evil admin. Name people and objects with exact, slightly unusual names, include at least 3 exact numbers or times, and let each character want something different from the others.\n" +
     "6. ORIGINALITY: the viewer has seen the usual ones a thousand times. NEVER use these clichés: a ghost, a glowing red eye, a figure watching you, something vanishing, a haunted place, a creepy stranger, an egg or box that opens to something scary, a jump-scare ending. Start from a clear WANT (what the main character needs), a RULE of this world, and an OBSTACLE, then pick the surprising choice instead of the obvious one. The twist must change how we understand the hook.\n";
@@ -200,6 +201,18 @@
     return { hits: hits, specifics: specifics, numbers: nums, quotes: quotes, issues: issues, style: style, score: Math.max(0, Math.min(100, 100 - hits.length * 18 - (nums < 2 ? 10 : 0) - (quotes ? 0 : 6))) };
   }
   // Plain-English problems with a script (empty list = fine to voice).
+  // A script is read aloud and captioned a few words at a time, so a clipped sentence ("my arm into floating", "Part.") ruins the video.
+  var CLIP_END = /^(a|an|the|of|to|into|onto|in|on|at|by|for|with|from|and|but|or|so|my|his|her|their|your|our|its|that|this|than|like|as|is|was|were|be|been|are|am|not|no|i|he|she|we|they|it|me|him|them|us)$/i;
+  function fragments(text) {
+    var sents = String(text || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+/).filter(Boolean), bad = [], lone = 0;
+    sents.forEach(function (x) {
+      var w = words(x);
+      if (w.length === 1) { lone++; if (lone > 2) bad.push("too many one-word sentences (\"" + x + "\")"); else if (CLIP_END.test(w[0]) || /^(part|episode|ep)\b/i.test(w[0])) bad.push("clipped sentence \"" + x + "\"; write a full sentence"); }
+      else if (w.length > 1 && CLIP_END.test(w[w.length - 1].replace(/[^\w']/g, ""))) bad.push("sentence ends on a dangling word: \"" + x + "\"; write complete sentences");
+      else if (w.length > 2 && /\b(into|onto|toward|towards|like)\s+(floating|dry|wet|nothing)\b[.!?]?$/i.test(x) && /\bmy (arm|shoulder|leg|head|armor)\b/i.test(x)) bad.push("garbled sentence \"" + x + "\"; say what physically happens in normal grammar");
+    });
+    return bad.slice(0, 4);
+  }
   function check(s, sec, hardOnly) {
     var P = plan(sec), bad = [], t = String((s && s.script) || ""), n = words(t).length, first = (t.split(/(?<=[.!?])\s+/)[0] || "");
     if (n < P.min) bad.push("too short (" + n + " words; it should be about " + P.lo + " to " + P.hi + " for " + P.sec + " seconds)");
@@ -211,6 +224,7 @@
     if (/\[[^\]]*\]|\{[^}]*\}|lorem|TODO|\bINSERT\b/i.test(t)) bad.push("placeholder text");
     if (/\b(roblox (said|announced|confirmed|banned)|true story|this really happened|real story)\b/i.test(t)) bad.push("claims something real or official");
     stockCheck(t).issues.forEach(function (x) { bad.push(x); });
+    fragments(t).forEach(function (x) { bad.push(x); });
     if (!s || !String(s.title || "").trim()) bad.push("no title");
     // A valid JSON response is not automatically a good animated story.
     if (s && s.story && Array.isArray(s.story.scenes)) {
@@ -315,6 +329,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { wavStats: wavStats, whatifRules: whatifRules, wordAt: wordAt, quality: quality, storyJudgeRules: storyJudgeRules, stockCheck: stockCheck, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { wavStats: wavStats, whatifRules: whatifRules, wordAt: wordAt, quality: quality, storyJudgeRules: storyJudgeRules, stockCheck: stockCheck, fragments: fragments, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
