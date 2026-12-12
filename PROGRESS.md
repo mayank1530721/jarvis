@@ -379,3 +379,4 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build BT — no clipped sentences in scripts
 - `J.shorts.fragments` rejects scripts with clipped or garbled sentences ("My arm into floating.", "Part.", a sentence ending on "the"), and more than two one-word sentences. The writer prompt gets rule 9b (complete sentences). A rejected script is rewritten by the existing retry loop.
 - Not verified with a live model.
+- Framing (from the Dec 12 video): exit moves used to push the character off stage within 0.35 s and leave the shot empty for the rest of it; they now walk out over the whole shot. The 3D camera never gets closer than 660 and follows the character's side of the frame, so no more giant cropped faces. Checked on a 12-frame contact sheet, 0 fallbacks. Videos already made keep the old look.
