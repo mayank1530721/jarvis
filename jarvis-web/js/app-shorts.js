@@ -28,7 +28,7 @@
 
   function updateStoryforgeFreeStatus() {
     const box = $("shFreeStatus"); if (!box) return;
-    const options = [cfgFor("friday"), cfgFor("vision"), cfg(), orKey() ? orCfg() : null];
+    const options = [cfgFor("friday", true), cfgFor("vision", true), cfg(), orKey() ? orCfg() : null];
     const active = options.find(c => c && c.key && J.storyforge.isFreeProvider(c));
     box.classList.toggle("is-blocked", !active);
     if (!active) {
@@ -65,7 +65,7 @@
   // It deliberately has no paid-provider fallback, even when the general Jarvis chat has one configured.
   async function storyforgeAsk(agentId, rules, userContent, over) {
     const shared = cfg();
-    const rawCandidates = [cfgFor(agentId), shared, orKey() ? orCfg() : null];
+    const rawCandidates = [cfgFor(agentId, true), shared, orKey() ? orCfg() : null];
     const candidates = [], seen = new Set();
     rawCandidates.forEach(c => {
       if (!c || !c.key || !J.storyforge.isFreeProvider(c)) return;

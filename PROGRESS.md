@@ -384,3 +384,6 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 ## Build BU — separate Local Ollama option
 - The old "Use local model" button overwrote the main provider settings (Gemini key). It is gone. There is now a separate "Local Ollama model" field with a Test Ollama button, and "Local Ollama" is a choice in each agent's AI provider list. Gemini, Groq and Mistral keys are untouched. Ollama replies get a 2-minute timeout, no cloud fallback for that agent.
 - Checked in a browser: the new controls render, the test reports a clear message when Ollama is unreachable. Not tested against a real Ollama (none in the sandbox).
+
+## Build BV — Ollama for all agents
+- Settings > Advanced: "Use Ollama for ALL agents" checkbox. Video-script writing still uses the cloud models (the Shorts studio asks for the cloud config), unless an agent is explicitly set to Local Ollama.

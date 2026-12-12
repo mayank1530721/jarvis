@@ -185,7 +185,8 @@
     <label>Local Ollama model (free, runs on this laptop, separate from your Gemini key)</label>
     <input type="text" id="sOllamaModel" placeholder="qwen2.5:1.5b">
     <div style="margin-top:6px"><button id="sOllamaTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Ollama</button> <small id="sOllamaMsg"></small></div>
-    <small>Then pick "Local Ollama" under AI provider for the agent you want it on. Your Gemini, Groq and Mistral keys stay untouched.</small>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="sOllamaAll" style="width:auto"> Use Ollama for ALL agents (chat and agents only; video scripts stay on the cloud model)</label>
+    <small>Or pick "Local Ollama" under AI provider for the agent you want it on. Your Gemini, Groq and Mistral keys stay untouched.</small>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sChime" style="width:auto"> Let other agents jump into a chat now and then (costs one extra AI call each time)</label>
     <label>API base URL for this agent only</label>
     <input type="text" id="aBase">

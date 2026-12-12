@@ -77,9 +77,9 @@
   const mistralKey = () => String(store.get("jarvis.mistralKey", "") || "");
   const mistralCfg = () => ({ ...cfg(), model: "mistral-large-latest", base: MISTRAL_BASE, key: mistralKey(), fallbacks: "mistral-small-latest", reasoning: "", timeout: 15000 });
   const usesMistral = id => { if (!MISTRAL_AGENTS.includes(id) || !mistralKey() || S.privateChat) return false; const p = J.prefs.get(id); return !p.base && !p.key && !p.model; };
-  function cfgFor(id) {
+  function cfgFor(id, cloudOnly) {
     const c = cfg(), p0 = J.prefs.get(id);
-    if (p0.provider === "ollama") return { ...c, model: String(p0.model || store.get("jarvis.ollamaModel", "") || "qwen2.5:1.5b").trim(), base: "http://localhost:11434/v1", key: "ollama", fallbacks: "", reasoning: "", timeout: 120000 };
+    if (p0.provider === "ollama" || (!cloudOnly && store.get("jarvis.ollamaAll", false) && p0.provider !== "groq")) return { ...c, model: String(p0.model || store.get("jarvis.ollamaModel", "") || "qwen2.5:1.5b").trim(), base: "http://localhost:11434/v1", key: "ollama", fallbacks: "", reasoning: "", timeout: 120000 };
     if (usesMistral(id)) return mistralCfg();
     if (usesGroq(id)) return groqCfg(p0.model && !/^gemini/i.test(p0.model) ? p0.model : "", id === "ultron" ? "high" : "");
     // An agent that used to be set to Groq (a Groq model name saved in its settings) but no longer may use it goes back to the shared Gemini setup.
