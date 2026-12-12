@@ -1992,6 +1992,20 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.ok(C.removeEvent("exam"));
   assert.throws(() => C.addEvent({ title: "", start: 1 }));
 });
+
+// A shot with no characters is filled with the last speaker; feelings become cues, not spoken words.
+{
+  const st = { characters: [{ id: "a" }, { id: "b" }] };
+  const out = J.scenes.ensureCast([{ chars: [{ id: "b", pos: "left", move: "exit_left" }], text: "x" }, { chars: [], text: "y" }, { text: "z" }], st);
+  assert.equal(out[1].chars.length, 1); assert.equal(out[1].chars[0].id, "b"); assert.equal(out[1].chars[0].pos, "center"); assert.equal(out[1].chars[0].move, "none");
+  assert.equal(J.scenes.ensureCast([{ chars: [], text: "q" }], st)[0].chars[0].id, "a");
+  assert.deepEqual(J.cueScan("[warm] I like working with you."), ["warm"]);
+  assert.ok(J.cueScan("*blushes* okay").includes("warm"));
+  assert.ok(J.cueScan("my screen is flickering a bit").includes("flicker"));
+  assert.deepEqual(J.cueScan("Plain answer."), []);
+  assert.ok(!/warm/.test(J.speakable("[warm] I like working with you.")));
+}
+
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [

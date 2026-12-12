@@ -420,7 +420,7 @@
     const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
     const buf = await ac.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength)); checkCancelled(); const dur = buf.duration;
     const caps = J.shorts.timeCaptions(J.shorts.splitCaptions(script), dur);
-    const timeline = story ? J.scenes.timeScenes(J.scenes.rescene(script, story.scenes), dur) : null, capY = story ? 0.86 : 0.62;
+    const timeline = story ? J.scenes.timeScenes(J.scenes.ensureCast(J.scenes.rescene(script, story.scenes), story), dur) : null, capY = story ? 0.86 : 0.62;
     const W = 720, H = 1280, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
     // Offscreen scene buffers allow a real cross-dissolve between story shots without fading through black.
     const sceneA = document.createElement("canvas"), sceneB = document.createElement("canvas");
