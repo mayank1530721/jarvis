@@ -34,9 +34,17 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- acted feelings ----------
+  // A cue is something that really happens on screen (the core flickers, warms, pulses, dims), never words that are read out.
+  J.react = function (cues, id) {
+    if (!cues || !cues.length) return;
+    cues.forEach(function (c) { document.body.classList.add("fx-" + c); setTimeout(function () { document.body.classList.remove("fx-" + c); }, c === "flicker" ? 900 : 2200); });
+  };
+
   // ---------- speech ----------
   // Speak as a given agent. Resolves when the line has been spoken (immediately when voice is off).
   function say(text, id, maxMs) {
+    try { J.react(J.cueScan(text), id); } catch (e) {}
     if (!S.speakOn) return Promise.resolve();
     return J.speak(text, id, {
       onStart: () => { S.speaking = true; setState("speaking"); },

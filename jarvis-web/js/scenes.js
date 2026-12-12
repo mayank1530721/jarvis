@@ -82,11 +82,20 @@
     return scenes;
   }
   // The user edits the narration; keep the scene pictures but re-cut the new text across them in the same proportions.
+  // A shot with nobody in it (the writer left chars empty) reads as a broken video: carry the last speaker forward, standing in the middle.
+  function ensureCast(scenes, story) {
+    var last = null, fallback = story && story.characters && story.characters[0] && story.characters[0].id;
+    return (scenes || []).map(function (s) {
+      if (s && Array.isArray(s.chars) && s.chars.length) { last = s.chars[0]; return s; }
+      var a = last ? Object.assign({}, last, { pos: "center", move: "none", prop: "none" }) : (fallback ? { id: fallback, pos: "center", act: "talk", move: "none", prop: "none" } : null);
+      return a ? Object.assign({}, s, { chars: [a] }) : s;
+    });
+  }
   function rescene(script, scenes) {
     var sent = String(script || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+/).filter(Boolean);
     var wc = function (s) { return (s.match(/\S+/g) || []).length; };
     var same = scenes.map(function (s) { return s.text; }).join(" ").replace(/\s+/g, " ").trim() === String(script || "").replace(/\s+/g, " ").trim();
-    if (same || !sent.length) return scenes;
+    if (same || !sent.length) return scenes;   // (the caller applies ensureCast)
     var total = wc(script) || 1, orig = scenes.reduce(function (a, s) { return a + wc(s.text); }, 0) || 1, out = [], i = 0, done = 0;
     scenes.forEach(function (s, k) {
       var target = (k === scenes.length - 1) ? total : done + total * wc(s.text) / orig, text = [];
@@ -475,6 +484,6 @@
     try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#1b2433"; g.fillRect(0, 0, W, H); } catch (e3) { /* ignore */ }
     health.fallbacks++; return "plain";
   }
-  J.scenes = { hud: hud, transition: transition, transitionFor: transitionFor, TRANS_TIME: TRANS_TIME, FX: FX, inferFx: inferFx, clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { ensureCast: ensureCast, hud: hud, transition: transition, transitionFor: transitionFor, TRANS_TIME: TRANS_TIME, FX: FX, inferFx: inferFx, clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

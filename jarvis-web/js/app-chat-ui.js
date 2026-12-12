@@ -46,8 +46,9 @@
       if (text[i] === "\n") i++;
     }
   }
-  function setBubble(b, text) { if (b.classList.contains("ai")) { renderRich(b, text); if (text) addCopy(b); } else b.textContent = text; }
+  function setBubble(b, text) { if (b.classList.contains("ai")) { if (typeof text === "string") text = text.replace(/\[(?:warm|flicker|pulse|dim)\]\s*/gi, ""); renderRich(b, text); if (text) addCopy(b); } else b.textContent = text; }
   function add(cls, text) {
+    if (cls === "ai" && typeof text === "string") text = text.replace(/\[(?:warm|flicker|pulse|dim)\]\s*/gi, "");
     const d = el("div", "msg " + cls);
     setBubble(d, text);
     log.appendChild(d); log.scrollTop = log.scrollHeight;

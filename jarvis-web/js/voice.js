@@ -78,6 +78,18 @@
     t = t.replace(/\.{2,}|\u2026/g, ", ").replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/,\s*,/g, ",").replace(/[*_`#>]/g, "");
     return t.replace(/\s+([,.!?])/g, "$1").replace(/\s{2,}/g, " ").replace(/^[,\s]+/, "").trim();
   }
+  // Feelings are acted, not narrated: *blushes*, (laughs) and "my screen is flickering" are not read out. They become cues the
+  // interface really performs (the core flickers, warms, pulses) while the spoken line stays plain.
+  var CUES = [["flicker", /flicker\w*|glitch\w*|short[- ]?circuit\w*|static/i], ["warm", /blush\w*|warm(?:s|ed|er|ing)?|flush\w*|heat\w*|overheat\w*|smil\w*|giggl\w*|grin\w*/i], ["pulse", /laugh\w*|chuckl\w*|gasp\w*|excit\w*|bounc\w*|sparkl\w*/i], ["dim", /sigh\w*|sad\w*|dim\w*|frown\w*|pause\w*|hesitat\w*|fidget\w*/i]];
+  function cueScan(text) {
+    var t = String(text == null ? "" : text), found = [], bits = [];
+    (t.match(/(^|\s)\*[^*\n]{1,80}\*(?=\s|[.,!?]|$)/g) || []).forEach(function (m) { bits.push(m); });
+    (t.match(/\[[^\]\n]{1,80}\]|\([^()\n]{1,60}\)/g) || []).forEach(function (m) { bits.push(m); });
+    var mm = t.match(META); if (mm) bits.push(mm[0]);
+    bits.forEach(function (b) { CUES.forEach(function (c) { if (c[1].test(b) && found.indexOf(c[0]) < 0) found.push(c[0]); }); });
+    return found;
+  }
+  J.cueScan = cueScan;
   J.cleanForSpeech = cleanForSpeech;
   J.speakable = speakable;
 
