@@ -182,7 +182,10 @@
     <input type="text" id="sBase">
     <label>Gemini backup models (comma separated)</label>
     <input type="text" id="sFallbacks">
-    <div style="margin-top:8px"><button id="sLocal" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Use local model (Ollama, works offline)</button></div>
+    <label>Local Ollama model (free, runs on this laptop, separate from your Gemini key)</label>
+    <input type="text" id="sOllamaModel" placeholder="qwen2.5:1.5b">
+    <div style="margin-top:6px"><button id="sOllamaTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Ollama</button> <small id="sOllamaMsg"></small></div>
+    <small>Then pick "Local Ollama" under AI provider for the agent you want it on. Your Gemini, Groq and Mistral keys stay untouched.</small>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sChime" style="width:auto"> Let other agents jump into a chat now and then (costs one extra AI call each time)</label>
     <label>API base URL for this agent only</label>
     <input type="text" id="aBase">
@@ -195,7 +198,7 @@
   <label id="sPersonaLabel">Personality</label>
   <textarea id="sPersona"></textarea>
   <label>AI provider for this agent</label>
-  <select id="aProvider"><option value="shared">Automatic (Groq for ULTRON, Gemini as backup)</option><option value="groq">Always Groq</option></select>
+  <select id="aProvider"><option value="shared">Automatic (Groq for ULTRON, Gemini as backup)</option><option value="groq">Always Groq</option><option value="ollama">Local Ollama (free, on this laptop)</option></select>
   <small>Leave this on Automatic unless you know you want something else.</small>
   <label>Model for this agent only (optional; for ULTRON coding try openai/gpt-oss-120b)</label>
   <input type="text" id="aModel" placeholder="e.g. llama-3.3-70b-versatile">
