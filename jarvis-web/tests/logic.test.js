@@ -2006,6 +2006,16 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.ok(!/warm/.test(J.speakable("[warm] I like working with you.")));
 }
 
+
+// Clipped sentences like the ones in the Dec 12 video are rejected before a script is accepted.
+{
+  const F = J.shorts.fragments;
+  assert.ok(F("Vector hit the wall. My arm into floating. I wipe forever.").length >= 1);
+  assert.ok(F("I reached the door. Part.").length >= 1);
+  assert.ok(F("The gate opened and I froze at the").length >= 1);
+  assert.equal(F("I reached for the door. Nothing. My arm started floating away from my shoulder. Run.").length, 0);
+}
+
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [
