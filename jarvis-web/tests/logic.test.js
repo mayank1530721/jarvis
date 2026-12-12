@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("variety.js")); require(js("calendar.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("variety.js")); require(js("calendar.js")); require(js("gmail.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -2014,6 +2014,22 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.ok(F("I reached the door. Part.").length >= 1);
   assert.ok(F("The gate opened and I froze at the").length >= 1);
   assert.equal(F("I reached for the door. Nothing. My arm started floating away from my shoulder. Run.").length, 0);
+}
+
+
+// Outreach helpers: addresses from a cafe page, WhatsApp numbers, Gmail message building, the daily cap.
+{
+  const G = J.gmail;
+  assert.deepEqual(G.emailsFrom('<a href="mailto:Hello@CafeBlue.in?subject=x">m</a> contact: owner@cafeblue.in logo@2x.png noreply@cafeblue.in'), ["hello@cafeblue.in", "owner@cafeblue.in"]);
+  assert.equal(G.waNumber("098765 43210"), "919876543210"); assert.equal(G.waNumber("+91 98765-43210"), "919876543210"); assert.equal(G.waNumber("12345"), "");
+  assert.equal(G.waUrl("9876543210", "hi there"), "https://wa.me/919876543210?text=hi%20there");
+  assert.ok(/reply "stop"/.test(G.withOptOut("Hello")) && G.withOptOut(G.withOptOut("Hello")).split("stop").length === 2);
+  const raw = G.raw({ to: "a@b.in", subject: "Idea for Café", body: "Line1\nLine2" });
+  const msg = Buffer.from(raw.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+  assert.match(msg, /^To: a@b\.in\r\nSubject: =\?UTF-8\?B\?/); assert.match(msg, /Line1\r\nLine2$/);
+  assert.throws(() => G.raw({ to: "a@b.in\r\nBcc: x@y.com", subject: "s", body: "b" })); assert.throws(() => G.raw({ to: "bad", subject: "s", body: "b" })); assert.throws(() => G.raw({ to: "a@b.in", subject: "", body: "b" }));
+  const day = Date.UTC(2026, 11, 13, 6); for (let i = 0; i < G.CAP; i++) G.record("x" + i + "@y.in", "s", day);
+  assert.equal(G.canSend(day).ok, false); assert.equal(G.canSend(day + 86400000 * 2).ok, true);
 }
 
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");

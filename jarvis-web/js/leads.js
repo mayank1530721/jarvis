@@ -19,10 +19,10 @@
     var name = clean(d && d.name, 80); if (!name) throw new Error("A lead needs the cafe's name.");
     var l = all(), ex = find(l, d), now = Date.now();
     if (ex) {
-      ["city", "website", "instagram", "phone", "source", "notes", "segment", "signals", "reviews", "rating"].forEach(function (k) { if (d[k] && !ex[k]) ex[k] = clean(d[k], k === "notes" ? 400 : k === "signals" ? 500 : 200); });
+      ["city", "website", "instagram", "phone", "email", "source", "notes", "segment", "signals", "reviews", "rating"].forEach(function (k) { if (d[k] && !ex[k]) ex[k] = clean(d[k], k === "notes" ? 400 : k === "signals" ? 500 : 200); });
       ex.updated = now; save(l); return { lead: ex, created: false };
     }
-    var lead = { id: "L" + now.toString(36) + Math.random().toString(36).slice(2, 5), name: name, city: clean(d.city, 60), website: clean(d.website, 200), instagram: clean(d.instagram, 120), phone: clean(d.phone, 40),
+    var lead = { id: "L" + now.toString(36) + Math.random().toString(36).slice(2, 5), name: name, city: clean(d.city, 60), website: clean(d.website, 200), instagram: clean(d.instagram, 120), phone: clean(d.phone, 40), email: clean(d.email, 120),
       source: clean(d.source, 200), notes: clean(d.notes, 400), sample: "", segment: clean(d.segment, 20), signals: clean(d.signals, 500), reviews: clean(d.reviews, 20), rating: clean(d.rating, 10), status: "found", score: null, problems: [], opportunities: [], draft: "", history: [{ at: now, status: "found" }], added: now, updated: now };
     l.unshift(lead); save(l); return { lead: lead, created: true };
   }
@@ -31,7 +31,7 @@
   function update(id, patch) {
     var l = all(), x = l.filter(function (y) { return y.id === id; })[0]; if (!x) throw new Error("No such lead.");
     if (patch.status) { if (STATUSES.indexOf(patch.status) < 0) throw new Error("Status must be one of: " + STATUSES.join(", ")); if (patch.status !== x.status) { x.status = patch.status; x.history.push({ at: Date.now(), status: patch.status }); } }
-    ["notes", "draft", "website", "instagram", "phone", "city", "sample", "segment", "signals", "reviews", "rating"].forEach(function (k) { if (patch[k] != null) x[k] = clean(patch[k], k === "draft" ? 900 : k === "notes" ? 400 : 200); });
+    ["notes", "draft", "website", "instagram", "phone", "email", "city", "sample", "segment", "signals", "reviews", "rating"].forEach(function (k) { if (patch[k] != null) x[k] = clean(patch[k], k === "draft" ? 900 : k === "notes" ? 400 : 200); });
     if (patch.audit) { x.score = patch.audit.score; x.problems = (patch.audit.problems || []).slice(0, 10); x.opportunities = (patch.audit.opportunities || []).slice(0, 10); if (x.status === "found") { x.status = "audited"; x.history.push({ at: Date.now(), status: "audited" }); } }
     x.updated = Date.now(); save(l); return x;
   }

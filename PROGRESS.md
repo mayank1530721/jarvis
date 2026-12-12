@@ -387,3 +387,10 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 
 ## Build BV — Ollama for all agents
 - Settings > Advanced: "Use Ollama for ALL agents" checkbox. Video-script writing still uses the cloud models (the Shorts studio asks for the cloud config), unless an agent is explicitly set to Local Ollama.
+
+## Build BW — outreach by email and WhatsApp (Gmail section)
+- Site building is the friend's work, so the "Build sample site" button and sample-site row are removed from lead cards.
+- Each lead now has a phone and an email. The cafe finder reads an email from the cafe's own site when it exists. A lead card shows a WhatsApp button (wa.me link with the drafted message; 10-digit Indian numbers get 91) and an Email button.
+- Email dialog: shows To / Subject / Message, adds a "reply stop" line, and sends through the Gmail API only when you press Send now ("Open in Gmail instead" needs no setup). Daily cap of 25 so a small Gmail account is not flagged. Every send is logged (`jarvis.mailLog`). The permission is send-only: it cannot read mail.
+- One-time Google setup (free): console.cloud.google.com > new project > enable the Gmail API > OAuth consent screen (External, add your own Gmail as a test user, scope gmail.send) > Credentials > Create OAuth client ID > Web application > under Authorized JavaScript origins add the exact address Jarvis opens from (no path) > copy the client ID into Settings > Advanced > "Google OAuth client ID" > Connect Gmail. Google shows an "unverified app" warning for your own test project; that is expected. Menu names at Google change, so follow the nearest equivalent.
+- Verified: address and WhatsApp parsing, the MIME message, header-injection refusal, the daily cap (unit tests) and the lead card / dialog in a browser. Not tested: the live Google sign-in and a real send (no Google account in the sandbox).

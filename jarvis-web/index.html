@@ -182,6 +182,9 @@
     <input type="text" id="sBase">
     <label>Gemini backup models (comma separated)</label>
     <input type="text" id="sFallbacks">
+    <label>Google OAuth client ID (lets Jarvis send email from your Gmail; steps are in the Gmail section of PROGRESS.md)</label>
+    <input type="text" id="sGoogleClient" placeholder="123456-abc.apps.googleusercontent.com">
+    <div style="margin-top:6px"><button id="sGmailConnect" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Connect Gmail</button> <small id="sGmailMsg"></small></div>
     <label>Local Ollama model (free, runs on this laptop, separate from your Gemini key)</label>
     <input type="text" id="sOllamaModel" placeholder="qwen2.5:1.5b">
     <div style="margin-top:6px"><button id="sOllamaTest" type="button" style="padding:6px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--c);cursor:pointer;border-radius:6px">Test Ollama</button> <small id="sOllamaMsg"></small></div>
@@ -256,6 +259,14 @@
   <div class="drow"><label class="filebtn">Import .ics<input id="calImport" type="file" accept=".ics,text/calendar" hidden></label><button id="calExport" type="button">Export .ics</button><button id="calClose" type="button">Close</button></div>
 </dialog>
 <dialog id="ringDlg"><h3>⏰ Jarvis</h3><p id="ringText" style="white-space:pre-line;font-size:18px"></p><div class="drow"><button id="ringSnooze" type="button">Snooze 10 min</button><button class="primary" id="ringStop" type="button">Stop</button></div></dialog>
+<dialog id="mailDlg" class="caldlg">
+  <h3>Send email</h3>
+  <label>To</label><input id="mTo" maxlength="120">
+  <label>Subject</label><input id="mSub" maxlength="120">
+  <label>Message (a line about replying "stop" is added automatically)</label><textarea id="mBody" style="min-height:160px"></textarea>
+  <small id="mStat"></small>
+  <div class="drow"><button class="primary" id="mSend" type="button">Send now</button><button id="mOpen" type="button">Open in Gmail instead</button><button id="mCancel" type="button">Cancel</button></div>
+</dialog>
 <dialog id="pitchDlg">
   <h3>Pitch a cafe</h3>
   <small>Name a cafe you picked. VISION researches it (website, Instagram, reviews) and FRIDAY writes a message built only from what was found. Nothing is sent: you review it in Leads.</small>
@@ -518,7 +529,7 @@
 <script src="js/util.js"></script>
 <script>
 // Everything else waits until storage is loaded, so no part of the app reads data before it is there.
-(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "daily.js", "music.js", "cloudrender.js", "shorts.js", "storyforge.js", "shotspec.js", "variety.js", "calendar.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-calendar.js", "app-shorts.js", "app-progress.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=StoryForge3";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
+(function(){var f=["vault.js", "agents.js", "intent.js", "council.js", "uplika.js", "github.js", "history.js", "photos.js", "sitecheck.js", "outreach.js", "leads.js", "daily.js", "music.js", "cloudrender.js", "shorts.js", "storyforge.js", "shotspec.js", "variety.js", "gmail.js", "calendar.js", "mp4.js", "scenes.js", "world3d.js", "nfc.js", "offer.js", "hands.js", "research.js", "memory.js", "tasks.js", "mission.js", "rulebooks.js", "build.js", "voice.js", "model.js", "cores.js", "app-config.js", "app-state.js", "app-chat-ui.js", "app-panels.js", "app-tasks.js", "app-leads.js", "app-calendar.js", "app-gmail.js", "app-shorts.js", "app-progress.js", "app-core.js", "app-tools.js", "app-memory-missions.js", "app-prompts.js", "app-switching.js", "app-send.js", "app-settings.js", "app-dialogs.js", "app.js", "lively.js"],i=0;function next(){if(i>=f.length)return;var el=document.createElement("script");el.src="js/"+f[i++]+"?v=StoryForge3";el.onload=next;el.onerror=next;document.body.appendChild(el)}J.storageReady.then(next,next)})();
 </script>
 </body>
 </html>

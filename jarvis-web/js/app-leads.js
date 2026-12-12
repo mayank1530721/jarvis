@@ -25,13 +25,15 @@
     if (x.segment || x.reviews || x.rating || x.signals) { const sg = el("small", "", [x.segment ? "Type: " + x.segment.replace("_", " ") : "", x.reviews ? x.reviews + " reviews" : "", x.rating ? "rating " + x.rating : "", x.signals ? "Evidence: " + x.signals : ""].filter(Boolean).join(" · ")); c.appendChild(sg); }
     if (x.problems && x.problems.length) { const p = el("small", "", "Verified problems: " + x.problems.join("; ")); c.appendChild(p); }
     if (x.opportunities && x.opportunities.length) { const p = el("small", "", "Chances: " + x.opportunities.join("; ")); c.appendChild(p); }
-    if (x.sample) { const a = el("a", "", "Sample site: " + x.sample); a.href = x.sample; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "12px"; c.appendChild(a); }
-    if (!batch && x.status !== "sold" && x.status !== "dead") {
-      const bs = el("button", "", x.sample ? "Rebuild sample site" : "Build sample site"); bs.type = "button"; bs.style.alignSelf = "flex-start";
-      bs.title = "VISION researches this cafe, ULTRON builds a preview site. You review it, then Save to GitHub (public) to get a link.";
-      bs.onclick = () => { $("leadsDlg").close(); runBuild("build a website for " + x.name + (x.city ? " " + x.city : "") + (x.website ? " " + x.website : "") + ". This is a SAMPLE redesign preview made for the owner, so put a small footer line saying 'Sample design preview'.", x.id); };
-      acts.appendChild(bs);
-    }
+    { const cr = el("div"); cr.className = "lig";
+      const ph = el("input"); ph.value = x.phone || ""; ph.placeholder = "phone / WhatsApp"; ph.maxLength = 20; ph.setAttribute("aria-label", "Phone for " + x.name); ph.onchange = () => { J.leads.update(x.id, { phone: ph.value }); renderLeads(); };
+      const em = el("input"); em.value = x.email || ""; em.placeholder = "email"; em.maxLength = 120; em.setAttribute("aria-label", "Email for " + x.name); em.onchange = () => { const v = em.value.trim(); if (v && !J.gmail.validEmail(v)) { em.value = x.email || ""; return; } J.leads.update(x.id, { email: v.toLowerCase() }); renderLeads(); };
+      cr.appendChild(ph); cr.appendChild(em);
+      const wl = J.gmail.waUrl(x.phone, x.draft || "");
+      if (wl) { const w = el("a", "", "WhatsApp"); w.href = wl; w.target = "_blank"; w.rel = "noopener noreferrer"; cr.appendChild(w); }
+      if (J.gmail.validEmail(x.email)) { const eb = el("button", "", "Email"); eb.type = "button"; eb.onclick = () => openMail(x); cr.appendChild(eb); }
+      if (!wl && !J.gmail.validEmail(x.email)) cr.appendChild(el("small", "", "Add a phone or email to message them here."));
+      c.appendChild(cr); }
     if (x.draft) {
       const t = el("textarea"); t.value = x.draft; t.style.cssText = "min-height:90px;font-size:12px"; t.onchange = () => J.leads.update(x.id, { draft: t.value }); c.appendChild(t);
       const row = el("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
