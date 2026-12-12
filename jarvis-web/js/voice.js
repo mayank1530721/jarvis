@@ -66,14 +66,32 @@
       var before = t.slice(0, m.index).replace(/[*_`#>\s]+/g, " ").trim();
       t = before.length > 20 ? before + " The full verdict is on screen." : "My verdict is " + m[1].toLowerCase() + ". The conditions and risks are on screen.";
     }
-    return t.replace(/[*_`#>]/g, "").replace(/\s{2,}/g, " ").trim();
+    return cleanForSpeech(t);
   }
+  // Spoken text is what a person would say. Stage directions (*smiles*, (laughs), [pauses]) and narrated machine metaphors
+  // ("my screen is flickering") read like a script, so they are dropped; "..." and dashes become a normal pause; emoji and links are not read.
+  var META = /\b(my|the|this)\s+(screen|interface|display|hud|orb|circuits?|code|processors?|systems?|software|hardware|cpu|gpu|memory banks?)\b[^.!?\n]*\b(flicker\w*|glitch\w*|warm(?:s|ed|er|ing)?|overheat\w*|blush\w*|short[- ]?circuit\w*|stutter\w*|lag(?:s|ged|ging)?|skips? a beat|fluster\w*|tingl\w*|buzz\w*|hum(?:s|ming)?)\b[^.!?\n]*[.!?]?/gi;
+  function cleanForSpeech(text) {
+    var t = String(text == null ? "" : text);
+    t = t.replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/(^|\s)\*[^*\n]{1,80}\*(?=\s|[.,!?]|$)/g, " ").replace(/\[[^\]\n]{1,80}\]/g, " ").replace(/\((?:[^()\n]{1,60})\)/g, function (m) { return /^\((?:smil|laugh|blush|giggl|sigh|pause|wink|grin|nod|shrug|chuckl|whisper|softly|warmly|shyly|beat|flicker|glitch|clears throat)/i.test(m) ? " " : m; });
+    t = t.replace(META, " ").replace(/https?:\/\/\S+/g, " link ").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "");
+    t = t.replace(/\.{2,}|\u2026/g, ", ").replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/,\s*,/g, ",").replace(/[*_`#>]/g, "");
+    return t.replace(/\s+([,.!?])/g, "$1").replace(/\s{2,}/g, " ").replace(/^[,\s]+/, "").trim();
+  }
+  J.cleanForSpeech = cleanForSpeech;
   J.speakable = speakable;
 
   J.voices = function () { return synth ? synth.getVoices() : []; };
 
+  // Voice energy for the Talk-mode visual: kicks on each spoken word, decays; a gentle swell while speaking when the voice gives no word events.
+  var kick = 0, kickAt = 0, speakingNow = false;
+  J.speechLevel = function () {
+    var now = Date.now(), k = kick * Math.exp(-(now - kickAt) / 140);
+    return speakingNow ? Math.min(1, Math.max(k, .22 + .12 * Math.sin(now / 95) * Math.sin(now / 230))) : k;
+  };
   J.stopSpeaking = function () {
     if (!synth) return;
+    speakingNow = false;
     var u = current;
     if (u && u._finish) u._finish();
     current = null;
@@ -98,11 +116,12 @@
       var finished = false;
       var timer = setTimeout(function () { u._finish(); }, maxMs || 15000);
       u._finish = function () {
-        if (finished) return; finished = true; clearTimeout(timer);
+        if (finished) return; finished = true; clearTimeout(timer); if (u === current || !current) speakingNow = false;
         if (hooks.onEnd) hooks.onEnd(u === current);
         resolve();
       };
-      u.onstart = function () { if (current === u && hooks.onStart) hooks.onStart(); };
+      u.onstart = function () { speakingNow = true; if (current === u && hooks.onStart) hooks.onStart(); };
+      u.onboundary = function () { kick = .85 + Math.random() * .15; kickAt = Date.now(); };
       u.onend = u._finish; u.onerror = u._finish;
       synth.speak(u);
     });

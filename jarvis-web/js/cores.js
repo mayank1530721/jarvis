@@ -224,6 +224,33 @@
     }
   };
 
-  J.cores = { sphere: sphere, reactor: reactor, council: council, eye: eye };
+
+  // ---------- Talk mode: glowing strands that bounce with the agent's voice ----------
+  // `J.speechLevel()` (0..1) is the voice's energy: it kicks on every spoken word and decays, so the strands move with the speech.
+  var strands = {
+    draw: function (ctx, W, H, t, dt, cur, m) {
+      var lvl = (J.speechLevel ? J.speechLevel() : 0), cx = W / 2, cy = H / 2 - 6, base = Math.min(W * .5, H * 1.0) * .3, calm = .05 + .03 * Math.sin(t * .9);
+      var e = Math.min(1, Math.max(lvl, calm)) * m + (1 - m) * .02;
+      var g = ctx.createRadialGradient(cx, cy, base * .1, cx, cy, base * 2.2); g.addColorStop(0, rgba(cur, .16 + .22 * e)); g.addColorStop(.55, rgba(cur, .06)); g.addColorStop(1, rgba(cur, 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (var s = 0; s < 7; s++) {
+        var ph = s * TAU / 7, dir = s % 2 ? 1 : -1, start = t * (.22 + .05 * (s % 3)) * dir + ph, span = 2.3 + .9 * Math.sin(t * .4 + s), sc = .6 + .11 * (s % 3), lag = s * .13, hot = s % 3 === 0, N = 44, i;
+        for (i = 0; i < N; i++) {
+          var f0 = i / N, f1 = (i + 1) / N, fade = Math.sin(Math.PI * (f0 + f1) / 2), pt = [];
+          [f0, f1].forEach(function (f) {
+            var a = start + f * span * dir, tri = 1 + .5 * Math.cos(3 * a + ph * 1.3 + t * .25) + .1 * Math.cos(6 * a - ph),
+                bounce = e * (.3 * Math.sin(3 * a + t * 6.5 - lag * 5) + .16 * Math.sin(5 * a - t * 9 + s)), r = base * (sc * tri + bounce * sc * 1.3);
+            pt.push([cx + Math.cos(a) * r * 1.08, cy + Math.sin(a) * r * .95]);
+          });
+          ctx.beginPath(); ctx.moveTo(pt[0][0], pt[0][1]); ctx.lineTo(pt[1][0], pt[1][1]);
+          ctx.strokeStyle = rgba(cur, (.06 + .07 * e) * fade); ctx.lineWidth = 4 + 5 * e; ctx.stroke();
+          ctx.strokeStyle = hot ? "rgba(255,240,190," + (fade * (.45 + .5 * e)) + ")" : rgba(cur, fade * (.5 + .45 * e)); ctx.lineWidth = .7 + 1.1 * e * fade; ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  };
+  J.cores = { sphere: sphere, reactor: reactor, council: council, eye: eye, strands: strands };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

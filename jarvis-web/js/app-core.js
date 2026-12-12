@@ -30,7 +30,7 @@
     cur.spin += (target.spin - cur.spin) * k; cur.hz += (target.hz - cur.hz) * k;
     cur.amp += (target.amp - cur.amp) * k; cur.jit += (target.jit - cur.jit) * k;
     ctx.clearRect(0, 0, W, H);
-    J.cores[agent().core].draw(ctx, W, H, now / 1000, dt, cur, m);
+    (talk && J.cores.strands ? J.cores.strands : J.cores[agent().core]).draw(ctx, W, H, now / 1000, dt, cur, m);
     requestAnimationFrame(frame);
   }
 

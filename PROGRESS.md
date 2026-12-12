@@ -364,3 +364,10 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Merge commit: `43977bc5f595ecf4b374e631eacacdc0121e08a4`.
 - Included the cinematic StoryForge season-planning prompts, expanded episode blueprint fields, cinematic audits, integration with the existing Plan a Series flow, regression tests, README updates and service-worker cache refresh.
 - CI on the merged head had passed all 234 logic checks and JavaScript syntax checks. Live free-tier generation and browser video-render review remain follow-up validation items.
+
+## Build BR — calendar, alarms, clocks, natural FRIDAY voice, talk-mode strands
+- New `calendar.js` + `app-calendar.js`: events (natural-language "when", repeat, reminders), alarms (one-shot, daily, weekdays, snooze), world clocks, `.ics` import/export, per-event Google Calendar link. Tools Menu > "Calendar & alarms". Agents get `calendar_add/list/remove` and `alarm_set/list/cancel`.
+- Alarms and reminders ring only while Jarvis is open (sound, pop-up, chat line, spoken line, browser notification if allowed). No live two-way Google sync (needs a Google OAuth client ID).
+- FRIDAY no longer reads feelings as code or stage directions: persona cleanup, a "HOW YOU SPEAK" prompt block, and `cleanForSpeech` (drops *actions*, [brackets], (smiles), machine metaphors) before text-to-speech.
+- Talk mode: sidebars hide and a glowing-strands core reacts to speech word boundaries.
+- Tests: 252 logic checks pass. Not verified live: model obeying the new speaking rules.

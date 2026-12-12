@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("variety.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("variety.js")); require(js("calendar.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -712,7 +712,7 @@ const wikiFetch = body => async () => ({ ok: true, status: 200, json: async () =
 // ---------- FRIDAY's personality ----------
 test("FRIDAY is a confident secretary with a shy, occasional crush, and the limits are written into her instructions", () => {
   const p = J.AGENTS.friday.persona;
-  assert.match(p, /shy, playful crush/); assert.match(p, /not constantly/); assert.match(p, /practically written into your code/);
+  assert.match(p, /shy, playful crush/); assert.match(p, /not constantly/); assert.doesNotMatch(p, /written into your code/, "her feelings are never described as code");
   assert.match(p, /confident and decisive/); assert.match(p, /The shyness is only about feelings/);
   assert.match(p, /tiny pout/); assert.match(p, /never real/);                 // jealousy is a one-line joke
   assert.match(p, /never guilt-trip/); assert.match(p, /discourage their friends, relationships/);
@@ -1963,6 +1963,34 @@ test("variety: weapon in the first scene, repeated openers and copied wording ar
   assert.notEqual(J.variety.cta(2, 12, "s"), J.variety.cta(3, 12, "s") + "x"); assert.ok(/final part/i.test(J.variety.cta(12, 12, "s")));
   const ctas = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(n => J.variety.cta(n, 12, "series1").replace(/\d+/g, "#"))); assert.ok(ctas.size >= 4, "calls to action should vary");
   assert.ok(J.variety.tags(3, "s", ["#roblox", "#story"]).includes("#shorts"));
+});
+test("calendar: understands natural times, repeats, reminders, alarms and .ics round trip", () => {
+  const C = J.calendar, L = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h || 0, mi || 0, 0, 0).getTime(), now = L(2026, 12, 12, 0, 46);
+  assert.equal(C.parseWhen("tomorrow at 5pm", now), L(2026, 12, 13, 17, 0));
+  assert.equal(C.parseWhen("in 2 hours", now), now + 2 * 3600000);
+  assert.equal(C.parseWhen("in 90 minutes", now), now + 90 * 60000);
+  assert.equal(C.parseWhen("friday 9:30 am", now), L(2026, 12, 18, 9, 30));
+  assert.equal(C.parseWhen("15 dec at 4 pm", now), L(2026, 12, 15, 16, 0));
+  assert.equal(C.parseWhen("december 3rd 7pm", now), L(2027, 12, 3, 19, 0));
+  assert.equal(C.parseWhen("at 7am", now), L(2026, 12, 12, 7, 0));
+  assert.equal(C.parseWhen("2026-12-20 18:15", now), L(2026, 12, 20, 18, 15));
+  assert.equal(C.parseWhen("banana", now), null);
+  const store = {}; J.store = { get: (k, d) => k in store ? JSON.parse(JSON.stringify(store[k])) : d, set: (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); } };
+  const ev = C.addEvent({ title: "Exam, maths", start: L(2026, 12, 14, 9, 0), remind: [30, 5], notes: "Room 4; bring ID", repeat: "weekly" });
+  assert.equal(C.upcoming(now, 20).length, 3);   // 14th, 21st would be past 20 days? 14, 21 => counts within 20 days: 14 and 21 only
+  const d1 = C.due(L(2026, 12, 14, 8, 30), L(2026, 12, 14, 8, 29)); assert.equal(d1.length, 1); assert.equal(d1[0].minutes, 30);
+  assert.equal(C.due(L(2026, 12, 14, 8, 30), L(2026, 12, 14, 8, 29)).length, 0, "a reminder rings once");
+  const a = C.addAlarm({ time: "07:30", label: "Wake up", days: [1, 2, 3, 4, 5] });
+  assert.equal(C.nextRing(C.load().alarms[0], now), L(2026, 12, 14, 7, 30));   // Monday
+  assert.equal(C.due(L(2026, 12, 14, 7, 30), L(2026, 12, 14, 7, 29)).filter(x => x.kind === "alarm").length, 1);
+  const one = C.addAlarm({ at: now + 60000, label: "Tea" }); assert.equal(C.due(now + 61000, now).filter(x => x.label === "Tea").length, 1); assert.equal(C.load().alarms.find(x => x.id === one.id).enabled, false);
+  C.snooze(a.id, 5, L(2026, 12, 14, 7, 30)); assert.equal(C.nextRing(C.load().alarms.find(x => x.id === a.id), L(2026, 12, 14, 7, 31)), L(2026, 12, 14, 7, 35));
+  const ics = C.toIcs(); assert.ok(/BEGIN:VEVENT/.test(ics) && /RRULE:FREQ=WEEKLY/.test(ics) && /TRIGGER:-PT30M/.test(ics) && /Exam\\, maths/.test(ics));
+  const back = C.parseIcs(ics); assert.equal(back.length, 1); assert.equal(back[0].title, "Exam, maths"); assert.equal(back[0].start, ev.start); assert.deepEqual(back[0].remind, [30, 5]); assert.equal(back[0].repeat, "weekly");
+  assert.equal(C.importIcs(ics), 0, "importing the same events again adds nothing");
+  assert.ok(/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&text=Exam/.test(C.googleLink(ev)));
+  assert.ok(C.removeEvent("exam"));
+  assert.throws(() => C.addEvent({ title: "", start: 1 }));
 });
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
