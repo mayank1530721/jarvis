@@ -48,3 +48,8 @@ Run the Clip Desk regression checks with `python desktop-agent/test_clipper.py` 
 
 ## Tests
 `python3 tests/test_agent.py` from the repository root.
+
+
+## Spotify browser controls (free)
+
+On Windows, JARVIS can control Spotify playing in Chrome through the desktop agent's allowlisted system media-key endpoint. No Spotify API key, OAuth token, Premium subscription, or third-party package is used. Start Spotify playback once in Chrome so its media session is registered, then use the Spotify panel in JARVIS. Play/pause, next/previous, volume and mute use Windows media keys; volume/mute affect system volume, not Spotify alone. Song search opens Spotify's web search in a new tab. The endpoint accepts only a fixed list of media actions and does not expose arbitrary keyboard input.
