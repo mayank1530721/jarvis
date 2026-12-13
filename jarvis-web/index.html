@@ -37,8 +37,8 @@
     <section class="panel"><div class="ph">Quick actions</div><div class="quick" data-render="quick"></div></section>\n    <section class="panel spotify-panel" id="spotifyPanel">
       <div class="spotify-brand-row">
         <div class="spotify-mark" aria-hidden="true">♫</div>
-        <div class="spotify-brand-copy"><div class="spotify-kicker">CONNECTED MUSIC</div><div class="spotify-brand-name">Spotify</div></div>
-        <span class="spotify-status" id="spotifyStatus">CONNECTING…</span>
+        <div class="spotify-brand-copy"><div class="spotify-kicker">BROWSER MUSIC</div><div class="spotify-brand-name">Spotify</div></div>
+        <span class="spotify-status" id="spotifyStatus" data-state="ready">PLAYER READY</span>
       </div>
       <div class="spotify-library-actions">
         <button type="button" class="spotify-library-primary" data-spotify-open="https://open.spotify.com/collection">Your Library <span>↗</span></button>
@@ -46,28 +46,22 @@
       </div>
       <form class="spotify-search" id="spotifySearchForm" autocomplete="off">
         <span class="spotify-search-icon" aria-hidden="true">⌕</span>
-        <input id="spotifySearch" type="search" maxlength="120" placeholder="Find a song, artist or playlist…" aria-label="Search Spotify">
+        <input id="spotifySearch" type="search" maxlength="120" placeholder="Search songs, artists or playlists…" aria-label="Search Spotify">
         <button type="submit">Search</button>
       </form>
-      <div class="spotify-player-row">
-        <div class="spotify-art" aria-hidden="true">♫</div>
-        <div class="spotify-track-copy"><b>Spotify in Chrome</b><small>Start a playlist to enable continuous playback</small></div>
-        <span class="spotify-live-dot" aria-hidden="true"></span>
+      <form class="spotify-link-form" id="spotifyLinkForm" autocomplete="off">
+        <input id="spotifyLink" type="url" inputmode="url" placeholder="Paste a Spotify playlist / album / track link" aria-label="Spotify link" required>
+        <button type="submit">Load</button>
+      </form>
+      <div class="spotify-embed-wrap" id="spotifyEmbedWrap">
+        <div class="spotify-embed-empty" id="spotifyEmbedEmpty">Search Spotify, copy a playlist or album link, then paste it above to play right here in JARVIS.</div>
+        <iframe id="spotifyEmbed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
       </div>
-      <div class="spotify-controls">
-        <button type="button" data-spotify-action="previous" title="Previous track" aria-label="Previous track">⏮</button>
-        <button type="button" class="spotify-play" data-spotify-action="play_pause" title="Play or pause" aria-label="Play or pause">▶</button>
-        <button type="button" data-spotify-action="next" title="Next track" aria-label="Next track">⏭</button>
+      <div class="spotify-embed-footer">
+        <span>POWERED BY SPOTIFY EMBED</span>
+        <button type="button" data-spotify-open="https://open.spotify.com/">Open Spotify ↗</button>
       </div>
-      <div class="spotify-bottom-row">
-        <span>WINDOWS MEDIA SESSION</span>
-        <div class="spotify-volume">
-          <button type="button" data-spotify-action="volume_down" aria-label="Volume down">−</button>
-          <button type="button" data-spotify-action="mute" aria-label="Mute system volume">◖</button>
-          <button type="button" data-spotify-action="volume_up" aria-label="Volume up">+</button>
-        </div>
-      </div>
-      <small class="spotify-feedback" id="spotifyFeedback" aria-live="polite"></small>
+      <small class="spotify-feedback" id="spotifyFeedback" aria-live="polite">No API key, Premium upgrade or Desktop Agent required.</small>
     </section>
 
     <section class="panel"><div class="ph">Agents</div><div class="rows" data-render="agents"></div></section>
