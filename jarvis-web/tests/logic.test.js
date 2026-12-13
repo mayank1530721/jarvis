@@ -2032,6 +2032,13 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.equal(G.canSend(day).ok, false); assert.equal(G.canSend(day + 86400000 * 2).ok, true);
 }
 
+
+// Reply check helpers and the Ollama memory-free hook.
+{
+  assert.equal(J.gmail.replyQuery(" Owner@Cafe.in "), "from:Owner@Cafe.in newer_than:45d");
+  assert.equal(J.gmail.snippetClean("Hi &#39;there&#39; &amp;  thanks\n\n ok"), "Hi 'there' & thanks ok");
+}
+
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [
