@@ -34,35 +34,7 @@
 
   <!-- JARVIS workspace: command centre -->
   <aside class="col left" data-only="jarvis">
-    <section class="panel"><div class="ph">Quick actions</div><div class="quick" data-render="quick"></div></section>\n    <section class="panel spotify-panel" id="spotifyPanel">
-      <div class="spotify-brand-row">
-        <div class="spotify-mark" aria-hidden="true">♫</div>
-        <div class="spotify-brand-copy"><div class="spotify-kicker">BROWSER MUSIC</div><div class="spotify-brand-name">Spotify</div></div>
-        <span class="spotify-status" id="spotifyStatus" data-state="ready">PLAYER READY</span>
-      </div>
-      <div class="spotify-library-actions">
-        <button type="button" class="spotify-library-primary" data-spotify-open="https://open.spotify.com/collection">Your Library <span>↗</span></button>
-        <button type="button" data-spotify-open="https://open.spotify.com/collection/playlists">Playlists <span>↗</span></button>
-      </div>
-      <form class="spotify-search" id="spotifySearchForm" autocomplete="off">
-        <span class="spotify-search-icon" aria-hidden="true">⌕</span>
-        <input id="spotifySearch" type="search" maxlength="120" placeholder="Search songs, artists or playlists…" aria-label="Search Spotify">
-        <button type="submit">Search</button>
-      </form>
-      <form class="spotify-link-form" id="spotifyLinkForm" autocomplete="off">
-        <input id="spotifyLink" type="url" inputmode="url" placeholder="Paste a Spotify playlist / album / track link" aria-label="Spotify link" required>
-        <button type="submit">Load</button>
-      </form>
-      <div class="spotify-embed-wrap" id="spotifyEmbedWrap">
-        <div class="spotify-embed-empty" id="spotifyEmbedEmpty">Search Spotify, copy a playlist or album link, then paste it above to play right here in JARVIS.</div>
-        <iframe id="spotifyEmbed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
-      </div>
-      <div class="spotify-embed-footer">
-        <span>POWERED BY SPOTIFY EMBED</span>
-        <button type="button" data-spotify-open="https://open.spotify.com/">Open Spotify ↗</button>
-      </div>
-      <small class="spotify-feedback" id="spotifyFeedback" aria-live="polite">No API key, Premium upgrade or Desktop Agent required.</small>
-    </section>
+    <section class="panel"><div class="ph">Quick actions</div><div class="quick" data-render="quick"></div></section>\n
 
     <section class="panel"><div class="ph">Agents</div><div class="rows" data-render="agents"></div></section>
     <section class="panel grow"><div class="ph">Timers</div><div class="rows" id="timers"></div></section>
