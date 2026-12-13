@@ -350,7 +350,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(404, "Not found")
                 except clipper.ClipError as e:
                     raise ApiError(400, str(e))
-            elif self.path == "/run":
+            elif self.path == "/media/control":\n                out = do_media_control(data.get("action", ""))\n            elif self.path == "/run":
                 out = do_run(root, data.get("command"), data.get("cwd", ""), data.get("timeout"))
             else:
                 raise ApiError(404, "Not found")
