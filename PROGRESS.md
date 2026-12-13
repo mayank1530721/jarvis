@@ -1,3 +1,10 @@
+## Build BR (branch `claude/spotify-embedded-player`, browser-only Spotify player)
+- Corrected the Spotify integration for the actual product: JARVIS is a browser app, so the dashboard must not require `desktop-agent/agent.py` or a locally loaded companion extension just to play Spotify.
+- Replaced the old Windows media-key panel with Spotify's official embedded player. Search opens Spotify Web; paste a Spotify playlist, album, track, artist, show or episode share link into the JARVIS panel to load it in place. Added URL validation and responsive embed styling.
+- No Spotify Web API, OAuth app, Premium upgrade, desktop agent, extension install or ZIP is needed for this embedded-player path.
+- Honest limitations: the embed is cross-origin, so JARVIS cannot inspect private library data or read current-track metadata, and custom next/previous controls are not available. Spotify controls sign-in, playback eligibility, ads and plan restrictions; user may need to sign in to Spotify in a separate tab.
+- Not yet verified in a live Spotify session or across browsers; GitHub Actions / browser playback check pending.
+ 
 ## Build BQ (branch `claude/uplika-cors-ui-polish`, on top of main, NOT merged): Uplika "blocked by CORS" and plain agent screens
 - Uplika error "blocked by CORS": Uplika does not allow direct browser calls, so Jarvis must go through the Cloudflare relay. The relay address box was hidden under "Advanced (you can ignore these)" (and my earlier tip to clear it was wrong). It now sits next to the Uplika key, and a new "Test Uplika" button calls Uplika the way a post would and says what is wrong (no key, CORS with no relay, relay unreachable and which origin the worker must allow, or OK with the connected channels). Checked in headless Chromium (the sandbox has no network, so only the failure messages were seen; the OK path is untested live).
 - Interface: ULTRON, KHONSHU and VISION side columns were mostly empty boxes. Added clickable "Start with / Ask the council / Try asking" cards that put a starter sentence in the chat box, and calmer dashed empty states. JARVIS and FRIDAY screens unchanged. Cache v101.
