@@ -1,11 +1,10 @@
-// Free Spotify controls for the JARVIS browser UI.
-// Uses the local desktop agent's fixed Windows media-key allowlist; it does not use Spotify's API.
+// Spotify's official embeddable player for the browser-based JARVIS dashboard.
+// No Web API, OAuth, Premium upgrade, Desktop Agent or companion extension is required.
 (function (root) {
   "use strict";
-  var J = root.J = root.J || {};
   var $ = function (id) { return document.getElementById(id); };
-  var token = function () { return String(store.get("jarvis.agentToken", "") || "").trim(); };
-  var base = function () { return String(store.get("jarvis.agentBase", "") || "").trim() || J.hands.DEFAULT_BASE; };
+  var panel = $("spotifyPanel");
+  if (!panel) return;
 
   function feedback(message, bad) {
     var out = $("spotifyFeedback");
@@ -13,62 +12,61 @@
     out.textContent = message;
     out.dataset.state = bad ? "error" : "ok";
   }
-  function setStatus(text, ready) {
-    var el = $("spotifyStatus");
-    if (!el) return;
-    el.textContent = text;
-    el.dataset.state = ready ? "ready" : "off";
+  function openSpotify(url) {
+    window.open(url, "_blank", "noopener,noreferrer");
   }
-  async function check() {
-    if (!token()) {
-      setStatus("ADD DESKTOP AGENT TOKEN", false);
-      feedback("Open JARVIS Settings and add the Desktop agent token. Start desktop-agent/agent.py first.", true);
-      return false;
+  function spotifyEmbedUrl(raw) {
+    var value = String(raw || "").trim();
+    var match = value.match(/^spotify:(playlist|album|track|artist|show|episode):([A-Za-z0-9]+)$/);
+    if (match) return "https://open.spotify.com/embed/" + match[1] + "/" + match[2] + "?utm_source=generator";
+    var parsed;
+    try { parsed = new URL(value); } catch (_) { throw new Error("Paste a valid Spotify share link."); }
+    if (parsed.protocol !== "https:" || !/^(open\.)?spotify\.com$/i.test(parsed.hostname)) {
+      throw new Error("Use a link copied from open.spotify.com.");
     }
-    try {
-      var status = await J.hands.status(base(), token());
-      var supported = (status.capabilities || []).indexOf("media.control") >= 0;
-      setStatus(supported ? "DESKTOP AGENT READY" : "UPDATE DESKTOP AGENT", supported);
-      if (!supported) feedback("Your desktop agent is older. Update desktop-agent/agent.py from the Spotify controls branch and restart it.", true);
-      else feedback("Ready. Start Spotify playback in Chrome once, then use these controls.");
-      return supported;
-    } catch (e) {
-      setStatus("AGENT OFFLINE", false);
-      feedback(e.message, true);
-      return false;
+    var parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts[0] === "intl-en" || parts[0] === "intl-in" || /^intl-[a-z]{2}$/i.test(parts[0])) parts.shift();
+    var allowed = ["playlist", "album", "track", "artist", "show", "episode"];
+    if (parts.length < 2 || allowed.indexOf(parts[0]) < 0 || !/^[A-Za-z0-9]+$/.test(parts[1])) {
+      throw new Error("That link type cannot be embedded. Try a playlist, album, track, artist, show or episode link.");
     }
+    return "https://open.spotify.com/embed/" + parts[0] + "/" + parts[1] + "?utm_source=generator";
   }
-  async function control(action, button) {
-    if (button) button.disabled = true;
-    try {
-      if (!token()) throw new Error("Add the Desktop agent token in JARVIS Settings first.");
-      await J.hands.mediaControl(base(), token(), action);
-      feedback(({play_pause:"Sent play/pause",next:"Skipped to next track",previous:"Went to previous track",volume_up:"System volume up",volume_down:"System volume down",mute:"Toggled system mute"})[action] || "Media command sent.");
-    } catch (e) {
-      feedback(e.message, true);
-    } finally {
-      if (button) button.disabled = false;
-    }
+  function loadEmbed(raw) {
+    var url = spotifyEmbedUrl(raw);
+    var frame = $("spotifyEmbed");
+    frame.src = url;
+    frame.hidden = false;
+    $("spotifyEmbedEmpty").hidden = true;
+    $("spotifyStatus").textContent = "PLAYER LOADED";
+    $("spotifyStatus").dataset.state = "ready";
+    feedback("Spotify player loaded. Press Play in the embedded player; playback and account availability are controlled by Spotify.");
   }
-  var panel = $("spotifyPanel");
-  if (panel) {
-    panel.querySelectorAll("[data-spotify-open]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        window.open(button.dataset.spotifyOpen, "_blank", "noopener");
-      });
-    });
-    panel.querySelectorAll("[data-spotify-action]").forEach(function (button) {
-      button.addEventListener("click", function () { control(button.dataset.spotifyAction, button); });
-    });
-    $("spotifySearchForm").addEventListener("submit", function (event) {
-      event.preventDefault();
-      var q = $("spotifySearch").value.trim();
-      if (!q) { feedback("Type a song, artist or playlist to search.", true); return; }
-      window.open("https://open.spotify.com/search/" + encodeURIComponent(q), "_blank", "noopener");
-      feedback("Opened Spotify search. Choose a playlist there to start it; Next/Previous will then follow that playlist.");
-    });
-    // This script loads before app-config.js; wait for its shared storage binding.
-    (function boot() { try { void store; check(); } catch (e) { setTimeout(boot, 50); } })();
-  }
-  J.spotifyBrowser = { check: check, control: control };
+
+  panel.querySelectorAll("[data-spotify-open]").forEach(function (button) {
+    button.addEventListener("click", function () { openSpotify(button.dataset.spotifyOpen); });
+  });
+  $("spotifySearchForm").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var query = $("spotifySearch").value.trim();
+    if (!query) { feedback("Type something to search on Spotify.", true); return; }
+    openSpotify("https://open.spotify.com/search/" + encodeURIComponent(query));
+    feedback("Spotify search opened in a new tab. Copy a playlist, album or track link and paste it here to load the player.");
+  });
+  $("spotifyLinkForm").addEventListener("submit", function (event) {
+    event.preventDefault();
+    try { loadEmbed($("spotifyLink").value); }
+    catch (error) { feedback(error.message || "Could not load that Spotify link.", true); }
+  });
+  $("spotifyLink").addEventListener("paste", function () {
+    window.setTimeout(function () {
+      var value = $("spotifyLink").value.trim();
+      if (/^https:\/\/open\.spotify\.com\//i.test(value)) {
+        try { loadEmbed(value); } catch (_) {}
+      }
+    }, 0);
+  });
+
+  root.J = root.J || {};
+  root.J.spotifyBrowser = { load: loadEmbed };
 })(typeof window !== "undefined" ? window : globalThis);
