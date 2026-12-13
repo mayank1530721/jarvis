@@ -182,6 +182,38 @@ def do_put(root, rel, url, content_type):
     return {"ok": True, "bytes": size, "status": status, "contentType": content_type}
 
 
+MEDIA_KEYS = {
+    "play_pause": 0xB3,  # VK_MEDIA_PLAY_PAUSE
+    "next": 0xB0,        # VK_MEDIA_NEXT_TRACK
+    "previous": 0xB1,    # VK_MEDIA_PREV_TRACK
+    "volume_up": 0xAF,  # VK_VOLUME_UP
+    "volume_down": 0xAE,# VK_VOLUME_DOWN
+    "mute": 0xAD,       # VK_VOLUME_MUTE
+}
+
+
+def media_key_for_action(action):
+    """Return the Windows media virtual-key code for an allowlisted action."""
+    return MEDIA_KEYS.get(action)
+
+
+def do_media_control(action):
+    """Send one allowlisted system media key; no arbitrary keyboard input is accepted."""
+    key = media_key_for_action(action)
+    if key is None:
+        raise ApiError(400, "Unsupported media action.")
+    if os.name != "nt":
+        raise ApiError(501, "Spotify browser media keys are currently supported on Windows only.")
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.keybd_event(key, 0, 0, 0)
+        user32.keybd_event(key, 0, 0x0002, 0)
+    except Exception as e:
+        raise ApiError(500, "Could not send the Windows media key: %s" % e)
+    return {"ok": True, "action": action}
+
+
 def do_run(root, command, cwd_rel="", timeout=None):
     if not isinstance(command, str) or not command.strip():
         raise ApiError(400, "Give a command.")
@@ -284,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {
                 "ok": True, "service": "JARVIS Desktop Agent", "version": VERSION,
                 "uptime_seconds": round(time.time() - self.server.started),
-                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "run"],
+                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "run", "media.control"],
                 "execution_enabled": True, "workspace": self.server.root
             })
             return
