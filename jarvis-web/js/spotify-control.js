@@ -61,7 +61,7 @@
       if (!q) { feedback("Type a song, artist or playlist to search.", true); return; }
       window.open("https://open.spotify.com/search/" + encodeURIComponent(q), "_blank", "noopener");
     });
-    check();
+    // This script loads before app-config.js; wait for its shared storage binding.\n    (function boot() { try { void store; check(); } catch (e) { setTimeout(boot, 50); } })();
   }
   J.spotifyBrowser = { check: check, control: control };
 })(typeof window !== "undefined" ? window : globalThis);
