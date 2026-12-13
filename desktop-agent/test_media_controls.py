@@ -1,4 +1,4 @@
-"""Tests for the allowlisted Spotify/Windows media-key mapping."""
+"""Tests for the allowlisted Spotify/Windows media-key mapping. Run with python desktop-agent/test_media_controls.py."""
 import importlib.util
 import os
 import unittest
