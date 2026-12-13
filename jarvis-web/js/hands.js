@@ -90,7 +90,6 @@
     clipSearch: function (base, token, query, cc, n) { return call(base, token, "/clip/search", { query: query, cc: !!cc, n: n || 8 }); },
     clipFetch: function (base, token, url) { return call(base, token, "/clip/fetch", { url: url }); },
     clipCut: function (base, token, source, segments, vertical) { return call(base, token, "/clip/cut", { source: source, segments: segments, vertical: !!vertical }); },
-    mediaControl: function (base, token, action) { return call(base, token, "/media/control", { action: action }); },
     run: function (base, token, command, cwd, timeout) { return call(base, token, "/run", { command: command, cwd: cwd || "", timeout: timeout || 60 }); }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
