@@ -64,7 +64,7 @@
     var data = load(), q = String(idOrTitle || "").toLowerCase(), n = data.events.length;
     var hit = data.events.filter(function (e) { return e.id === idOrTitle; }); if (!hit.length) hit = data.events.filter(function (e) { return e.title.toLowerCase() === q; }); if (!hit.length && q.length > 2) hit = data.events.filter(function (e) { return e.title.toLowerCase().indexOf(q) >= 0; });
     if (hit.length > 1) { var up = hit.filter(function (e) { return occurrences(e, Date.now(), Date.now() + 365 * DAY).length; }); if (up.length) hit = [up.sort(function (a, b) { return a.start - b.start; })[0]]; }
-    if (!hit.length) return null; var gone = hit[0]; data.events = data.events.filter(function (e) { return e.id !== gone.id; }); save(data); return data.events.length < n ? gone : null;
+    if (!hit.length) return null; var gone = hit[0]; data.events = data.events.filter(function (e) { return e.id !== gone.id; }); save(data); if (J.calendar && J.calendar.onRemove) J.calendar.onRemove("event", gone); return data.events.length < n ? gone : null;
   }
   function between(from, to) {
     var out = []; load().events.forEach(function (e) { occurrences(e, from, to).forEach(function (s) { out.push({ ev: e, start: s, end: s + Math.max(0, (e.end || e.start) - e.start) }); }); });
@@ -82,7 +82,7 @@
   function removeAlarm(idOrLabel) {
     var data = load(), q = String(idOrLabel || "").toLowerCase(), hit = data.alarms.filter(function (a) { return a.id === idOrLabel; });
     if (!hit.length) hit = data.alarms.filter(function (a) { return a.label.toLowerCase() === q; }); if (!hit.length && q) hit = data.alarms.filter(function (a) { return a.label.toLowerCase().indexOf(q) >= 0; }); if (!hit.length) return null;
-    data.alarms = data.alarms.filter(function (a) { return a.id !== hit[0].id; }); save(data); return hit[0];
+    data.alarms = data.alarms.filter(function (a) { return a.id !== hit[0].id; }); save(data); if (J.calendar && J.calendar.onRemove) J.calendar.onRemove("alarm", hit[0]); return hit[0];
   }
   function setAlarmEnabled(id, on) { var data = load(); data.alarms.forEach(function (a) { if (a.id === id) a.enabled = !!on; }); save(data); }
   // The next time this alarm rings after `after`, or 0 when it never will again.
@@ -147,6 +147,23 @@
     return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(e.title) + "&dates=" + f(e.start) + "/" + f(e.end || e.start + 60 * MIN) + (e.notes ? "&details=" + encodeURIComponent(e.notes) : "") + (e.location ? "&location=" + encodeURIComponent(e.location) : "") + (e.repeat === "daily" ? "&recur=RRULE:FREQ=DAILY" : e.repeat === "weekly" ? "&recur=RRULE:FREQ=WEEKLY" : e.repeat === "monthly" ? "&recur=RRULE:FREQ=MONTHLY" : "");
   }
   function fmt(ms, withDate) { var d = new Date(ms), h = d.getHours(), t = (h % 12 || 12) + ":" + pad(d.getMinutes()) + (h < 12 ? " am" : " pm"); return withDate === false ? t : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + ", " + t; }
-  J.calendar = { load: load, parseWhen: parseWhen, addEvent: addEvent, removeEvent: removeEvent, between: between, upcoming: upcoming, occurrences: occurrences, addAlarm: addAlarm, removeAlarm: removeAlarm, setAlarmEnabled: setAlarmEnabled, nextRing: nextRing, due: due, snooze: snooze, toIcs: toIcs, parseIcs: parseIcs, importIcs: importIcs, googleLink: googleLink, fmt: fmt, startOfDay: startOfDay };
+  // Google Calendar bodies. An event or alarm pushed there rings on the phone and in the laptop's own calendar app even when Jarvis is closed.
+  function iso(ms) { return new Date(ms).toISOString(); }
+  var BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+  function toGoogle(kind, o, tz, now) {
+    tz = tz || "Asia/Calcutta";
+    if (kind === "event") {
+      var b = { summary: o.title, description: o.notes || "", start: { dateTime: iso(o.start), timeZone: tz }, end: { dateTime: iso(o.end || o.start + 3600000), timeZone: tz }, reminders: { useDefault: false, overrides: (o.remind && o.remind.length ? o.remind : [10]).map(function (m) { return { method: "popup", minutes: m }; }) } };
+      if (o.location) b.location = o.location;
+      var r = { daily: "RRULE:FREQ=DAILY", weekly: "RRULE:FREQ=WEEKLY", monthly: "RRULE:FREQ=MONTHLY", weekdays: "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" }[o.repeat]; if (r) b.recurrence = [r];
+      return b;
+    }
+    var at = nextRing(o, now == null ? Date.now() : now); if (!at) return null;
+    var a = { summary: "\u23F0 " + o.label, start: { dateTime: iso(at), timeZone: tz }, end: { dateTime: iso(at + 15 * 60000), timeZone: tz }, reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 0 }] } };
+    if (o.repeat) a.recurrence = ["RRULE:FREQ=WEEKLY;BYDAY=" + ((o.days && o.days.length ? o.days : [0, 1, 2, 3, 4, 5, 6]).map(function (d) { return BYDAY[d]; }).join(","))];
+    return a;
+  }
+  function setGid(kind, id, gid) { var d = load(), l = kind === "event" ? d.events : d.alarms; l.forEach(function (x) { if (x.id === id) x.gid = gid || ""; }); save(d); }
+  J.calendar = { toGoogle: toGoogle, setGid: setGid, load: load, parseWhen: parseWhen, addEvent: addEvent, removeEvent: removeEvent, between: between, upcoming: upcoming, occurrences: occurrences, addAlarm: addAlarm, removeAlarm: removeAlarm, setAlarmEnabled: setAlarmEnabled, nextRing: nextRing, due: due, snooze: snooze, toIcs: toIcs, parseIcs: parseIcs, importIcs: importIcs, googleLink: googleLink, fmt: fmt, startOfDay: startOfDay };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

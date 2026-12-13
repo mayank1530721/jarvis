@@ -15,7 +15,7 @@
     if (!force && gToken && Date.now() < gExp - 60000) return gToken;
     await loadGis();
     return new Promise((res, rej) => {
-      const tc = google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly", callback: r => {
+      const tc = google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events", callback: r => {
         if (r.error) return rej(new Error(r.error === "popup_closed_by_user" ? "The Google window was closed." : "Google said: " + r.error + (r.error_description ? " (" + r.error_description + ")" : "")));
         gToken = r.access_token; gExp = Date.now() + (Number(r.expires_in) || 3000) * 1000; res(gToken);
       }, error_callback: e => rej(new Error("Google sign-in did not open: " + (e && e.type || "blocked") + ". Allow pop-ups for this page.")) });

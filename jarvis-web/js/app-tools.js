@@ -573,16 +573,16 @@
     calendar_add: ({ title, when, remind_minutes, repeat }) => {
       const w = J.calendar.parseWhen(when || "", Date.now()); const at = w && (w.at || w);
       if (!at) return "I could not read that time. Ask the user for a clearer day and time.";
-      const e = J.calendar.addEvent({ title, start: at, remind: [remind_minutes == null ? 10 : remind_minutes], repeat }); logActivity("Calendar: " + e.title, S.acting || S.agent);
+      const e = J.calendar.addEvent({ title, start: at, remind: [remind_minutes == null ? 10 : remind_minutes], repeat }); logActivity("Calendar: " + e.title, S.acting || S.agent); J.gcalAuto && J.gcalAuto("event", e);
       return "Added '" + e.title + "' for " + J.calendar.fmt(e.start, true) + ".";
     },
-    calendar_list: ({ days }) => { const u = J.calendar.upcoming(Date.now(), days || 7); return u.length ? u.slice(0, 20).map(o => J.calendar.fmt(o.start, true) + " " + o.title).join("\n") : "Nothing on the calendar."; },
+    calendar_list: ({ days }) => { const u = J.calendar.upcoming(Date.now(), days || 7); const g = (J.gcalCache ? J.gcalCache() : []).filter(x => x.start > Date.now() && x.start < Date.now() + (days || 7) * 86400000).map(x => J.calendar.fmt(x.start, true) + " " + x.title + " (Google)"); const all = u.slice(0, 20).map(o => J.calendar.fmt(o.start, true) + " " + o.title).concat(g); return all.length ? all.join("\n") : "Nothing on the calendar."; },
     calendar_remove: ({ title }) => J.calendar.removeEvent(title) ? "Removed." : "No event matched that.",
     alarm_set: ({ label, time, when, repeat }) => {
       let a;
       if (time && repeat !== "once") a = J.calendar.addAlarm({ time, label, days: repeat === "weekdays" ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6] });
       else { const w = J.calendar.parseWhen(when || time || "", Date.now()); const at = w && (w.at || w); if (!at) return "I could not read that time."; a = J.calendar.addAlarm({ at, label }); }
-      logActivity("Alarm set: " + a.label, S.acting || S.agent); return "Alarm '" + a.label + "' set for " + (a.time || J.calendar.fmt(a.at, true)) + ". It rings while Jarvis is open.";
+      logActivity("Alarm set: " + a.label, S.acting || S.agent); J.gcalAuto && J.gcalAuto("alarm", a); return "Alarm '" + a.label + "' set for " + (a.time || J.calendar.fmt(a.at, true)) + ". It rings while Jarvis is open.";
     },
     alarm_list: () => { const l = J.calendar.load().alarms; return l.length ? l.map(a => (a.time || J.calendar.fmt(a.at, true)) + " " + a.label + (a.enabled ? "" : " (off)")).join("\n") : "No alarms."; },
     alarm_cancel: ({ label }) => J.calendar.removeAlarm(label) ? "Alarm removed." : "No alarm matched that.",
