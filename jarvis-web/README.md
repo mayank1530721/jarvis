@@ -29,6 +29,11 @@ It is a small ecosystem: **JARVIS** is the command centre, and specialist agents
 - Chat with streamed replies, voice in (Mic button) and voice out, long-term memory ("remember that..."), and tools: time, open a website, search Google, timers.
 - Each agent's voice and personality can be changed in Settings.
 
+
+## Spotify inside JARVIS
+
+The JARVIS dashboard uses Spotify's official embedded player. It works directly in the browser: no Desktop Agent, Chrome extension, Spotify Web API key, OAuth app, or Premium upgrade is needed. In the Spotify panel, search to open Spotify Web in a new tab, copy a playlist/album/track share link, then paste it into the panel and press **Load**. Press Play in the embedded player. Spotify controls account eligibility, ads, and playback availability; some content or playback actions may require signing in to Spotify in a separate tab. The embed is sandboxed by Spotify, so JARVIS cannot read your private library or current-track metadata or provide its own next/previous controls.
+
 ## Use it
 1. Get a free Gemini key at aistudio.google.com (or use any OpenAI-compatible provider).
 2. Open the page, click Settings, paste the key, Save.
