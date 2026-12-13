@@ -64,7 +64,8 @@
       event.preventDefault();
       var q = $("spotifySearch").value.trim();
       if (!q) { feedback("Type a song, artist or playlist to search.", true); return; }
-      window.open("https://open.spotify.com/search/" + encodeURIComponent(q), "_blank", "noopener");\n      feedback("Opened Spotify search. Choose a playlist there to start it; Next/Previous will then follow that playlist.");
+      window.open("https://open.spotify.com/search/" + encodeURIComponent(q), "_blank", "noopener");
+      feedback("Opened Spotify search. Choose a playlist there to start it; Next/Previous will then follow that playlist.");
     });
     // This script loads before app-config.js; wait for its shared storage binding.
     (function boot() { try { void store; check(); } catch (e) { setTimeout(boot, 50); } })();
