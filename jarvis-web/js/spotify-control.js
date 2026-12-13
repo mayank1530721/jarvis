@@ -52,6 +52,11 @@
   }
   var panel = $("spotifyPanel");
   if (panel) {
+    panel.querySelectorAll("[data-spotify-open]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        window.open(button.dataset.spotifyOpen, "_blank", "noopener");
+      });
+    });
     panel.querySelectorAll("[data-spotify-action]").forEach(function (button) {
       button.addEventListener("click", function () { control(button.dataset.spotifyAction, button); });
     });
@@ -59,7 +64,7 @@
       event.preventDefault();
       var q = $("spotifySearch").value.trim();
       if (!q) { feedback("Type a song, artist or playlist to search.", true); return; }
-      window.open("https://open.spotify.com/search/" + encodeURIComponent(q), "_blank", "noopener");
+      window.open("https://open.spotify.com/search/" + encodeURIComponent(q), "_blank", "noopener");\n      feedback("Opened Spotify search. Choose a playlist there to start it; Next/Previous will then follow that playlist.");
     });
     // This script loads before app-config.js; wait for its shared storage binding.
     (function boot() { try { void store; check(); } catch (e) { setTimeout(boot, 50); } })();
