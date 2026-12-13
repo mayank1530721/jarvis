@@ -35,23 +35,38 @@
   <!-- JARVIS workspace: command centre -->
   <aside class="col left" data-only="jarvis">
     <section class="panel"><div class="ph">Quick actions</div><div class="quick" data-render="quick"></div></section>\n    <section class="panel spotify-panel" id="spotifyPanel">
-      <div class="ph spotify-head"><span>Spotify</span><span class="spotify-status" id="spotifyStatus">DESKTOP AGENT NEEDED</span></div>
+      <div class="spotify-brand-row">
+        <div class="spotify-mark" aria-hidden="true">♫</div>
+        <div class="spotify-brand-copy"><div class="spotify-kicker">CONNECTED MUSIC</div><div class="spotify-brand-name">Spotify</div></div>
+        <span class="spotify-status" id="spotifyStatus">CONNECTING…</span>
+      </div>
+      <div class="spotify-library-actions">
+        <button type="button" class="spotify-library-primary" data-spotify-open="https://open.spotify.com/collection">Your Library <span>↗</span></button>
+        <button type="button" data-spotify-open="https://open.spotify.com/collection/playlists">Playlists <span>↗</span></button>
+      </div>
       <form class="spotify-search" id="spotifySearchForm" autocomplete="off">
-        <input id="spotifySearch" type="search" maxlength="120" placeholder="Search songs, artists or playlists" aria-label="Search Spotify">
+        <span class="spotify-search-icon" aria-hidden="true">⌕</span>
+        <input id="spotifySearch" type="search" maxlength="120" placeholder="Find a song, artist or playlist…" aria-label="Search Spotify">
         <button type="submit">Search</button>
       </form>
+      <div class="spotify-player-row">
+        <div class="spotify-art" aria-hidden="true">♫</div>
+        <div class="spotify-track-copy"><b>Spotify in Chrome</b><small>Start a playlist to enable continuous playback</small></div>
+        <span class="spotify-live-dot" aria-hidden="true"></span>
+      </div>
       <div class="spotify-controls">
-        <button type="button" data-spotify-action="previous" title="Previous track" aria-label="Previous track">◀|</button>
-        <button type="button" class="spotify-play" data-spotify-action="play_pause" title="Play or pause" aria-label="Play or pause">▶ / Ⅱ</button>
-        <button type="button" data-spotify-action="next" title="Next track" aria-label="Next track">|▶</button>
+        <button type="button" data-spotify-action="previous" title="Previous track" aria-label="Previous track">⏮</button>
+        <button type="button" class="spotify-play" data-spotify-action="play_pause" title="Play or pause" aria-label="Play or pause">▶</button>
+        <button type="button" data-spotify-action="next" title="Next track" aria-label="Next track">⏭</button>
       </div>
-      <div class="spotify-volume">
-        <button type="button" data-spotify-action="volume_down" aria-label="Volume down">−</button>
-        <span>System volume</span>
-        <button type="button" data-spotify-action="volume_up" aria-label="Volume up">+</button>
-        <button type="button" data-spotify-action="mute" aria-label="Mute system volume">Mute</button>
+      <div class="spotify-bottom-row">
+        <span>WINDOWS MEDIA SESSION</span>
+        <div class="spotify-volume">
+          <button type="button" data-spotify-action="volume_down" aria-label="Volume down">−</button>
+          <button type="button" data-spotify-action="mute" aria-label="Mute system volume">◖</button>
+          <button type="button" data-spotify-action="volume_up" aria-label="Volume up">+</button>
+        </div>
       </div>
-      <small class="spotify-note">Free browser controls · Uses Windows media keys. Start Spotify playback once so Chrome registers its media session.</small>
       <small class="spotify-feedback" id="spotifyFeedback" aria-live="polite"></small>
     </section>
 
