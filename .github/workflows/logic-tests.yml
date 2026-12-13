@@ -52,4 +52,5 @@ jobs:
           python tests/test_publisher.py
           python tests/test_agent.py
           python tests/test_clipper.py
-          python desktop-agent/test_clipper.py\n          python desktop-agent/test_media_controls.py
+          python desktop-agent/test_clipper.py
+          python desktop-agent/test_media_controls.py
