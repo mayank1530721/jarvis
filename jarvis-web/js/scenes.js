@@ -6,7 +6,7 @@
   var BG_ALT = { street: ["city", "shop", "rooftop"], room: ["shop", "lobby", "night"], forest: ["cave", "beach", "street"], school: ["street", "arena", "lobby"], city: ["rooftop", "street", "shop"], night: ["rooftop", "space", "cave"], beach: ["forest", "street", "rooftop"], haunted: ["cave", "night", "room"], shop: ["street", "room", "city"], arena: ["lobby", "city", "space"], rooftop: ["city", "night", "arena"], lobby: ["arena", "space", "room"], cave: ["forest", "haunted", "night"], space: ["lobby", "night", "arena"] };
   var ACTS = ["stand", "talk", "walk", "run", "wave", "scared", "sad", "happy", "fall", "hold_up", "point", "sleep", "sneak", "jump_scare", "look_around", "shrug", "laugh", "angry", "think", "dance", "facepalm"];
   var CAMS = ["push_in", "zoom_in", "zoom_out", "shake", "still", "orbit", "pan_left", "pan_right", "over_shoulder", "wide"];
-  var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket", "tire", "balloon", "shoe", "car", "plane", "gun", "dagger", "shield", "map", "flashlight", "backpack"];
+  var PROPS = ["none", "cat", "dog", "phone", "cup", "key", "box", "heart", "ghost", "coin", "apple", "egg", "glow_egg", "eye", "door", "note", "clock", "lamp", "gift", "rat", "bird", "money_bag", "coin_stack", "trophy", "chat", "screen", "portal", "sword", "necro_sword", "crown", "bomb", "gem", "fire", "star", "question", "exclaim", "rocket", "tire", "balloon", "shoe", "car", "plane", "gun", "dagger", "shield", "map", "flashlight", "backpack"];
   var COLORS = { red: "#e5484d", blue: "#3b82f6", green: "#2fb36d", yellow: "#f5c518", purple: "#8b5cf6", orange: "#f97316", pink: "#ec4899", black: "#2b2b33", white: "#f4f4f4", lavender: "#c9b6f2", mint: "#a8e6cf", peach: "#ffc2a2", babyblue: "#a5d8ff", cream: "#fff1d6", pastelpink: "#ffc2d9" };
   var POS = { left: 0.27, center: 0.5, right: 0.73 };
   // Scene effects drawn on top of any look (so they work for 3D, blocky and stickman): the world reacting, not just characters talking.
@@ -37,7 +37,7 @@
 
   function chars(list) {
     var out = [];
-    (Array.isArray(list) ? list : []).slice(0, 4).forEach(function (c, i) { out.push({ id: String(c && c.id || ("c" + (i + 1))).slice(0, 20), name: String(c && c.name || ("Hero " + (i + 1))).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny"], "none") }); });
+    (Array.isArray(list) ? list : []).slice(0, 4).forEach(function (c, i) { out.push({ id: String(c && c.id || ("c" + (i + 1))).slice(0, 20), name: String(c && c.name || ("Hero " + (i + 1))).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny", "kai", "bandit"], "none") }); });
     return out.length ? out : [{ id: "c1", name: "Hero", color: "blue", accessory: "none" }];
   }
   // Cleans whatever the model returned into scenes that can always be drawn.
@@ -45,7 +45,7 @@
     if (!j || !Array.isArray(j.scenes)) return null;
     var chars = {}, list = [];
     (Array.isArray(j.characters) ? j.characters : []).slice(0, 4).forEach(function (c, i) {
-      var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny"], "none") }; list.push(chars[id]);
+      var id = String(c && c.id || ("c" + (i + 1))).slice(0, 20); chars[id] = { id: id, name: String(c && c.name || id).slice(0, 24), color: pick(c && c.color, Object.keys(COLORS), ["blue", "red", "green", "purple"][i % 4]), accessory: pick(c && c.accessory, ["none", "hat", "glasses", "cap", "hair", "helmet", "pigtails", "longhair", "bunny", "kai", "bandit"], "none") }; list.push(chars[id]);
     });
     if (!list.length) { chars.c1 = { id: "c1", name: "Hero", color: "blue", accessory: "none" }; list.push(chars.c1); }
     var scenes = j.scenes.slice(0, 22).map(function (s, sceneIndex) {
@@ -271,7 +271,7 @@
     else { g.beginPath(); g.arc(cx, my - 6, r * 0.3, 0.25, 2.9); g.stroke(); }
   }
   function figure(g, o) {
-    var blocky = o.look === "blocky", s = o.s || 1.25, P = pose(o.act, o.t, o.p), col = COLORS[o.color] || COLORS.blue, skin = blocky ? "#f2c94c" : "#ffffff";
+    var blocky = o.look === "blocky", kai = o.accessory === "kai", bandit = o.accessory === "bandit", s = (o.s || 1.25) * (bandit ? 1.16 : 1), P = pose(o.act, o.t, o.p), col = COLORS[o.color] || COLORS.blue, skin = blocky ? "#f2c94c" : kai ? "#e9dccf" : bandit ? "#d5b394" : "#ffffff";
     var legL = 100, torso = 92, head = 40, armL = 78;
     g.save(); g.translate(o.x + P.dx, o.y + P.dy); g.scale(o.flip ? -s : s, s);
     if (P.rot) { g.translate(0, -8); g.rotate(P.rot * (o.flip ? -1 : 1)); g.translate(0, 8); }
@@ -281,11 +281,27 @@
     var lw = blocky ? 24 : 9, aw = blocky ? 20 : 8, ink = blocky ? col : "#1b1b1b";
     limb(g, -10, hipY, legL, P.lL, lw, blocky ? "#37507a" : ink, blocky); limb(g, 10, hipY, legL, P.lR, lw, blocky ? "#37507a" : ink, blocky);
     if (blocky) { box3d(g, -34, shY, 68, torso + 6, col); } else { g.strokeStyle = ink; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(0, shY); g.lineTo(0, hipY); g.stroke(); }
+    if (!blocky && kai) {   // worn brown cloak behind a faded charcoal tunic
+      g.fillStyle = "#5b3f27"; g.strokeStyle = "#1b1b1b"; g.lineWidth = 5; g.beginPath(); g.moveTo(-24, shY + 2); g.quadraticCurveTo(-52, hipY + 6, -34, hipY + 56); g.lineTo(34, hipY + 56); g.quadraticCurveTo(52, hipY + 6, 24, shY + 2); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#4b4b55"; g.beginPath(); g.moveTo(-19, shY + 4); g.lineTo(19, shY + 4); g.lineTo(22, hipY + 24); g.lineTo(-22, hipY + 24); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = "#2c2c33"; g.lineWidth = 3; g.beginPath(); g.moveTo(-8, hipY + 6); g.lineTo(2, hipY + 14); g.stroke();
+    } else if (!blocky && bandit) {   // dirty leather armour
+      g.fillStyle = "#3a2d24"; g.strokeStyle = "#1b1b1b"; g.lineWidth = 5; g.beginPath(); g.moveTo(-30, shY + 2); g.lineTo(30, shY + 2); g.lineTo(26, hipY + 20); g.lineTo(-26, hipY + 20); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = "#6a553f"; g.lineWidth = 3; g.beginPath(); g.moveTo(-26, shY + 26); g.lineTo(26, shY + 26); g.moveTo(-24, shY + 52); g.lineTo(24, shY + 52); g.stroke();
+    }
     limb(g, -(blocky ? 40 : 4), shY + 10, armL, P.aL, aw, blocky ? skin : ink, blocky); limb(g, (blocky ? 40 : 4), shY + 10, armL, P.aR, aw, blocky ? skin : ink, blocky);
     var hy = shY - head - (blocky ? 6 : 2);
     g.save(); g.translate(0, hy); g.rotate(P.tilt);
     if (blocky) { box3d(g, -head, -head, head * 2, head * 2, skin); face(g, 0, 0, head, P, true); }
     else { g.fillStyle = skin; g.strokeStyle = "#1b1b1b"; g.lineWidth = 8; g.beginPath(); g.arc(0, 0, head, 0, 6.3); g.fill(); g.stroke(); face(g, 0, 0, head, P, false); }
+    if (!blocky && kai) {   // messy black hair with uneven bangs, brown hood falling around the head
+      g.fillStyle = "#6b4a2e"; g.strokeStyle = "#1b1b1b"; g.lineWidth = 5; g.beginPath(); g.arc(0, -2, head * 1.28, Math.PI * 0.82, Math.PI * 2.18); g.arc(0, 4, head * 1.02, Math.PI * 2.1, Math.PI * 0.9, true); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#14141a"; g.beginPath(); g.moveTo(-head * 0.95, -head * 0.15); g.lineTo(-head * 0.7, -head * 0.55); g.lineTo(-head * 0.5, -head * 0.25); g.lineTo(-head * 0.3, -head * 0.62); g.lineTo(-head * 0.05, -head * 0.2); g.lineTo(head * 0.2, -head * 0.6); g.lineTo(head * 0.45, -head * 0.22); g.lineTo(head * 0.72, -head * 0.5); g.lineTo(head * 0.95, -head * 0.1); g.arc(0, 0, head * 0.99, -0.1, Math.PI + 0.1, true); g.closePath(); g.fill();
+      g.fillStyle = "rgba(60,60,70,.35)"; g.beginPath(); g.ellipse(-head * 0.3, head * 0.05, head * 0.2, head * 0.08, 0, 0, 6.3); g.ellipse(head * 0.3, head * 0.05, head * 0.2, head * 0.08, 0, 0, 6.3); g.fill();   // tired shadows under the eyes
+    } else if (!blocky && bandit) {   // scar and a cruel brow
+      g.strokeStyle = "#8f2d2d"; g.lineWidth = 5; g.beginPath(); g.moveTo(head * 0.15, -head * 0.62); g.lineTo(head * 0.5, head * 0.18); g.stroke(); g.strokeStyle = "#1b1b1b"; g.lineWidth = 3; for (var sc = 0; sc < 3; sc++) { g.beginPath(); g.moveTo(head * (0.2 + sc * 0.1) - 6, -head * (0.45 - sc * 0.3)); g.lineTo(head * (0.2 + sc * 0.1) + 6, -head * (0.45 - sc * 0.3) + 4); g.stroke(); }
+      g.fillStyle = "#2a2018"; g.beginPath(); g.arc(0, -head * 0.12, head * 1.01, Math.PI * 1.08, Math.PI * 1.92); g.closePath(); g.fill();
+    }
     if (o.accessory === "hat") { g.fillStyle = "#3b2a1a"; g.fillRect(-head - 12, -head - 4, head * 2 + 24, 10); g.fillRect(-head * 0.6, -head - 44, head * 1.2, 42); }
     else if (o.accessory === "cap") { g.fillStyle = col; g.beginPath(); g.arc(0, -head * 0.3, head * 1.02, 3.2, 6.2); g.fill(); g.fillRect(0, -head * 0.5, head * 1.5, 10); }
     else if (o.accessory === "glasses") { g.strokeStyle = "#1b1b1b"; g.lineWidth = 4; g.strokeRect(-head * 0.7, -head * 0.3, head * 0.55, head * 0.4); g.strokeRect(head * 0.15, -head * 0.3, head * 0.55, head * 0.4); }
@@ -332,6 +348,15 @@
     else if (name === "chat") { g.translate(0, -120 + Math.sin(t * 2) * 6); g.fillStyle = "#ffffff"; g.strokeStyle = ink; g.lineWidth = 5; rr(g, -70, -44, 140, 80, 22); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-30, 36); g.lineTo(-44, 62); g.lineTo(-8, 36); g.fill(); g.fillStyle = ink; for (var dt = 0; dt < 3; dt++) { g.beginPath(); g.arc(-28 + dt * 28, -4 - Math.max(0, Math.sin(t * 6 - dt)) * 10, 8, 0, 6.3); g.fill(); } }
     else if (name === "screen") { g.fillStyle = "#222"; g.strokeStyle = ink; g.lineWidth = 5; rr(g, -64, -120, 128, 90, 8); g.fill(); g.fillStyle = (Math.floor(t * 3) % 2) ? "#ff3b3b" : "#7dffb0"; g.font = "bold 22px monospace"; g.textAlign = "center"; g.fillText((Math.floor(t * 3) % 2) ? "ERROR" : "OK", 0, -68); g.fillStyle = "#555"; g.fillRect(-8, -30, 16, 24); g.fillRect(-36, -8, 72, 8); g.fillStyle = "rgba(125,255,176,.25)"; g.fillRect(-56, -112 + ((t * 40) % 70), 112, 6); }
     else if (name === "portal") { var rot = t * 2; for (var pr = 0; pr < 4; pr++) { g.strokeStyle = ["#7c3aed", "#38bdf8", "#c084fc", "#22d3ee"][pr]; g.lineWidth = 12 - pr * 2; g.globalAlpha = 0.9; g.beginPath(); g.ellipse(0, -90, 58 - pr * 9, 96 - pr * 14, 0, rot + pr, rot + pr + 4.2); g.stroke(); } g.globalAlpha = 1; var pg = g.createRadialGradient(0, -90, 8, 0, -90, 80); pg.addColorStop(0, "rgba(180,120,255,.55)"); pg.addColorStop(1, "rgba(180,120,255,0)"); g.fillStyle = pg; g.fillRect(-90, -190, 180, 200); }
+    else if (name === "necro_sword") {   // Ironvale: ancient black blade, jagged edge, skull guard, faint purple glow
+      g.rotate(-0.35 + Math.sin(t * 2) * 0.05); var gl = 0.5 + 0.5 * Math.sin(t * 3);
+      g.save(); g.shadowColor = "rgba(150,70,255," + (0.5 + 0.4 * gl) + ")"; g.shadowBlur = 26;
+      g.fillStyle = "#17141c"; g.strokeStyle = "#8a4bff"; g.lineWidth = 3; g.beginPath(); g.moveTo(-9, -44); g.lineTo(-11, -96); g.lineTo(-7, -120); g.lineTo(-11, -150); g.lineTo(-3, -172); g.lineTo(2, -186); g.lineTo(9, -152); g.lineTo(6, -122); g.lineTo(11, -96); g.lineTo(9, -44); g.closePath(); g.fill(); g.stroke(); g.restore();
+      g.strokeStyle = "rgba(170,110,255," + (0.35 + 0.4 * gl) + ")"; g.lineWidth = 2; for (var q = 0; q < 4; q++) { g.beginPath(); g.moveTo(-4, -60 - q * 28); g.lineTo(3, -70 - q * 28); g.stroke(); }
+      g.fillStyle = "#2a2430"; g.strokeStyle = ink; g.lineWidth = 4; g.fillRect(-30, -50, 60, 10); g.strokeRect(-30, -50, 60, 10);   // guard
+      g.fillStyle = "#d9d4cf"; g.beginPath(); g.arc(0, -52, 12, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = "#17141c"; g.fillRect(-7, -56, 5, 6); g.fillRect(2, -56, 5, 6); g.fillRect(-2, -48, 4, 5);   // skull
+      g.fillStyle = "#14110f"; g.fillRect(-6, -40, 12, 40); g.strokeStyle = "#3a2f28"; g.lineWidth = 2; for (var w = 0; w < 5; w++) { g.beginPath(); g.moveTo(-6, -36 + w * 8); g.lineTo(6, -30 + w * 8); g.stroke(); }
+    }
     else if (name === "sword") { g.rotate(-0.35 + Math.sin(t * 2) * 0.05); g.fillStyle = "#dfe6ef"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.moveTo(-8, -40); g.lineTo(-8, -150); g.lineTo(0, -168); g.lineTo(8, -150); g.lineTo(8, -40); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#b8860b"; g.fillRect(-28, -44, 56, 10); g.fillStyle = "#6b4a2b"; g.fillRect(-6, -34, 12, 34); }
     else if (name === "crown") { g.translate(0, Math.sin(t * 3) * 5); g.fillStyle = "#ffd23f"; g.strokeStyle = "#b8860b"; g.lineWidth = 5; g.beginPath(); g.moveTo(-40, -20); g.lineTo(-46, -76); g.lineTo(-20, -48); g.lineTo(0, -86); g.lineTo(20, -48); g.lineTo(46, -76); g.lineTo(40, -20); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#e5484d"; g.beginPath(); g.arc(0, -36, 7, 0, 6.3); g.fill(); }
     else if (name === "bomb") { g.fillStyle = "#222"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.arc(0, -32, 32, 0, 6.3); g.fill(); g.stroke(); g.strokeStyle = "#b98a4e"; g.lineWidth = 6; g.beginPath(); g.moveTo(14, -58); g.quadraticCurveTo(30, -80, 44, -74); g.stroke(); g.fillStyle = (Math.floor(t * 10) % 2) ? "#ffd23f" : "#ff7b00"; g.beginPath(); g.arc(46, -76, 8 + Math.sin(t * 30) * 3, 0, 6.3); g.fill(); g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.arc(-10, -44, 9, 0, 6.3); g.fill(); }
