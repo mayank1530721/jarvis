@@ -422,3 +422,5 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Follow-ups: leads.due/nudge/followedUp (nudge 2 days after pitch, last one 3 days later, then give up); Leads > Follow-ups panel with badge, WhatsApp/Email/Copy; tool leads_followups. Browser smoke passed.
 
 - UI polish: removed stray \n text on the left column, phone header (name, clock, 3-column buttons, no clipping), bigger dialog titles, even button rows, card hover, first-run card border.
+
+- Clock is now 12-hour (top clock, activity times, calendar world clocks).
