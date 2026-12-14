@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const js = f => path.join(__dirname, "..", "js", f);
 
-require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("variety.js")); require(js("calendar.js")); require(js("gmail.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
+require(js("util.js")); require(js("agents.js")); require(js("intent.js")); require(js("council.js")); require(js("uplika.js")); require(js("github.js")); require(js("hands.js")); require(js("research.js")); require(js("memory.js")); require(js("tasks.js")); require(js("mission.js")); require(js("rulebooks.js")); require(js("photos.js")); require(js("sitecheck.js")); require(js("outreach.js")); require(js("leads.js")); require(js("memo.js")); require(js("nfc.js")); require(js("scenes.js")); require(js("world3d.js")); require(js("daily.js")); require(js("music.js")); require(js("cloudrender.js")); require(js("shorts.js")); require(js("storyforge.js")); require(js("shotspec.js")); require(js("variety.js")); require(js("calendar.js")); require(js("gmail.js")); require(js("offer.js")); require(js("build.js")); require(js("cores.js")); require(js("vault.js")); require(js("voice.js")); require(js("model.js"));
 const J = globalThis.J;
 
 let passed = 0;
@@ -2080,6 +2080,27 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.notStrictEqual(J.leads.nudge(J.leads.get(id), 0), J.leads.nudge(J.leads.get(id), 1));
   J.leads.followedUp(id); assert.strictEqual(J.leads.due(at + 30 * D).length, 0, "stops after two nudges");
   J.leads.update(id, { status: "replied" }); assert.strictEqual(J.leads.due(at + 30 * D).length, 0);
+  J.store = old;
+}
+
+// workspace memory (memo.js)
+{
+  const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); } };
+  const h = []; for (let k = 0; k < 20; k++) { h.push({ role: "user", content: "Question " + k + " about the Moka cafe price 800" }); h.push({ role: "assistant", content: "Answer " + k }); }
+  assert.strictEqual(J.memo.shouldCompact(h), true);
+  assert.strictEqual(J.memo.shouldCompact(h.slice(0, 20)), false, "short chats are left alone");
+  const cut = J.memo.cutPoint(h); assert.strictEqual(h[cut].role, "user"); assert.ok(h.length - cut >= 14 && h.length - cut <= 17);
+  // a tool answer is never cut off from its call
+  const t2 = [{ role: "user", content: "a" }, { role: "assistant", content: "", tool_calls: [{ id: "1", function: { name: "x" } }] }, { role: "tool", tool_call_id: "1", content: "r" }, { role: "assistant", content: "done" }, { role: "user", content: "b" }];
+  assert.strictEqual(J.memo.cutPoint(t2, 2), 4);
+  const dg = J.memo.digest(h.slice(0, 6)); assert.match(dg, /USER: Question 0/); assert.match(dg, /ASSISTANT: Answer 1/);
+  assert.match(J.memo.extractive(h.slice(0, 4)), /Asked: Question 0.*Answer: Answer 0/);
+  assert.match(J.memo.mergePrompt("OLD NOTES", "NEW CHAT TEXT"), /OLD NOTES[\s\S]*NEW CHAT TEXT/);
+  assert.strictEqual(J.memo.prompt("friday"), "");
+  J.memo.set("friday", "FACTS\n- Moka cafe pays 800 for the card"); assert.match(J.memo.prompt("friday"), /WORKSPACE MEMORY[\s\S]*Moka/);
+  J.memo.archive("friday", [{ role: "user", content: "Blue Door cafe owner wants a demo on Friday" }, { role: "assistant", content: "Noted, demo Friday 5pm" }]);
+  const r = J.memo.recall("friday", "blue door demo", 3); assert.ok(r.length >= 1 && /Blue Door/.test(r.join(" ")));
+  assert.deepStrictEqual(J.memo.recall("vision", "blue door"), [], "each workspace keeps its own memory");
   J.store = old;
 }
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");

@@ -9,6 +9,14 @@
     s += "\n" + J.STYLE + "\nYou are being consulted by " + agent(fromId).name + ", another agent in the same ecosystem, on behalf of the user. Answer in your own voice and from your own specialty, in plain text and under 120 words. Be direct, and disagree if you disagree. You cannot use tools or consult anyone else here. Do not write a formal verdict block.";
     if (c.name) s += "\nThe user's name is " + c.name + ".";
     s += memoryBlock(id);
+    s += "\n\nYOUR JOB IN THIS APP: " + ({
+      jarvis: "Command centre. Daily questions, quick lookups, reminders, calendar, music, mail checks and planning. Hand real work to the specialist whose job it is.",
+      friday: "Sales desk. Cafe and local-business outreach: pitches, WhatsApp and email messages, follow-ups, replies and the leads list. The user's own job is reach and getting customers; building sites is a friend's work.",
+      vision: "Research. Find real businesses and facts on the web, check their websites and reviews, and rank who to approach first. Report only what you actually read.",
+      khonshu: "Video studio and plan reviewer. You run the Shorts studio (stories, scripts, series) and you stress-test any business idea or plan the user brings, honestly and with numbers.",
+      ultron: "Builder. Code, the desktop agent, files and fixing what is broken."
+    }[id] || "") + " Stay in this job; when something belongs to another workspace, say which one.";
+    if (!S.privateChat) s += J.memo.prompt(id);
     return s;
   }
   // How ULTRON works on code. This is what turns a model that just writes snippets into one that ships working changes.

@@ -147,7 +147,7 @@
     ["#", "General"],
     ["Calendar & alarms", () => showCalendar(), "wide"],
     ["Daily update", () => showBriefing(true)], ["History", () => showHistory()],
-    ["Undo last", () => undoLatest()]
+    ["Fresh start (this chat)", () => freshStart(), "wide"], ["Undo last", () => undoLatest()]
   ];
   function renderQuick() {
     document.querySelectorAll('[data-render="quick"]').forEach(box => {
