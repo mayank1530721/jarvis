@@ -284,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {
                 "ok": True, "service": "JARVIS Desktop Agent", "version": VERSION,
                 "uptime_seconds": round(time.time() - self.server.started),
-                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "run"],
+                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "run", "media.control"],
                 "execution_enabled": True, "workspace": self.server.root
             })
             return

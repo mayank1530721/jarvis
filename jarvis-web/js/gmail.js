@@ -41,6 +41,9 @@
   function sentToday(now) { var k = dayKey(now); return log().filter(function (x) { return x.day === k; }).length; }
   function canSend(now) { var n = sentToday(now); return { ok: n < CAP, sent: n, cap: CAP }; }
   function record(to, subject, now) { var l = log(); l.push({ day: dayKey(now), at: now == null ? Date.now() : now, to: to, subject: String(subject || "").slice(0, 120) }); J.store.set("jarvis.mailLog", l.slice(-300)); }
-  J.gmail = { CAP: CAP, validEmail: validEmail, emailsFrom: emailsFrom, waNumber: waNumber, waUrl: waUrl, withOptOut: withOptOut, composeUrl: composeUrl, raw: raw, sentToday: sentToday, canSend: canSend, record: record };
+  // Reply check: only mail FROM a lead's own address is looked at, and only the subject line and a short snippet are kept.
+  function replyQuery(email) { return "from:" + String(email).trim() + " newer_than:45d"; }
+  function snippetClean(t) { return String(t || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().slice(0, 160); }
+  J.gmail = { replyQuery: replyQuery, snippetClean: snippetClean, CAP: CAP, validEmail: validEmail, emailsFrom: emailsFrom, waNumber: waNumber, waUrl: waUrl, withOptOut: withOptOut, composeUrl: composeUrl, raw: raw, sentToday: sentToday, canSend: canSend, record: record };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
