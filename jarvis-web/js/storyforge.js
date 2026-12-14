@@ -80,7 +80,7 @@
   };
 
   SF.researchPrompt = function (topic, style) {
-    return "You are VISION, head of story intelligence. Build an evidence-led opportunity dossier for ORIGINAL Roblox animated Shorts and multi-episode series.\n" +
+    return "You are KHONSHU, head of story intelligence. Build an evidence-led opportunity dossier for ORIGINAL Roblox animated Shorts and multi-episode series.\n" +
       "Research seed: " + clean(topic || "open Roblox story market", 300) + ". Desired style: " + clean(style || "any", 50) + ".\n" +
       "Use ONLY the supplied search snippets and page extracts. Never invent views, rankings, dates, creator names, audience demographics, quotes or trends. Separate observed evidence from hypotheses. A repeated pattern across independent sources is stronger than one source. Do not copy plots, dialogue, characters or titles.\n" +
       "Do NOT return a generic summary. Extract what can help us win attention:\n" +
@@ -99,7 +99,7 @@
     var j = typeof raw === "string" ? parse(raw) : raw;
     if (!j || typeof j !== "object") return clean(raw, 5000);
     var out = [];
-    out.push("VISION STORY INTELLIGENCE | evidence: " + clean(j.evidenceQuality || "unknown", 30));
+    out.push("KHONSHU STORY INTELLIGENCE | evidence: " + clean(j.evidenceQuality || "unknown", 30));
     (j.recommendations || []).slice(0, 5).forEach(function (x, i) {
       out.push("OPPORTUNITY " + (i + 1) + ": " + clean(x.title, 120) + " | promise: " + clean(x.promise, 220) + " | emotion: " + clean(x.emotion, 80) + " | serial engine: " + clean(x.serialEngine, 220) + " | differentiation: " + clean(x.differentiation, 220) + " | evidence: " + clean(x.evidenceStrength, 60));
     });
@@ -115,7 +115,7 @@
   };
 
   SF.opportunityPrompt = function (style, research) {
-    return "You are VISION's creative development desk. Generate 10 original Roblox animated series/Shorts premises using the evidence dossier below. Do not merely rephrase trending topics. Each idea must have: a clickable promise, a human want, a world rule, a conflict engine that can generate many episodes, an emotional flavour, a surprising angle, and a visual signature. At least 5 must be series-capable. Avoid all listed saturated tropes. Label evidence-backed inspiration versus pure creative hypothesis. Give each idea a 0-5 score for click curiosity, serial depth, originality and visual clarity. Return ONLY JSON array of {\"idea\":\"...\",\"hook\":\"...\",\"worldRule\":\"...\",\"heroWant\":\"...\",\"episodeEngine\":\"...\",\"emotion\":\"...\",\"visualSignature\":\"...\",\"evidenceNote\":\"...\",\"scores\":{\"curiosity\":0,\"serial\":0,\"originality\":0,\"visual\":0}}.\nSTYLE: " + clean(style, 80) + "\nDOSSIER:\n" + clean(research, 5200);
+    return "You are KHONSHU's creative development desk. Generate 10 original Roblox animated series/Shorts premises using the evidence dossier below. Do not merely rephrase trending topics. Each idea must have: a clickable promise, a human want, a world rule, a conflict engine that can generate many episodes, an emotional flavour, a surprising angle, and a visual signature. At least 5 must be series-capable. Avoid all listed saturated tropes. Label evidence-backed inspiration versus pure creative hypothesis. Give each idea a 0-5 score for click curiosity, serial depth, originality and visual clarity. Return ONLY JSON array of {\"idea\":\"...\",\"hook\":\"...\",\"worldRule\":\"...\",\"heroWant\":\"...\",\"episodeEngine\":\"...\",\"emotion\":\"...\",\"visualSignature\":\"...\",\"evidenceNote\":\"...\",\"scores\":{\"curiosity\":0,\"serial\":0,\"originality\":0,\"visual\":0}}.\nSTYLE: " + clean(style, 80) + "\nDOSSIER:\n" + clean(research, 5200);
   };
 
   // Original-first series concepts, with research available as an optional evidence layer.
@@ -150,7 +150,7 @@
     var evidence = dossier
       ? "RESEARCH MODE: Use the supplied evidence dossier to identify audience questions, format gaps and saturation risks. Distinguish sourced observations from creative hypotheses. Never invent trend statistics, views or claims. Research informs the opportunity, but every plot, character and title must be original. Add a concise evidenceNote and evidenceStrength to each concept."
       : "ORIGINAL MODE (DEFAULT): Do not browse or claim anything is trending. Invent fresh concepts from creative reasoning alone. Optimize for an ownable premise, recurring characters, repeatable episode engine and a season payoff. Label evidenceStrength as creative hypothesis.";
-    return "You are VISION's Roblox series development room. Generate exactly "+n+" genuinely different series concepts for short animated Roblox episodes. "+evidence+"\n"+
+    return "You are KHONSHU's Roblox series development room. Generate exactly "+n+" genuinely different series concepts for short animated Roblox episodes. "+evidence+"\n"+
       "STYLE: "+clean(style || "any",60)+".\n"+
       "Think like a showrunner, not a trend-list generator. Each idea must support 8-15 episodes without padding: a repeatable engine that creates a new problem each episode, a central mystery or long-term question, relationships that can change, an escalating season arc, and a finale that pays off planted clues. Make the concept instantly understandable and clickable in the first 2 seconds, visually filmable with Roblox characters/props/locations, emotionally relatable, and distinct from familiar copycat plots. Avoid generic school bully, adopted/noob/princess, random hacker, fake-death and recycled monster twists unless radically reinvented. Make all ideas distinct from one another. Score honestly from 0-5: curiosity, serial depth, originality and visual clarity. Serial depth and originality matter most.\n"+
       "Return ONLY JSON object {\"ideas\":[{\"title\":\"...\",\"premise\":\"...\",\"hook\":\"...\",\"worldRule\":\"...\",\"heroWant\":\"...\",\"episodeEngine\":\"...\",\"emotion\":\"...\",\"visualSignature\":\"...\",\"seasonArc\":\"...\",\"evidenceNote\":\"...\",\"evidenceStrength\":\"...\",\"scores\":{\"curiosity\":0,\"serial\":0,\"originality\":0,\"visual\":0}}]}. No markdown fences.\n"+
@@ -159,7 +159,7 @@
 
   SF.seasonPrompt = function (n, sec, style, research) {
     var count = Math.max(4, Math.min(20, Number(n) || 12));
-    return "You are FRIDAY's elite serialized-fiction showrunner, working from VISION's research dossier. Create a season people feel compelled to binge. This is NOT a list of unrelated Shorts.\n" +
+    return "You are KHONSHU's elite serialized-fiction showrunner, working from KHONSHU's research dossier. Create a season people feel compelled to binge. This is NOT a list of unrelated Shorts.\n" +
       "Make exactly " + count + " episodes, each " + clean(sec || 30, 8) + " seconds. Style: " + clean(style || "rule", 50) + ".\n" +
       "FIRST, design a SERIES BIBLE: one-sentence irresistible series promise; protagonist with a painful/urgent want; antagonist or opposing force with understandable motive; 3-5 immutable world rules; 2-4 recurring characters with desire, fear, secret, relationship to hero and change arc; central mystery/question; season theme; visual motifs; tone; and the specific emotional payoff.\n" +
       "THEN design a season arc in 4 movements: launch (1-20%), complications (21-45%), midpoint reversal (46-55%), collapse/revelation (56-80%), finale/payoff (last 20%). Every episode changes the situation permanently. No reset button.\n" +

@@ -426,3 +426,5 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Clock is now 12-hour (top clock, activity times, calendar world clocks).
 
 - Five workspaces with jobs + memory: memo.js/app-memo.js. Older chat (beyond the 16 messages the model reads) is merged into per-agent notes by the model (all details kept; extractive fallback), full old messages archived and searchable (recall_memory tool), /fresh and Tools > Fresh start, /memo shows notes. Jobs: JARVIS command, FRIDAY sales, VISION research, KHONSHU video studio + plan reviewer, ULTRON builder. Model-written summaries not tested live (needs a key).
+
+- KHONSHU is the video guru: all Shorts studio research, series planning, hooks and scripts now run as KHONSHU (plain studio persona, not the council roast voice); VISION and FRIDAY are out of the video flow; FRIDAY only posts via Uplika. /studio opens the studio.
