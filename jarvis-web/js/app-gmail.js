@@ -15,7 +15,7 @@
     if (!force && gToken && Date.now() < gExp - 60000) return gToken;
     await loadGis();
     return new Promise((res, rej) => {
-      const tc = google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: "https://www.googleapis.com/auth/gmail.send", callback: r => {
+      const tc = google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events", callback: r => {
         if (r.error) return rej(new Error(r.error === "popup_closed_by_user" ? "The Google window was closed." : "Google said: " + r.error + (r.error_description ? " (" + r.error_description + ")" : "")));
         gToken = r.access_token; gExp = Date.now() + (Number(r.expires_in) || 3000) * 1000; res(gToken);
       }, error_callback: e => rej(new Error("Google sign-in did not open: " + (e && e.type || "blocked") + ". Allow pop-ups for this page.")) });
@@ -50,3 +50,30 @@
     const m = $("sGmailMsg"); store.set("jarvis.googleClient", $("sGoogleClient").value.trim()); m.textContent = "Opening Google...";
     try { await token(true); m.textContent = "Connected. Jarvis can now send, one email at a time, when you press Send now."; } catch (e) { m.textContent = e.message; }
   };
+
+  // Looks for replies only when asked. For each cafe already pitched, search for mail from that cafe's own address.
+  async function gget(path) {
+    let t = await token(false), r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, { headers: { Authorization: "Bearer " + t } });
+    if (r.status === 401) { t = await token(true); r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, { headers: { Authorization: "Bearer " + t } }); }
+    if (!r.ok) throw new Error("Gmail refused it (" + r.status + "). If you connected before this feature, press Connect Gmail again to allow reading replies.");
+    return r.json();
+  }
+  async function checkReplies() {
+    const leads = J.leads.list().filter(x => GM.validEmail(x.email) && ["drafted", "pitched", "replied"].includes(x.status)), out = [];
+    if (!leads.length) return "No pitched cafes with an email address to check.";
+    for (const x of leads) {
+      const list = await gget("messages?maxResults=1&q=" + encodeURIComponent(GM.replyQuery(x.email)));
+      if (!list.messages || !list.messages.length) continue;
+      const m = await gget("messages/" + list.messages[0].id + "?format=metadata&metadataHeaders=Subject&metadataHeaders=Date"), sn = GM.snippetClean(m.snippet);
+      const note = "Reply " + new Date(Number(m.internalDate) || Date.now()).toLocaleDateString() + ": " + sn;
+      if (!String(x.notes || "").includes(sn.slice(0, 40))) J.leads.update(x.id, { status: "replied", notes: (note + " | " + (x.notes || "")).slice(0, 400) });
+      out.push(x.name + ": " + sn);
+    }
+    return out.length ? out.length + " cafe(s) replied:\n" + out.join("\n") : "No replies yet from " + leads.length + " cafe(s) checked.";
+  }
+  J.checkReplies = checkReplies;
+  $("leadsReplies") && ($("leadsReplies").onclick = async () => {
+    const b = $("leadsReplies"); b.disabled = true; b.textContent = "Checking...";
+    try { const r = await checkReplies(); add("ai", r); logActivity("Checked email replies", S.agent); $("leadsDlg").close(); } catch (e) { add("sys", e.message); }
+    b.disabled = false; b.textContent = "Check email replies";
+  });

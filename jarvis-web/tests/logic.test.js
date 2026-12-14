@@ -2032,6 +2032,26 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.equal(G.canSend(day).ok, false); assert.equal(G.canSend(day + 86400000 * 2).ok, true);
 }
 
+
+// Reply check helpers and the Ollama memory-free hook.
+{
+  assert.equal(J.gmail.replyQuery(" Owner@Cafe.in "), "from:Owner@Cafe.in newer_than:45d");
+  assert.equal(J.gmail.snippetClean("Hi &#39;there&#39; &amp;  thanks\n\n ok"), "Hi 'there' & thanks ok");
+}
+
+
+// Google Calendar bodies: reminders become popups, repeats become RRULEs, an alarm is a short event at its next ring.
+{
+  const C = J.calendar, ev = C.addEvent({ title: "Cafe call", start: Date.UTC(2026, 11, 14, 4, 0), remind: [10, 60], repeat: "weekdays" });
+  const g = C.toGoogle("event", ev, "Asia/Calcutta");
+  assert.equal(g.summary, "Cafe call"); assert.equal(g.start.dateTime, "2026-12-14T04:00:00.000Z"); assert.deepEqual(g.reminders.overrides.map(x => x.minutes), [10, 60]);
+  assert.deepEqual(g.recurrence, ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"]);
+  const al = C.addAlarm({ time: "07:30", label: "Wake", days: [1, 3] }), ga = C.toGoogle("alarm", al, "Asia/Calcutta", Date.UTC(2026, 11, 13, 0, 0));
+  assert.ok(/Wake/.test(ga.summary)); assert.equal(ga.reminders.overrides[0].minutes, 0); assert.deepEqual(ga.recurrence, ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE"]);
+  C.setGid("event", ev.id, "g123"); assert.equal(C.load().events.filter(e => e.id === ev.id)[0].gid, "g123");
+  let seen = null; C.onRemove = (k, o) => { seen = [k, o.gid]; }; C.removeEvent(ev.id); assert.deepEqual(seen, ["event", "g123"]); C.onRemove = null; C.removeAlarm(al.id);
+}
+
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [
