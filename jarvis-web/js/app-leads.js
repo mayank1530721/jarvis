@@ -48,7 +48,29 @@
     if (acts.children.length) c.appendChild(acts);
     return c;
   }
+  // A lead waiting for a nudge: copyable text (pre-filled), WhatsApp link, and the two outcomes.
+  function followCard(x) {
+    const n = x.fu || 0, c = el("div"); c.style.cssText = "border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;display:flex;flex-direction:column;gap:5px";
+    c.appendChild(el("b", "", x.name + (x.city ? " · " + x.city : "")));
+    c.appendChild(el("small", "", (n === 0 ? "No reply 2+ days after your pitch." : "No reply to your first nudge.") + (x.phone ? " Phone: " + x.phone : "")));
+    const t = el("textarea"); t.value = J.leads.nudge(x, n); t.style.cssText = "min-height:70px;font-size:12px"; c.appendChild(t);
+    const row = el("div"); row.className = "lig";
+    const wl = () => J.gmail.waUrl(x.phone, t.value); if (wl()) { const w = el("a", "", "WhatsApp"); w.target = "_blank"; w.rel = "noopener noreferrer"; w.onclick = () => { w.href = wl(); }; w.href = wl(); row.appendChild(w); }
+    if (J.gmail.validEmail(x.email)) { const eb = el("button", "", "Email"); eb.type = "button"; eb.onclick = () => openMail(Object.assign({}, x, { draft: t.value })); row.appendChild(eb); }
+    const cp = el("button", "", "Copy"); cp.type = "button"; cp.onclick = async () => { try { await navigator.clipboard.writeText(t.value); cp.textContent = "Copied"; } catch (e) { cp.textContent = "Select and copy"; } }; row.appendChild(cp);
+    const done = el("button", "primary", "I followed up"); done.type = "button"; done.onclick = () => { J.leads.followedUp(x.id); logActivity("Followed up with " + x.name, S.agent); renderLeads(); }; row.appendChild(done);
+    const dead = el("button", "", "Give up"); dead.type = "button"; dead.onclick = () => { J.leads.update(x.id, { status: "dead" }); renderLeads(); }; row.appendChild(dead);
+    c.appendChild(row); return c;
+  }
+  function updateFollowBadge() { const b = $("leadsFollow"); if (b) { const n = J.leads.due().length; b.textContent = n ? "Follow-ups (" + n + ")" : "Follow-ups"; b.classList.toggle("primary", n > 0); } }
   function renderLeads() {
+    updateFollowBadge();
+    if (leadsMode === "followups") {
+      const box = $("leadsList"); box.innerHTML = ""; $("leadsFilter").style.display = "none"; const rows = J.leads.due();
+      $("leadsCounts").textContent = rows.length ? rows.length + " cafe(s) have not replied. Send each nudge yourself, then press \"I followed up\". After two nudges with no answer, press \"Give up\"." : "";
+      if (!rows.length) box.appendChild(el("small", "", "Nobody is waiting for a nudge right now. A pitched cafe shows up here 2 days after you press \"I sent it\", if it has not replied."));
+      rows.forEach(x => box.appendChild(followCard(x))); return;
+    }
     const box = $("leadsList"); box.innerHTML = "";
     const cnt = J.leads.counts(), f = $("leadsFilter").value;
     $("leadsCounts").textContent = leadsMode === "batch" ? "Today's batch: leads with a checked message, worst websites first. Read each one, copy it, send it yourself, then press \"I sent it\"."
@@ -58,7 +80,7 @@
     if (!rows.length) { box.appendChild(el("small", "", leadsMode === "batch" ? "No messages are ready. Ask VISION to find cafes, then FRIDAY to draft messages for them." : "No cafes here yet. Ask VISION: find cafes in <your city> whose website needs an upgrade.")); return; }
     rows.forEach(x => box.appendChild(leadCard(x, leadsMode === "batch")));
   }
-  function showLeads(mode) { leadsMode = mode || "all"; $("leadsTitle").textContent = leadsMode === "batch" ? "Today's batch" : "Leads"; renderLeads(); $("leadsDlg").showModal(); }
+  function showLeads(mode) { leadsMode = mode || "all"; $("leadsTitle").textContent = leadsMode === "batch" ? "Today's batch" : leadsMode === "followups" ? "Follow-ups" : "Leads"; renderLeads(); $("leadsDlg").showModal(); }
   $("leadsFilter").onchange = renderLeads;
   const fromLeads = fn => () => { $("leadsDlg").close(); fn(); };
   $("leadsFind").onclick = fromLeads(() => { $("huntDlg").showModal(); $("huntDesc").focus(); });
@@ -67,6 +89,8 @@
   $("leadsNlink").onclick = fromLeads(() => showNlink(null));
   $("leadsPhotos").onclick = fromLeads(() => showPhotos());
   $("leadsOffer").onclick = fromLeads(() => showOffer());
+  $("leadsFollow").onclick = () => showLeads("followups");
+  updateFollowBadge();
   $("leadsClose").onclick = () => $("leadsDlg").close();
   $("leadsCsv").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([J.leads.csv()], { type: "text/csv" })); a.download = "leads.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 

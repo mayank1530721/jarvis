@@ -2064,6 +2064,24 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.deepStrictEqual(bad.map(x => x.start), J.scenes.timeScenes(sc, 5).map(x => x.start));
   assert.strictEqual(J.scenes.timeScenesByWords(sc, null, 5).length, 3);
 }
+
+// leads follow-ups
+{
+  const mem = {}; const old = J.store; J.store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); } };
+  const D = 86400000, T0 = 1700000000000, id = J.leads.add({ name: "Cafe Moka", city: "Amravati" }).lead.id;
+  assert.strictEqual(J.leads.due(T0).length, 0);
+  J.leads.update(id, { status: "pitched" }); const base = J.leads.get(id).history.slice(-1)[0].at;
+  assert.strictEqual(J.leads.due(base + 1 * D).length, 0, "not due after 1 day");
+  assert.strictEqual(J.leads.due(base + 2 * D + 5).length, 1, "due after 2 days");
+  assert.match(J.leads.nudge(J.leads.get(id), 0), /Cafe Moka/);
+  J.leads.followedUp(id); const at = J.leads.get(id).fuAt;
+  assert.strictEqual(J.leads.due(at + 2 * D).length, 0, "second nudge waits 3 days");
+  assert.strictEqual(J.leads.due(at + 3 * D + 5).length, 1);
+  assert.notStrictEqual(J.leads.nudge(J.leads.get(id), 0), J.leads.nudge(J.leads.get(id), 1));
+  J.leads.followedUp(id); assert.strictEqual(J.leads.due(at + 30 * D).length, 0, "stops after two nudges");
+  J.leads.update(id, { status: "replied" }); assert.strictEqual(J.leads.due(at + 30 * D).length, 0);
+  J.store = old;
+}
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [
