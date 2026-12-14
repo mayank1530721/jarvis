@@ -176,3 +176,33 @@ body.fx-flicker #sphere{animation:fxflick .9s steps(1,end)}
 body.fx-pulse #sphere{animation:fxpulse .7s ease-in-out 2}
 body.fx-warm #sphere{filter:hue-rotate(-35deg) saturate(1.5) brightness(1.15);transition:filter .6s}
 body.fx-dim #sphere{filter:brightness(.6) saturate(.7);transition:filter .8s}
+
+/* ---------- interface polish pass ---------- */
+/* dialog titles: readable, with room before the content */
+dialog:not(.sf-dialog) h3 { font: 600 15px var(--mono); letter-spacing: 2.5px; margin: 0 0 6px; padding-bottom: 12px; }
+dialog:not(.sf-dialog) { padding: 22px; }
+dialog:not(.sf-dialog) label:first-of-type { margin-top: 8px; }
+/* rows of tool buttons in dialogs: even gaps, same height, wrap cleanly */
+.ltools, .lacts, .lig { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ltools button, .lacts button, .lig button, .lig a { min-height: 36px; }
+.lig input { flex: 1 1 140px; min-width: 0; }
+.lig a { display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; color: var(--c); text-decoration: none; font: 600 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; }
+.lig a:hover { border-color: var(--c); background: rgba(var(--c-rgb), .1); }
+/* cards inside dialogs (leads, follow-ups, results) feel like cards */
+#leadsList > div { background: rgba(0, 0, 0, .22); transition: border-color .15s; }
+#leadsList > div:hover { border-color: rgba(var(--c-rgb), .45); }
+#leadsList textarea { width: 100%; }
+/* the first-run card: same border language as the rest */
+.msg.setup { border: 1px solid rgba(var(--c-rgb), .45); background: linear-gradient(180deg, rgba(var(--c-rgb), .08), rgba(0, 0, 0, .25)); border-radius: 12px; }
+/* phones: header shows the name and clock, buttons sit in a tidy 3-column grid and never clip */
+@media (max-width: 560px) {
+  .top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; row-gap: 8px; }
+  .title, #clock { display: block; }
+  .title { font-size: 15px; letter-spacing: 3px; }
+  #clock { font-size: 15px; letter-spacing: 1px; text-align: right; }
+  .system-chip { display: none; }
+  .actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .actions button { min-width: 0; min-height: 34px; padding: 6px 2px; font-size: 9.5px; letter-spacing: .6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolwrap { display: contents; }
+  dialog:not(.sf-dialog) { padding: 18px; }
+}
