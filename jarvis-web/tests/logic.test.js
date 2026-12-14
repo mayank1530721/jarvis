@@ -2052,6 +2052,18 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   let seen = null; C.onRemove = (k, o) => { seen = [k, o.gid]; }; C.removeEvent(ev.id); assert.deepEqual(seen, ["event", "g123"]); C.onRemove = null; C.removeAlarm(al.id);
 }
 
+
+// timeScenesByWords: cuts follow real word times, fall back when timings do not match
+{
+  const sc = [{ text: "One two three." }, { text: "Four five." }, { text: "Six seven eight nine." }];
+  const words = "One two three Four five Six seven eight nine".split(" ").map((w, k) => ({ w, start: k * 0.5, end: k * 0.5 + 0.4 }));
+  const tl = J.scenes.timeScenesByWords(sc, words, 5);
+  assert.deepStrictEqual(tl.map(x => x.start), [0, 1.5, 2.5]);
+  assert.strictEqual(tl[2].end, 5); assert.strictEqual(tl[0].end, 1.5);
+  const bad = J.scenes.timeScenesByWords(sc, [{ w: "x", start: 0, end: 1 }], 5);
+  assert.deepStrictEqual(bad.map(x => x.start), J.scenes.timeScenes(sc, 5).map(x => x.start));
+  assert.strictEqual(J.scenes.timeScenesByWords(sc, null, 5).length, 3);
+}
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [

@@ -111,6 +111,23 @@
     return scenes.map(function (s, i) { var d = duration * w[i] / total, r = { scene: s, start: t, end: t + d }; t += d; return r; });
   }
 
+  // Same, but cuts land on the real spoken words (word timings from Whisper: [{w,start,end}]).
+  // Falls back to the estimate when the timings are missing or do not match the script.
+  function timeScenesByWords(scenes, words, duration) {
+    var counts = scenes.map(function (s) { return (s.text.match(/[A-Za-z0-9\u00C0-\uFFFF']+/g) || []).length; });
+    var total = counts.reduce(function (a, b) { return a + b; }, 0);
+    if (!words || !words.length || !total || words.length < total * 0.6 || words.length > total * 1.6) return timeScenes(scenes, duration);
+    var out = [], cum = 0, prev = 0;
+    scenes.forEach(function (s, i) {
+      var start = i === 0 ? 0 : Math.min(duration, Math.max(prev, Number(words[Math.min(words.length - 1, Math.round(cum / total * words.length))].start) || prev));
+      cum += counts[i];
+      out.push({ scene: s, start: start, end: duration });
+      if (i > 0) out[i - 1].end = start;
+      prev = start;
+    });
+    return out;
+  }
+
   // ---------------- drawing (browser only) ----------------
   function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
   // a box that looks 3D: light top edge, darker right side, dark outline (Roblox-style parts)
@@ -509,6 +526,6 @@
     try { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#1b2433"; g.fillRect(0, 0, W, H); } catch (e3) { /* ignore */ }
     health.fallbacks++; return "plain";
   }
-  J.scenes = { ensureCast: ensureCast, hud: hud, transition: transition, transitionFor: transitionFor, TRANS_TIME: TRANS_TIME, FX: FX, inferFx: inferFx, clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
+  J.scenes = { ensureCast: ensureCast, hud: hud, transition: transition, transitionFor: transitionFor, TRANS_TIME: TRANS_TIME, FX: FX, inferFx: inferFx, clockFor: clockFor, talk: talk, envelope: envelope, health: health, drawSceneRaw: drawSceneRaw, chars: chars, MOVES: MOVES, CAMS: CAMS, BGS: BGS, ACTS: ACTS, PROPS: PROPS, COLORS: COLORS, LOOKS: LOOKS, GROUND: GROUND, lib: lib, normalize: normalize, rescene: rescene, timeScenes: timeScenes, timeScenesByWords: timeScenesByWords, drawScene: drawScene, drawBackground: background, figure: figure, prop: prop, _i: { pose: pose, face: face, prop: prop, background: background, effects: effects, rr: rr, GROUND: GROUND } };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

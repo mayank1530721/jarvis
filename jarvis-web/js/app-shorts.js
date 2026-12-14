@@ -45,10 +45,26 @@
     box.textContent = "FREE MODE READY · " + provider + " · " + voice + " Quota limits stop the job; there is no paid upgrade or fallback.";
   }
 
+  // Free Microsoft Edge voices, made on this laptop by the desktop agent (needs: pip install edge-tts, ffmpeg).
+  const EDGE_VOICES = [["edge:en-GB-RyanNeural", "Edge Ryan (UK man, free, local)"], ["edge:en-US-GuyNeural", "Edge Guy (US man, free, local)"], ["edge:en-US-AriaNeural", "Edge Aria (US woman, free, local)"], ["edge:en-GB-SoniaNeural", "Edge Sonia (UK woman, free, local)"], ["edge:en-IN-PrabhatNeural", "Edge Prabhat (Indian man, free, local)"], ["edge:en-IN-NeerjaNeural", "Edge Neerja (Indian woman, free, local)"]];
+  const b64ToBytes = b => { const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+  const bytesToB64 = u => { let bin = ""; for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(bin); };
+  async function makeVoice(d, signal) {
+    const v = $("shVoice").value;
+    if (!v.startsWith("edge:")) return J.shorts.speak(geminiKey(), d.script, v, $("shVoiceStyle").value.trim(), undefined, signal);
+    if (!store.get("jarvis.agentToken", "")) throw new Error("Edge voices run on your laptop through the desktop agent. Start agent.py and paste its token in Settings, or pick a different voice.");
+    const r = await J.hands.tts(String(store.get("jarvis.agentBase", "") || "") || J.hands.DEFAULT_BASE, store.get("jarvis.agentToken", ""), d.script, v.slice(5), "-4%");
+    return b64ToBytes(r.wav_b64);
+  }
+  // Real word times from Whisper when the desktop agent has it; otherwise null and the cuts are estimated as before.
+  async function wordTimes(wav) {
+    const tok = store.get("jarvis.agentToken", ""); if (!tok || wav.length > 17 * 1024 * 1024) return null;
+    try { const r = await J.hands.words(String(store.get("jarvis.agentBase", "") || "") || J.hands.DEFAULT_BASE, tok, bytesToB64(wav), "tiny"); return r.words && r.words.length ? r.words : null; } catch (e) { return null; }
+  }
   function showShorts() {
     const d = store.get("jarvis.shortsDraft", null);
     if (d && !$("shScript").value) fillScript(d);
-    if (!$("shVoice").options.length) J.shorts.VOICES.forEach(v => { const o = el("option", "", v); o.value = v; $("shVoice").appendChild(o); });
+    if (!$("shVoice").options.length) J.shorts.VOICES.concat(EDGE_VOICES.map(e => e[0])).forEach(v => { const o = el("option", "", v.startsWith("edge:") ? (EDGE_VOICES.find(e => e[0] === v) || [0, v])[1] : v); o.value = v; $("shVoice").appendChild(o); });
     if (!$("shStyle").options.length) Object.keys(J.shorts.STYLES).forEach(k => { const o = el("option", "", { rule: "\"In this world...\" rule story (recommended)", emotional: "Emotional twist", pet: "Pet / animal fantasy", mystery: "Mystery", funny: "Funny", adventure: "Adventure", scary: "Scary (original, no ghosts)", whatif: "What if... countdown (e.g. rubber gone for 10 s)" }[k] || k); o.value = k; $("shStyle").appendChild(o); });
     renderSeries(); updateStoryforgeFreeStatus();
     shMsg(geminiKey() ? "" : "Free voice setup needed: add a Google AI Studio Free-Tier Gemini key in Settings."); $("shortsDlg").showModal();
@@ -420,7 +436,7 @@
     const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
     const buf = await ac.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength)); checkCancelled(); const dur = buf.duration;
     const caps = J.shorts.timeCaptions(J.shorts.splitCaptions(script), dur);
-    const timeline = story ? J.scenes.timeScenes(J.scenes.ensureCast(J.scenes.rescene(script, story.scenes), story), dur) : null, capY = story ? 0.86 : 0.62;
+    const timeline = story ? (opt.words ? J.scenes.timeScenesByWords : J.scenes.timeScenes)(J.scenes.ensureCast(J.scenes.rescene(script, story.scenes), story), opt.words || dur, opt.words ? dur : undefined) : null, capY = story ? 0.86 : 0.62;
     const W = 720, H = 1280, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
     // Offscreen scene buffers allow a real cross-dissolve between story shots without fading through black.
     const sceneA = document.createElement("canvas"), sceneB = document.createElement("canvas");
@@ -502,12 +518,13 @@
     try {
       const stopTick = ticking("Step 1 of 2: making the voice (usually 10 to 20 seconds, gives up at 45)");
       let wav, vs; const spoken = d.script.split(/\s+/).filter(Boolean).length, voiceOk = w => { const st = J.shorts.wavStats(w); return st.peak >= 0.02 && st.sec >= Math.max(3, spoken / 6); };
-      try { wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim(), undefined, job.signal); checkJob(); if (!voiceOk(wav)) { shMsg("The voice came back silent or cut short, trying once more..."); wav = await J.shorts.speak(geminiKey(), d.script, $("shVoice").value, $("shVoiceStyle").value.trim(), undefined, job.signal); checkJob(); } } finally { stopTick(); }
+      try { wav = await makeVoice(d, job.signal); checkJob(); if (!voiceOk(wav)) { shMsg("The voice came back silent or cut short, trying once more..."); wav = await makeVoice(d, job.signal); checkJob(); } } finally { stopTick(); }
+      shMsg("Listening to the voice to time the cuts..."); const words = await wordTimes(wav); checkJob();
       checkJob(); vs = J.shorts.wavStats(wav); if (!voiceOk(wav)) throw new Error("The voice came back silent or too short (" + vs.sec.toFixed(1) + " s of sound, loudness " + Math.round(vs.peak * 100) + "%, expected about " + Math.round(spoken / 3) + " s). Try Make video again or pick another voice.");
       shMsg("Building the video...");
-      const opts = { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value, signal: job.signal }; let how = "", cloudBlob = null;
+      const opts = { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value, words, signal: job.signal }; let how = "", cloudBlob = null;
       if ($("shCloud") && $("shCloud").checked && look !== "footage" && ghToken()) {
-        try { cloudBlob = await J.cloud.render(ghToken(), store.get("jarvis.cloudRepo", "mayank1530721/jarvis"), { script: d.script, title: d.title, story: d.story, look, caps: opts.caps, sfx: opts.sfx, style: opts.style }, wav, { status: m => { $("shMsg").textContent = "⏳ " + m; }, signal: job.signal }); checkJob(); how = "built in the cloud, smooth 30 fps"; }
+        try { cloudBlob = await J.cloud.render(ghToken(), store.get("jarvis.cloudRepo", "mayank1530721/jarvis"), { script: d.script, title: d.title, story: d.story, look, caps: opts.caps, sfx: opts.sfx, style: opts.style, words }, wav, { status: m => { $("shMsg").textContent = "⏳ " + m; }, signal: job.signal }); checkJob(); how = "built in the cloud, smooth 30 fps"; }
         catch (ce) { if (isCancelled(ce) || job.signal.aborted) throw ce; shMsg("The cloud render did not work (" + ce.message + "). Building it in this browser instead..."); await sleep(2500); checkJob(); }
       }
       const blob = cloudBlob || await renderShort(wav, d.script, look === "footage" ? ($("shFootage").files[0] || null) : null, (p, mode) => { bar(mode === "audio" ? null : p * 100); $("shMsg").textContent = "⏳ " + (mode === "offline" ? "Step 2 of 2: building the video frame by frame, " + Math.round(p * 100) + "% (smooth 30 fps)." : mode === "audio" ? "Step 2 of 2: mixing the sound..." : mode === "fallback" ? "This browser cannot build the video frame by frame, so it records live instead (can look choppy on a slow computer)." : "Step 2 of 2: recording live, " + Math.round(p * 100) + "% (takes as long as the video). Keep this tab open and visible.") ; }, { story: look !== "footage" ? d.story : null, look, caps: $("shCaps").value, sfx: $("shSfx").checked, style: $("shStyle").value, signal: job.signal });

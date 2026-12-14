@@ -20,7 +20,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   await p.goto(base + "/index.html"); await p.waitForFunction(() => typeof renderShort === "function" && window.J && J.scenes && J.shorts, null, { timeout: 30000 });
   await p.evaluate(async ({ d, v }) => {
     window.__cloudFrames = true; const bin = atob(v), wav = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) wav[i] = bin.charCodeAt(i);
-    await renderShort(wav, d.script, null, () => {}, { story: d.story, look: d.look || "roblox3d", caps: d.caps || "highlight", sfx: d.sfx !== false, style: d.style || "rule" });
+    await renderShort(wav, d.script, null, () => {}, { story: d.story, look: d.look || "roblox3d", caps: d.caps || "highlight", sfx: d.sfx !== false, style: d.style || "rule", words: d.words || null });
   }, { d: draft, v: voice.toString("base64") });
   const info = await p.evaluate(() => ({ dur: __cloud.dur, fps: __cloud.fps, W: __cloud.W, H: __cloud.H })), N = Math.round(info.dur * info.fps);
   console.log("rendering " + N + " frames (" + info.dur.toFixed(1) + " s) at " + info.fps + " fps");
