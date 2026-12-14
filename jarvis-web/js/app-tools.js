@@ -200,7 +200,8 @@
       parameters: { type: "object", properties: { id: { type: "string" }, draft: { type: "string" }, notes: { type: "string" }, instagram: { type: "string", description: "The cafe's Instagram @handle or link, only if you saw it on a page or search result" }, status: { type: "string", description: "found, audited, drafted or dead" } }, required: ["id"] } } };
   const LEAD_DRAFTS = { type: "function", function: { name: "leads_save_drafts", description: "Save SEVERAL pitch drafts at once, one per lead. Each draft is safety-checked and saved only if it passes; the result lists which passed and, for the others, exactly what to fix (call again with just the fixed ones). Write all the messages first, then call this once.",
       parameters: { type: "object", properties: { drafts: { type: "array", items: { type: "object", properties: { id: { type: "string", description: "Lead id" }, draft: { type: "string" } }, required: ["id", "draft"] } }, offer: { type: "string", description: "Prices or terms the user gave you in this chat, if any" } }, required: ["drafts"] } } };
-  const LEAD_TOOLS = { read: [LEAD_READ], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, LEAD_UPDATE, LEAD_DRAFTS] };
+  const MAIL_CHECK = { type: "function", function: { name: "leads_check_replies", description: "Check Gmail for replies from the cafes already pitched (only mail from those cafes' own addresses is looked at) and update their status. Use ONLY when the user asks about replies or email status.", parameters: { type: "object", properties: {} } } };
+  const LEAD_TOOLS = { read: [LEAD_READ, MAIL_CHECK], vision: [LEAD_READ, LEAD_ADD], friday: [LEAD_READ, MAIL_CHECK, LEAD_UPDATE, LEAD_DRAFTS] };
   const OUTREACH_TOOLS = [
     { type: "function", function: { name: "outreach_check", description: "REQUIRED before you show the user any sales message to a cafe. Pass the draft, the cafe name, the cafe's website (if you are talking about it) and any prices or terms the USER gave you. It returns PASS or a list of reasons to fix. Rewrite and check again until it passes. It never sends anything.",
         parameters: { type: "object", properties: { draft: { type: "string" }, cafe: { type: "string" }, website: { type: "string", description: "Address of the cafe's website, if the message mentions it" }, offer: { type: "string", description: "Prices, discounts or terms the user told you to offer. Only numbers in here may appear in the message." }, lead_id: { type: "string", description: "The lead id, so its saved sample-site link is allowed in the message" } }, required: ["draft", "cafe"] } } }
@@ -297,6 +298,7 @@
       logActivity("Saved " + ok + " draft(s)", S.acting || S.agent);
       return ok + " saved.\n" + out.join("\n") + (ok ? "\nThe user reviews them in Today's batch." : "");
     },
+    leads_check_replies: async () => { try { return await J.checkReplies(); } catch (e) { return "Could not check: " + e.message; } },
     leads_update: async a => {
       const x = J.leads.get(String(a.id || "")); if (!x) return "No lead has that id. Use leads_list to see the ids.";
       const patch = {};
@@ -571,16 +573,16 @@
     calendar_add: ({ title, when, remind_minutes, repeat }) => {
       const w = J.calendar.parseWhen(when || "", Date.now()); const at = w && (w.at || w);
       if (!at) return "I could not read that time. Ask the user for a clearer day and time.";
-      const e = J.calendar.addEvent({ title, start: at, remind: [remind_minutes == null ? 10 : remind_minutes], repeat }); logActivity("Calendar: " + e.title, S.acting || S.agent);
+      const e = J.calendar.addEvent({ title, start: at, remind: [remind_minutes == null ? 10 : remind_minutes], repeat }); logActivity("Calendar: " + e.title, S.acting || S.agent); J.gcalAuto && J.gcalAuto("event", e);
       return "Added '" + e.title + "' for " + J.calendar.fmt(e.start, true) + ".";
     },
-    calendar_list: ({ days }) => { const u = J.calendar.upcoming(Date.now(), days || 7); return u.length ? u.slice(0, 20).map(o => J.calendar.fmt(o.start, true) + " " + o.title).join("\n") : "Nothing on the calendar."; },
+    calendar_list: ({ days }) => { const u = J.calendar.upcoming(Date.now(), days || 7); const g = (J.gcalCache ? J.gcalCache() : []).filter(x => x.start > Date.now() && x.start < Date.now() + (days || 7) * 86400000).map(x => J.calendar.fmt(x.start, true) + " " + x.title + " (Google)"); const all = u.slice(0, 20).map(o => J.calendar.fmt(o.start, true) + " " + o.title).concat(g); return all.length ? all.join("\n") : "Nothing on the calendar."; },
     calendar_remove: ({ title }) => J.calendar.removeEvent(title) ? "Removed." : "No event matched that.",
     alarm_set: ({ label, time, when, repeat }) => {
       let a;
       if (time && repeat !== "once") a = J.calendar.addAlarm({ time, label, days: repeat === "weekdays" ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6] });
       else { const w = J.calendar.parseWhen(when || time || "", Date.now()); const at = w && (w.at || w); if (!at) return "I could not read that time."; a = J.calendar.addAlarm({ at, label }); }
-      logActivity("Alarm set: " + a.label, S.acting || S.agent); return "Alarm '" + a.label + "' set for " + (a.time || J.calendar.fmt(a.at, true)) + ". It rings while Jarvis is open.";
+      logActivity("Alarm set: " + a.label, S.acting || S.agent); J.gcalAuto && J.gcalAuto("alarm", a); return "Alarm '" + a.label + "' set for " + (a.time || J.calendar.fmt(a.at, true)) + ". It rings while Jarvis is open.";
     },
     alarm_list: () => { const l = J.calendar.load().alarms; return l.length ? l.map(a => (a.time || J.calendar.fmt(a.at, true)) + " " + a.label + (a.enabled ? "" : " (off)")).join("\n") : "No alarms."; },
     alarm_cancel: ({ label }) => J.calendar.removeAlarm(label) ? "Alarm removed." : "No alarm matched that.",

@@ -88,7 +88,7 @@
   window.addEventListener("jarvis-storage-error", e => { add("sys", "Could not save to this browser's storage: " + ((e.detail) || "unknown error") + ". Make a backup from Settings."); });
   $("setBtn").onclick = () => {
     const c = cfg();
-    $("sKey").value = c.key; $("sGroq").value = store.get("jarvis.groqKey", ""); $("sOllamaModel").value = store.get("jarvis.ollamaModel", ""); $("sOllamaAll").checked = !!store.get("jarvis.ollamaAll", false); $("sGoogleClient").value = store.get("jarvis.googleClient", ""); $("sOr").value = store.get("jarvis.orKey", ""); $("sMistral").value = store.get("jarvis.mistralKey", ""); $("sChime").checked = chimeOn(); $("sModel").value = c.model; $("sBase").value = c.base; $("sFallbacks").value = c.fallbacks; $("sName").value = c.name; $("sUplika").value = uplikaKey(); $("sGithub").value = ghToken(); $("sAgentToken").value = handsToken(); $("sAgentBase").value = String(store.get("jarvis.agentBase", "") || ""); $("sRelay").value = J.uplika.relay;
+    $("sKey").value = c.key; $("sGroq").value = store.get("jarvis.groqKey", ""); $("sOllamaModel").value = store.get("jarvis.ollamaModel", ""); $("sOllamaAll").checked = !!store.get("jarvis.ollamaAll", false); $("sGoogleClient").value = store.get("jarvis.googleClient", ""); $("sOllamaFree").checked = store.get("jarvis.ollamaFree", true) !== false; $("sOr").value = store.get("jarvis.orKey", ""); $("sMistral").value = store.get("jarvis.mistralKey", ""); $("sChime").checked = chimeOn(); $("sModel").value = c.model; $("sBase").value = c.base; $("sFallbacks").value = c.fallbacks; $("sName").value = c.name; $("sUplika").value = uplikaKey(); $("sGithub").value = ghToken(); $("sAgentToken").value = handsToken(); $("sAgentBase").value = String(store.get("jarvis.agentBase", "") || ""); $("sRelay").value = J.uplika.relay;
     draft = {}; draftAgent = agent().status === "online" ? S.agent : "jarvis";
     for (const id of onlineAgents()) { const p = J.prefs.get(id); draft[id] = { provider: p.provider || "shared", model: p.model, base: p.base, key: p.key, persona: p.persona, voiceURI: p.voice.voiceURI, rate: p.voice.rate, pitch: p.voice.pitch }; }
     const pick = $("sAgentPick"); pick.innerHTML = "";
@@ -136,7 +136,7 @@
     store.set("jarvis.mistralKey", $("sMistral").value.trim());
     store.set("jarvis.orKey", $("sOr").value.trim());
     if ($("sOr").value.trim()) refreshOrModels($("sOr").value.trim()).catch(() => {});
-    store.set("jarvis.groqKey", $("sGroq").value.trim()); store.set("jarvis.ollamaModel", $("sOllamaModel").value.trim()); store.set("jarvis.ollamaAll", $("sOllamaAll").checked); store.set("jarvis.googleClient", $("sGoogleClient").value.trim());
+    store.set("jarvis.groqKey", $("sGroq").value.trim()); store.set("jarvis.ollamaModel", $("sOllamaModel").value.trim()); store.set("jarvis.ollamaAll", $("sOllamaAll").checked); store.set("jarvis.googleClient", $("sGoogleClient").value.trim()); store.set("jarvis.ollamaFree", $("sOllamaFree").checked);
     if ($("sGroq").value.trim()) refreshGroqModels($("sGroq").value.trim()).then(() => renderVitals()).catch(() => {});
     store.set("jarvis.chime", $("sChime").checked);
     store.set("jarvis.uplika", $("sUplika").value.trim());
