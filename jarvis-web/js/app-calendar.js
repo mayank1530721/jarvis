@@ -40,6 +40,7 @@
     day.appendChild(el("h4", "", new Date(calPick).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })));
     if (!evs.length) day.appendChild(el("small", "", "Nothing on this day."));
     evs.forEach(o => day.appendChild(evRow(o)));
+    (J.gcalCache ? J.gcalCache() : []).filter(g => CAL.startOfDay(g.start) === calPick).forEach(g => day.appendChild(el("div", "calrow", "")).appendChild(el("b", "", CAL.fmt(g.start, false) + "  " + g.title + "  (Google)")));
     const up = $("calUp"); up.innerHTML = ""; up.appendChild(el("h4", "", "Next 7 days"));
     const u = CAL.upcoming(Date.now(), 7); if (!u.length) up.appendChild(el("small", "", "Nothing coming up."));
     u.slice(0, 12).forEach(o => up.appendChild(evRow(o)));
@@ -66,7 +67,7 @@
     try {
       const w = CAL.parseWhen($("calWhen").value || "", Date.now()); if (!w) { $("calMsg").textContent = "I could not read that time. Try: tomorrow 5pm, friday 10am, 15 dec 7pm."; return; }
       const e = CAL.addEvent({ title: $("calTitleIn").value, start: w.at || w, remind: [Number($("calRemind").value)], repeat: $("calRepeat").value });
-      $("calMsg").textContent = "Added: " + e.title + " at " + CAL.fmt(e.start, true) + "."; $("calTitleIn").value = ""; $("calWhen").value = ""; calPick = CAL.startOfDay(e.start); paintCal();
+      $("calMsg").textContent = "Added: " + e.title + " at " + CAL.fmt(e.start, true) + "."; $("calTitleIn").value = ""; $("calWhen").value = ""; calPick = CAL.startOfDay(e.start); paintCal(); J.gcalAuto && J.gcalAuto("event", e);
     } catch (e) { $("calMsg").textContent = e.message; }
   };
   $("calAlarmGo").onclick = () => {
@@ -74,7 +75,7 @@
       const t = $("calAlarmTime").value; if (!t) { $("calMsg").textContent = "Pick a time for the alarm."; return; }
       const a = CAL.addAlarm({ time: t, label: $("calAlarmLabel").value, days: $("calAlarmRep").value === "daily" ? [0,1,2,3,4,5,6] : $("calAlarmRep").value === "weekdays" ? [1,2,3,4,5] : [] });
       if ($("calAlarmRep").value === "once") { const d = new Date(); const p = t.split(":"); d.setHours(+p[0], +p[1], 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); CAL.removeAlarm(a.id); CAL.addAlarm({ at: d.getTime(), label: $("calAlarmLabel").value }); }
-      $("calAlarmLabel").value = ""; $("calMsg").textContent = "Alarm set."; paintAlarms(); askNotify();
+      $("calAlarmLabel").value = ""; $("calMsg").textContent = "Alarm set."; paintAlarms(); askNotify(); J.gcalAuto && CAL.load().alarms.slice(-1).forEach(x => J.gcalAuto("alarm", x));
     } catch (e) { $("calMsg").textContent = e.message; }
   };
   $("calExport").onclick = () => {

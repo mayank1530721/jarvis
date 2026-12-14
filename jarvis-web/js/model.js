@@ -110,7 +110,18 @@
       return m;
     });
   }
+  // Ollama keeps a model in RAM for 5 minutes after use. On a small laptop that memory is needed, so Jarvis asks Ollama to unload it
+  // 2.5 minutes after the last call (longer than the 2-minute reply timeout, so it never cuts a reply short). Switch off with jarvis.ollamaFree = false.
+  var unloadTimer = null;
+  function scheduleUnload(base, model) {
+    try {
+      if (!/(localhost|127\.0\.0\.1):11434/.test(base) || (root.J && root.J.store && root.J.store.get("jarvis.ollamaFree", true) === false)) return;
+      clearTimeout(unloadTimer);
+      unloadTimer = setTimeout(function () { try { root.fetch(String(base).replace(/\/v1\/?$/, "") + "/api/generate", { method: "POST", body: JSON.stringify({ model: model, keep_alive: 0 }) }).catch(function () {}); } catch (e) { /* fine */ } }, 150000);
+    } catch (e) { /* never break a reply over memory housekeeping */ }
+  }
   async function callOnce(c, model, messages, tools, onToken, stream, externalSignal) {
+    scheduleUnload(c.base, model);
     if (externalSignal && externalSignal.aborted) { var stopped = new Error("Cancelled by user"); stopped.cancelled = true; throw stopped; }
     var ctl = new AbortController();
     var relayAbort = function () { ctl.abort(); };
