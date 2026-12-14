@@ -399,6 +399,9 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Verified: address and WhatsApp parsing, the MIME message, header-injection refusal, the daily cap (unit tests) and the lead card / dialog in a browser. Not tested: the live Google sign-in and a real send (no Google account in the sandbox).
 
 - PWA: manifest.webmanifest + icons so Jarvis can be installed as an app (Chrome/Edge address-bar install icon). Cache v104.
+## Build BZ — aurora talk mode
+- Talk mode's glowing strands are replaced by an aurora: four layered curtains of light (the agent's colour, a lighter tint, a teal tint and a deeper shade) rising from a wavy base line, with light rays and a bright lower edge. Height and the ripple along the strip follow `J.speechLevel()`, so it swells and bounces on every spoken word and settles into a slow glow when quiet.
+- Checked on screenshots (calm and loud states). A harness that only flips the page's agent attribute shows the old colour for a moment; in the app the colour follows the agent.
 ## Build BX — email replies on request, Ollama frees its own memory
 - Leads toolbar "Check email replies" (and the tool `leads_check_replies` for JARVIS/FRIDAY): looks in Gmail only for mail FROM the address of each pitched cafe (last 45 days), marks that lead "replied" and saves a short snippet in its notes. Runs only when asked. Needs the Gmail "read" permission, so press Connect Gmail again once (the sign-in now asks for send plus read).
 - Ollama: 2.5 minutes after the last local call, Jarvis tells Ollama to unload the model (`keep_alive: 0`), which frees about 1 GB of RAM. Setting: Advanced > "Free the memory after 2.5 minutes". Ollama's small background process stays running; quit it from the tray if you want that memory back too (a browser page cannot close a program).

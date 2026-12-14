@@ -225,28 +225,42 @@
   };
 
 
-  // ---------- Talk mode: glowing strands that bounce with the agent's voice ----------
-  // `J.speechLevel()` (0..1) is the voice's energy: it kicks on every spoken word and decays, so the strands move with the speech.
+  // ---------- Talk mode: an aurora in the agent's colour that bounces with the voice ----------
+  // `J.speechLevel()` (0..1) kicks on every spoken word and decays. Curtains of light rise from a wavy base line; their height and the
+  // ripple along them follow that level, so the strip swells and bounces as the agent talks and settles into a slow glow when quiet.
+  function mixc(c, to, k) { return { c: [c.c[0] + (to[0] - c.c[0]) * k, c.c[1] + (to[1] - c.c[1]) * k, c.c[2] + (to[2] - c.c[2]) * k] }; }
+  var LAYERS = [{ tint: null, k: 0, off: 0, hs: 1, sp: .5, al: .55 }, { tint: [255, 255, 255], k: .45, off: .06, hs: .72, sp: -.38, al: .5 }, { tint: [40, 255, 200], k: .38, off: -.05, hs: .85, sp: .3, al: .4 }, { tint: [0, 0, 0], k: .45, off: .1, hs: 1.15, sp: -.22, al: .38 }];
   var strands = {
     draw: function (ctx, W, H, t, dt, cur, m) {
-      var lvl = (J.speechLevel ? J.speechLevel() : 0), cx = W / 2, cy = H / 2 - 6, base = Math.min(W * .5, H * 1.0) * .3, calm = .05 + .03 * Math.sin(t * .9);
-      var e = Math.min(1, Math.max(lvl, calm)) * m + (1 - m) * .02;
-      var g = ctx.createRadialGradient(cx, cy, base * .1, cx, cy, base * 2.2); g.addColorStop(0, rgba(cur, .16 + .22 * e)); g.addColorStop(.55, rgba(cur, .06)); g.addColorStop(1, rgba(cur, 0));
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round"; ctx.lineJoin = "round";
-      for (var s = 0; s < 7; s++) {
-        var ph = s * TAU / 7, dir = s % 2 ? 1 : -1, start = t * (.22 + .05 * (s % 3)) * dir + ph, span = 2.3 + .9 * Math.sin(t * .4 + s), sc = .6 + .11 * (s % 3), lag = s * .13, hot = s % 3 === 0, N = 44, i;
-        for (i = 0; i < N; i++) {
-          var f0 = i / N, f1 = (i + 1) / N, fade = Math.sin(Math.PI * (f0 + f1) / 2), pt = [];
-          [f0, f1].forEach(function (f) {
-            var a = start + f * span * dir, tri = 1 + .5 * Math.cos(3 * a + ph * 1.3 + t * .25) + .1 * Math.cos(6 * a - ph),
-                bounce = e * (.3 * Math.sin(3 * a + t * 6.5 - lag * 5) + .16 * Math.sin(5 * a - t * 9 + s)), r = base * (sc * tri + bounce * sc * 1.3);
-            pt.push([cx + Math.cos(a) * r * 1.08, cy + Math.sin(a) * r * .95]);
-          });
-          ctx.beginPath(); ctx.moveTo(pt[0][0], pt[0][1]); ctx.lineTo(pt[1][0], pt[1][1]);
-          ctx.strokeStyle = rgba(cur, (.06 + .07 * e) * fade); ctx.lineWidth = 4 + 5 * e; ctx.stroke();
-          ctx.strokeStyle = hot ? "rgba(255,240,190," + (fade * (.45 + .5 * e)) + ")" : rgba(cur, fade * (.5 + .45 * e)); ctx.lineWidth = .7 + 1.1 * e * fade; ctx.stroke();
+      var lvl = (J.speechLevel ? J.speechLevel() : 0), calm = .1 + .05 * Math.sin(t * .8), e = Math.min(1, Math.max(lvl, calm)) * m + (1 - m) * .05,
+          cy = H * .56, maxH = H * .33, step = Math.max(5, Math.round(W / 150)), x, L, ly;
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      var halo = ctx.createRadialGradient(W / 2, cy, 10, W / 2, cy, W * .5); halo.addColorStop(0, rgba(cur, .1 + .16 * e)); halo.addColorStop(1, rgba(cur, 0)); ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+      for (L = 0; L < LAYERS.length; L++) {
+        ly = LAYERS[L]; var col = ly.tint ? mixc(cur, ly.tint, ly.k) : cur, base = cy + ly.off * H, xs = [], tops = [], bots = [], env, wave, h, bounce;
+        for (x = 0; x <= W + step; x += step) {
+          var u = x / W;
+          env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), .8);   // thin at both ends, full in the middle
+          wave = Math.sin(u * 5 + t * ly.sp * 1.4 + L) * .5 + Math.sin(u * 11 - t * ly.sp * 2.1 + L * 2) * .3;
+          bounce = 1 + e * .9 * Math.sin(u * 17 + t * (7 + L) * (ly.sp > 0 ? 1 : -1)) * Math.sin(u * 4 + t * 3);   // the beat travels along the strip
+          h = maxH * ly.hs * env * (.14 + 1.05 * e) * (.7 + .3 * Math.sin(u * 8 + t * .9 + L * 1.7)) * Math.max(.35, bounce);
+          var y = base + wave * H * (.035 + .05 * e) * env;
+          xs.push(x); bots.push(y + H * .012); tops.push(y - h);
         }
+        var g = ctx.createLinearGradient(0, base - maxH * ly.hs * 1.5, 0, base + H * .03);
+        g.addColorStop(0, rgba(col, 0)); g.addColorStop(.55, rgba(col, ly.al * (.25 + .35 * e))); g.addColorStop(.92, rgba(col, ly.al * (.55 + .4 * e))); g.addColorStop(1, rgba(col, 0));
+        ctx.beginPath(); ctx.moveTo(xs[0], bots[0]);
+        for (var i = 0; i < xs.length; i++) ctx.lineTo(xs[i], tops[i]);
+        for (i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], bots[i]);
+        ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+        // light rays standing on the curtain, so it reads as aurora and not as a flat blob
+        ctx.lineWidth = 1; for (i = 0; i < xs.length; i += 2) {
+          var rl = (bots[i] - tops[i]) * (.55 + .45 * Math.sin(i * 1.7 + t * 2 + L)); if (rl < 4) continue;
+          var rg = ctx.createLinearGradient(0, bots[i] - rl, 0, bots[i]); rg.addColorStop(0, rgba(col, 0)); rg.addColorStop(1, rgba(col, ly.al * (.35 + .4 * e)));
+          ctx.strokeStyle = rg; ctx.beginPath(); ctx.moveTo(xs[i], bots[i]); ctx.lineTo(xs[i], bots[i] - rl); ctx.stroke();
+        }
+        ctx.beginPath(); for (i = 0; i < xs.length; i++) { if (i) ctx.lineTo(xs[i], bots[i]); else ctx.moveTo(xs[i], bots[i]); }   // the bright lower edge
+        ctx.strokeStyle = rgba(mixc(col, [255, 255, 255], .35), (.35 + .5 * e) * ly.al + .1); ctx.lineWidth = 1.2 + 2 * e; ctx.stroke();
       }
       ctx.restore();
     }
