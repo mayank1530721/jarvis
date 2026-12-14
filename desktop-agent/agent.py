@@ -33,7 +33,7 @@ PORT = 8765
 DEFAULT_ORIGINS = ["https://mayank1530721.github.io"]
 DEFAULT_WORKSPACE = os.path.join(os.path.expanduser("~"), "jarvis-workspace")
 
-MAX_BODY = 3 * 1024 * 1024          # largest request we accept
+MAX_BODY = 24 * 1024 * 1024          # largest request we accept
 MAX_READ = 200 * 1024               # largest file we return in one read
 MAX_WRITE = 2 * 1024 * 1024         # largest file we write in one call
 MAX_LIST = 500                      # most entries returned for one folder
@@ -284,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {
                 "ok": True, "service": "JARVIS Desktop Agent", "version": VERSION,
                 "uptime_seconds": round(time.time() - self.server.started),
-                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "run", "media.control"],
+                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "voice.tts", "voice.words", "run", "media.control"],
                 "execution_enabled": True, "workspace": self.server.root
             })
             return
@@ -317,6 +317,18 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         raise ApiError(404, "Not found")
                 except clipper.ClipError as e:
+                    raise ApiError(400, str(e))
+            elif self.path.startswith("/voice/"):
+                import voice
+                try:
+                    if self.path == "/voice/tts":
+                        out = {"ok": True, "wav_b64": voice.b64(voice.tts(data.get("text"), data.get("voice") or "en-GB-RyanNeural", data.get("rate") or "+0%"))}
+                    elif self.path == "/voice/words":
+                        import base64 as _b
+                        out = {"ok": True, "words": voice.words(_b.b64decode(data.get("wav_b64") or ""), data.get("model") or "tiny")}
+                    else:
+                        raise ApiError(404, "Not found")
+                except voice.VoiceError as e:
                     raise ApiError(400, str(e))
             elif self.path == "/run":
                 out = do_run(root, data.get("command"), data.get("cwd", ""), data.get("timeout"))

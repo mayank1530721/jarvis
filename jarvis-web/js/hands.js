@@ -90,6 +90,10 @@
     clipSearch: function (base, token, query, cc, n) { return call(base, token, "/clip/search", { query: query, cc: !!cc, n: n || 8 }); },
     clipFetch: function (base, token, url) { return call(base, token, "/clip/fetch", { url: url }); },
     clipCut: function (base, token, source, segments, vertical) { return call(base, token, "/clip/cut", { source: source, segments: segments, vertical: !!vertical }); },
+    // Free Edge voice on this laptop (edge-tts + ffmpeg). Resolves to {wav_b64}.
+    tts: function (base, token, text, voice, rate) { return call(base, token, "/voice/tts", { text: text, voice: voice, rate: rate || "+0%" }); },
+    // Word timings from Whisper (faster-whisper). Resolves to {words:[{w,start,end}]}.
+    words: function (base, token, wavB64, model) { return call(base, token, "/voice/words", { wav_b64: wavB64, model: model || "tiny" }); },
     run: function (base, token, command, cwd, timeout) { return call(base, token, "/run", { command: command, cwd: cwd || "", timeout: timeout || 60 }); }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = J;

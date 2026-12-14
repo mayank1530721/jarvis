@@ -24,6 +24,12 @@ big tasks so you can undo anything.
   fix errors and run again. Commands cannot take keyboard input and are stopped after their timeout (60 seconds
   by default, 10 minutes at most).
 
+## Free voice and caption timing (optional)
+Install once: `pip install edge-tts faster-whisper` and `winget install Gyan.FFmpeg`.
+- **Edge voices:** in the Shorts studio pick a voice starting with "Edge" (free Microsoft voices; needs internet).
+- **Word timing:** when the agent is running, Jarvis asks Whisper (`tiny` model, runs on your CPU) for the time of each word, so scene cuts land on the real words. Without it, cuts are estimated as before.
+- First Whisper use downloads the small model (about 75 MB).
+
 ## Safety boundary
 - It listens only on this computer (127.0.0.1), needs the token for everything except `/health`, and only accepts
   calls from the Jarvis page address it was started with. Add another address with `--origin https://example.com`.
