@@ -398,6 +398,7 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - One-time Google setup (free): console.cloud.google.com > new project > enable the Gmail API > OAuth consent screen (External, add your own Gmail as a test user, scope gmail.send) > Credentials > Create OAuth client ID > Web application > under Authorized JavaScript origins add the exact address Jarvis opens from (no path) > copy the client ID into Settings > Advanced > "Google OAuth client ID" > Connect Gmail. Google shows an "unverified app" warning for your own test project; that is expected. Menu names at Google change, so follow the nearest equivalent.
 - Verified: address and WhatsApp parsing, the MIME message, header-injection refusal, the daily cap (unit tests) and the lead card / dialog in a browser. Not tested: the live Google sign-in and a real send (no Google account in the sandbox).
 
+- Ironvale look: Kai and bandit 2D looks, necro_sword prop (scenes.js).
 - PWA: manifest.webmanifest + icons so Jarvis can be installed as an app (Chrome/Edge address-bar install icon). Cache v104.
 ## Build BZ — aurora talk mode
 - Talk mode's glowing strands are replaced by an aurora: four layered curtains of light (the agent's colour, a lighter tint, a teal tint and a deeper shade) rising from a wavy base line, with light rays and a bright lower edge. Height and the ripple along the strip follow `J.speechLevel()`, so it swells and bounces on every spoken word and settles into a slow glow when quiet.
