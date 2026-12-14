@@ -30,6 +30,11 @@ Install once: `pip install edge-tts faster-whisper` and `winget install Gyan.FFm
 - **Word timing:** when the agent is running, Jarvis asks Whisper (`tiny` model, runs on your CPU) for the time of each word, so scene cuts land on the real words. Without it, cuts are estimated as before.
 - First Whisper use downloads the small model (about 75 MB).
 
+## Music (free Spotify)
+Jarvis can say "play Arijit Singh" (opens Spotify's search for it on this computer; on a free account you tap play once)
+and "pause", "next", "previous", "volume up/down", "mute" (Windows media keys, so they control whatever is playing).
+Only `spotify:` and `open.spotify.com` links can be opened, and only the fixed media keys can be pressed. Windows only.
+
 ## Safety boundary
 - It listens only on this computer (127.0.0.1), needs the token for everything except `/health`, and only accepts
   calls from the Jarvis page address it was started with. Add another address with `--origin https://example.com`.

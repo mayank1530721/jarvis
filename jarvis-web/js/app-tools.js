@@ -17,6 +17,7 @@
         parameters: { type: "object", properties: { seconds: { type: "number" }, label: { type: "string" } }, required: ["seconds"] } } },
     { type: "function", function: { name: "calendar_add", description: "Put an event on the user's calendar. 'when' is plain words such as 'tomorrow 5pm', 'friday 10am', '15 dec 7pm' or 'in 2 hours'. Reminds 10 minutes before unless told otherwise.",
         parameters: { type: "object", properties: { title: { type: "string" }, when: { type: "string" }, remind_minutes: { type: "number" }, repeat: { type: "string", enum: ["none", "daily", "weekly", "monthly", "weekdays"] } }, required: ["title", "when"] } } },
+    { type: "function", function: { name: "music", description: "Play music through the user's Spotify on this computer. action 'play' with a song/artist/playlist in query opens Spotify's search for it (the user may need to press play on the result); 'pause' (toggles play/pause), 'next', 'prev', 'volume_up', 'volume_down', 'mute' control whatever is already playing. Needs the desktop agent running.", parameters: { type: "object", properties: { action: { type: "string", enum: ["play", "pause", "next", "prev", "volume_up", "volume_down", "mute"] }, query: { type: "string" } }, required: ["action"] } } },
     { type: "function", function: { name: "calendar_list", description: "List what is on the user's calendar in the next N days (default 7)." , parameters: { type: "object", properties: { days: { type: "number" } } } } },
     { type: "function", function: { name: "calendar_remove", description: "Delete a calendar event by a few words of its title.", parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } } },
     { type: "function", function: { name: "alarm_set", description: "Set an alarm that rings (sound, pop-up and a spoken line) while Jarvis is open. Give 'time' as 24-hour HH:MM for a daily or weekday alarm, or 'when' in plain words for a one-time alarm.",
@@ -575,6 +576,20 @@
       if (!at) return "I could not read that time. Ask the user for a clearer day and time.";
       const e = J.calendar.addEvent({ title, start: at, remind: [remind_minutes == null ? 10 : remind_minutes], repeat }); logActivity("Calendar: " + e.title, S.acting || S.agent); J.gcalAuto && J.gcalAuto("event", e);
       return "Added '" + e.title + "' for " + J.calendar.fmt(e.start, true) + ".";
+    },
+    music: async ({ action, query }) => {
+      const map = { pause: "play_pause", next: "next", prev: "prev", volume_up: "vol_up", volume_down: "vol_down", mute: "mute" };
+      const tok = handsToken();
+      if (action === "play") {
+        const q = String(query || "").trim(); if (!q) return "Tell me what to play.";
+        const web = "https://open.spotify.com/search/" + encodeURIComponent(q);
+        if (!tok) return "The desktop agent is not connected, so I cannot open Spotify for you. Open this link: " + web;
+        try { await J.hands.openMusic(handsBase(), tok, "spotify:search:" + encodeURIComponent(q)); logActivity("Opened Spotify for " + q, S.acting || S.agent); return "Opened Spotify's search for \"" + q + "\". On a free Spotify account I cannot press play for you: tap play on the result, then I can pause, skip and change the volume."; }
+        catch (e) { return "Could not open Spotify (" + e.message + "). Link: " + web; }
+      }
+      if (!map[action]) return "Unknown music action.";
+      if (!tok) return "The desktop agent is not connected, so I cannot control the music.";
+      try { await J.hands.media(handsBase(), tok, map[action]); return "Done: " + action.replace("_", " ") + "."; } catch (e) { return "Could not control the music: " + e.message; }
     },
     calendar_list: ({ days }) => { const u = J.calendar.upcoming(Date.now(), days || 7); const g = (J.gcalCache ? J.gcalCache() : []).filter(x => x.start > Date.now() && x.start < Date.now() + (days || 7) * 86400000).map(x => J.calendar.fmt(x.start, true) + " " + x.title + " (Google)"); const all = u.slice(0, 20).map(o => J.calendar.fmt(o.start, true) + " " + o.title).concat(g); return all.length ? all.join("\n") : "Nothing on the calendar."; },
     calendar_remove: ({ title }) => J.calendar.removeEvent(title) ? "Removed." : "No event matched that.",
