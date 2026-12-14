@@ -94,6 +94,8 @@
     tts: function (base, token, text, voice, rate) { return call(base, token, "/voice/tts", { text: text, voice: voice, rate: rate || "+0%" }); },
     // Word timings from Whisper (faster-whisper). Resolves to {words:[{w,start,end}]}.
     words: function (base, token, wavB64, model) { return call(base, token, "/voice/words", { wav_b64: wavB64, model: model || "tiny" }); },
+    media: function (base, token, action) { return call(base, token, "/media", { action: action }); },
+    openMusic: function (base, token, uri) { return call(base, token, "/music/open", { uri: uri }); },
     run: function (base, token, command, cwd, timeout) { return call(base, token, "/run", { command: command, cwd: cwd || "", timeout: timeout || 60 }); }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = J;

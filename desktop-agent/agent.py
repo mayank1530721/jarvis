@@ -226,6 +226,34 @@ def do_run(root, command, cwd_rel="", timeout=None):
             "seconds": round(time.time() - started, 2), "output": text, "clipped": clipped}
 
 
+# ---- music: media keys and opening Spotify (fixed whitelist, no free-form commands) ----
+MEDIA_KEYS = {"play_pause": 0xB3, "next": 0xB0, "prev": 0xB1, "stop": 0xB2, "vol_up": 0xAF, "vol_down": 0xAE, "mute": 0xAD}
+SPOTIFY_RE = re.compile(r"^(spotify:[A-Za-z0-9:%._~+-]{1,300}|https://open\.spotify\.com/[A-Za-z0-9/%._~?=&+-]{1,300})$")
+
+
+def do_media(action):
+    if action not in MEDIA_KEYS:
+        raise ApiError(400, "Unknown media action. Use: " + ", ".join(sorted(MEDIA_KEYS)))
+    if os.name != "nt":
+        raise ApiError(400, "Media keys are only supported on Windows.")
+    import ctypes
+    vk = MEDIA_KEYS[action]
+    ctypes.windll.user32.keybd_event(vk, 0, 0, 0)
+    ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
+    return {"ok": True, "action": action}
+
+
+def do_open_music(uri):
+    uri = (uri or "").strip()
+    if not SPOTIFY_RE.match(uri):
+        raise ApiError(400, "Only spotify: links and open.spotify.com links can be opened.")
+    if os.name == "nt":
+        os.startfile(uri)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", uri], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"ok": True, "opened": uri}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "JarvisAgent/" + VERSION
 
@@ -284,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {
                 "ok": True, "service": "JARVIS Desktop Agent", "version": VERSION,
                 "uptime_seconds": round(time.time() - self.server.started),
-                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "voice.tts", "voice.words", "run", "media.control"],
+                "capabilities": ["health", "status", "fs.list", "fs.read", "fs.write", "fs.put", "clip", "voice.tts", "voice.words", "media", "music.open", "run", "media.control"],
                 "execution_enabled": True, "workspace": self.server.root
             })
             return
@@ -330,6 +358,10 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(404, "Not found")
                 except voice.VoiceError as e:
                     raise ApiError(400, str(e))
+            elif self.path == "/media":
+                out = do_media(data.get("action"))
+            elif self.path == "/music/open":
+                out = do_open_music(data.get("uri"))
             elif self.path == "/run":
                 out = do_run(root, data.get("command"), data.get("cwd", ""), data.get("timeout"))
             else:
