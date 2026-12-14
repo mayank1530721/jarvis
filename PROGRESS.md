@@ -417,3 +417,4 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - Free voice: desktop-agent voice.py (edge-tts voices, faster-whisper word timings) + /voice/tts, /voice/words; Shorts studio Edge voices; scene cuts follow real word times (timeScenesByWords). Not verified live (sandbox cannot reach Microsoft or Hugging Face).
 
 - Music (free Spotify): agent /media (Windows media keys, fixed whitelist) and /music/open (spotify: links only); Jarvis tool `music` (play opens Spotify search; pause/next/prev/volume). Free accounts cannot be auto-played (Spotify needs Premium for that). Earlier Spotify attempts were removed in 8165bb0; this is a small server-side whitelist version. Removed stale test_media_controls.py line from CI.
+- Music: save_playlist / playlist actions store Spotify playlists (jarvis.playlists) and open spotify:playlist:ID:play via the agent. Untested on a real Spotify app.
