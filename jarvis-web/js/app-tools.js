@@ -3,6 +3,7 @@
 "use strict";
   // ---------- tools the agents can use ----------
   const TOOLS = [
+    { type: "function", function: { name: "recall_memory", description: "Search this workspace's OLDER conversation (saved notes and the exact old messages). Use it when the user refers to something from earlier that you cannot see, or asks 'what did we decide about X'.", parameters: { type: "object", properties: { query: { type: "string", description: "A few keywords" } }, required: ["query"] } } },
     // No-argument functions must omit "parameters": Gemini's OpenAI-compatible endpoint rejects an empty schema.
     { type: "function", function: { name: "get_time", description: "Get the current local date and time." } },
     { type: "function", function: { name: "open_website", description: "Open a website in a new browser tab.",
@@ -579,6 +580,7 @@
       const e = J.calendar.addEvent({ title, start: at, remind: [remind_minutes == null ? 10 : remind_minutes], repeat }); logActivity("Calendar: " + e.title, S.acting || S.agent); J.gcalAuto && J.gcalAuto("event", e);
       return "Added '" + e.title + "' for " + J.calendar.fmt(e.start, true) + ".";
     },
+    recall_memory: async ({ query }) => { const r = J.memo.recall(S.acting || S.agent, query, 6); return r.length ? r.join("\n") : "Nothing found about that in the older conversation."; },
     music: async ({ action, query, name }) => {
       const lists = () => store.get("jarvis.playlists", {});
       if (action === "save_playlist") {

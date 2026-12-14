@@ -18,7 +18,11 @@
     set(v) { if (Array.isArray(v) && !v.length) S.privHist = {}; }   // assigning [] clears every private conversation
   });
   const hist = id => { id = id || S.agent; return S.histories[id] || (S.histories[id] = store.get("jarvis.history." + id, [])); };
-  const saveHist = id => { S.histories[id] = hist(id).slice(-60); store.set("jarvis.history." + id, S.histories[id]); };
+  const saveHist = id => {
+    const h = hist(id);
+    if (h.length > 80) { let n = h.length - 60; while (n < h.length && h[n].role !== "user") n++; if (n < h.length) J.memo.archive(id, h.splice(0, n)); }   // never lost: the overflow is archived and searchable
+    S.histories[id] = h; store.set("jarvis.history." + id, h);
+  };
   const agent = id => J.AGENTS[id || S.agent];
   const userCount = id => hist(id).filter(m => m.role === "user").length;
 

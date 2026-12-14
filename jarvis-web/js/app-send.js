@@ -133,6 +133,7 @@
     S.acting = outerActing;
     if (!as) S.busy = false;
     renderVitals(); renderPanels(); renderAgents();
+    if (!as && !S.privateChat) compactMemory(id);
     if (!S.speaking) setState("idle");
     if (!S.busy) { const last = h[h.length - 1]; if (last && last.role === "assistant" && last.content) maybeChime(text, last.content); compactHistory(id); }
   }

@@ -424,3 +424,5 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - UI polish: removed stray \n text on the left column, phone header (name, clock, 3-column buttons, no clipping), bigger dialog titles, even button rows, card hover, first-run card border.
 
 - Clock is now 12-hour (top clock, activity times, calendar world clocks).
+
+- Five workspaces with jobs + memory: memo.js/app-memo.js. Older chat (beyond the 16 messages the model reads) is merged into per-agent notes by the model (all details kept; extractive fallback), full old messages archived and searchable (recall_memory tool), /fresh and Tools > Fresh start, /memo shows notes. Jobs: JARVIS command, FRIDAY sales, VISION research, KHONSHU video studio + plan reviewer, ULTRON builder. Model-written summaries not tested live (needs a key).
