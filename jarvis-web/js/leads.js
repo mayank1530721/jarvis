@@ -42,10 +42,30 @@
   function batch(n) {
     return all().filter(function (x) { return x.status === "drafted" && x.draft; }).sort(function (a, b) { return (a.score == null ? 101 : a.score) - (b.score == null ? 101 : b.score); }).slice(0, n || 20);
   }
+  // ---- follow-ups: a pitched cafe that has not replied gets a nudge after 2 days, a last one 3 days later, then it is marked dead ----
+  var DAY = 86400000, WAITS = [2 * DAY, 3 * DAY];
+  function pitchedAt(x) { var t = 0; (x.history || []).forEach(function (h) { if (h.status === "pitched") t = Math.max(t, h.at); }); return t; }
+  function lastTouch(x) { return Math.max(pitchedAt(x), x.fuAt || 0); }
+  function due(now) {
+    now = now || Date.now();
+    return all().filter(function (x) { var n = x.fu || 0; return x.status === "pitched" && pitchedAt(x) && n < WAITS.length && now - lastTouch(x) >= WAITS[n]; })
+      .sort(function (a, b) { return lastTouch(a) - lastTouch(b); });
+  }
+  // The nudge text. n = how many follow-ups were already sent (0 or 1).
+  function nudge(x, n) {
+    var nm = clean(x && x.name, 60) || "there";
+    return (n || 0) === 0
+      ? "Hi " + nm + " team, just checking if you saw my message about getting more Google reviews with a tap card. I can show you a 2-minute demo in person whenever suits you. - Mayank"
+      : "Hi " + nm + " team, last message from me. If getting more reviews matters, reply 'demo' and I will come by. If now is not the time, no problem at all. - Mayank";
+  }
+  function followedUp(id) {
+    var l = all(), x = l.filter(function (y) { return y.id === id; })[0]; if (!x) throw new Error("No such lead.");
+    x.fu = (x.fu || 0) + 1; x.fuAt = Date.now(); x.updated = x.fuAt; save(l); return x;
+  }
   function csv() {
     var cols = ["name", "city", "status", "score", "website", "instagram", "phone", "notes"];
     return cols.join(",") + "\n" + all().map(function (x) { return cols.map(function (c) { var v = String(x[c] == null ? "" : x[c]).replace(/"/g, '""'); return /[",\n]/.test(v) ? '"' + v + '"' : v; }).join(","); }).join("\n");
   }
-  J.leads = { SEGMENTS: SEGMENTS, STATUSES: STATUSES, add: add, get: get, byHost: byHost, update: update, remove: remove, list: list, counts: counts, batch: batch, csv: csv, host: host, handle: handle };
+  J.leads = { SEGMENTS: SEGMENTS, STATUSES: STATUSES, add: add, get: get, byHost: byHost, update: update, remove: remove, list: list, counts: counts, batch: batch, due: due, nudge: nudge, followedUp: followedUp, csv: csv, host: host, handle: handle };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);

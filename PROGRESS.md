@@ -418,3 +418,5 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 
 - Music (free Spotify): agent /media (Windows media keys, fixed whitelist) and /music/open (spotify: links only); Jarvis tool `music` (play opens Spotify search; pause/next/prev/volume). Free accounts cannot be auto-played (Spotify needs Premium for that). Earlier Spotify attempts were removed in 8165bb0; this is a small server-side whitelist version. Removed stale test_media_controls.py line from CI.
 - Music: save_playlist / playlist actions store Spotify playlists (jarvis.playlists) and open spotify:playlist:ID:play via the agent. Untested on a real Spotify app.
+
+- Follow-ups: leads.due/nudge/followedUp (nudge 2 days after pitch, last one 3 days later, then give up); Leads > Follow-ups panel with badge, WhatsApp/Email/Copy; tool leads_followups. Browser smoke passed.
