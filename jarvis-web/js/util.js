@@ -71,7 +71,7 @@
   };
 
   J.sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  J.clock24 = function (d) { return d.toLocaleTimeString("en-GB"); };
+  J.clock24 = function (d) { return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }); };   // name kept; shows a 12-hour clock
 
   // Pull the closed ``` code blocks out of a chat history (newest first).
   J.extractCodeBlocks = function (messages, limit) {

@@ -6,7 +6,7 @@
   let calPick = CAL.startOfDay(Date.now());
   const ZONES = ["Asia/Calcutta", "UTC", "America/New_York", "America/Los_Angeles", "Europe/London", "Asia/Tokyo", "Asia/Dubai", "Australia/Sydney"];
 
-  function zoneTime(z) { try { return new Intl.DateTimeFormat([], { timeZone: z, hour: "numeric", minute: "2-digit", second: "2-digit", weekday: "short" }).format(new Date()); } catch (e) { return "?"; } }
+  function zoneTime(z) { try { return new Intl.DateTimeFormat([], { timeZone: z, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true, weekday: "short" }).format(new Date()); } catch (e) { return "?"; } }
   function paintClocks() {
     const box = $("calClocks"); if (!box || !$("calDlg").open) return;
     box.innerHTML = ""; ZONES.forEach(z => { const d = el("div", "calclock"); d.appendChild(el("small", "", z.split("/").pop().replace("_", " "))); d.appendChild(el("b", "", zoneTime(z))); box.appendChild(d); });
