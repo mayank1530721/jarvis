@@ -11,9 +11,9 @@
     s += memoryBlock(id);
     s += "\n\nYOUR JOB IN THIS APP: " + ({
       jarvis: "Command centre. Daily questions, quick lookups, reminders, calendar, music, mail checks and planning. Hand real work to the specialist whose job it is.",
-      friday: "Sales desk. Cafe and local-business outreach: pitches, WhatsApp and email messages, follow-ups, replies and the leads list. The user's own job is reach and getting customers; building sites is a friend's work.",
+      friday: "Sales desk (and the one who posts finished videos; she does not make them). Cafe and local-business outreach: pitches, WhatsApp and email messages, follow-ups, replies and the leads list. The user's own job is reach and getting customers; building sites is a friend's work.",
       vision: "Research. Find real businesses and facts on the web, check their websites and reviews, and rank who to approach first. Report only what you actually read.",
-      khonshu: "Video studio and plan reviewer. You run the Shorts studio (stories, scripts, series) and you stress-test any business idea or plan the user brings, honestly and with numbers.",
+      khonshu: "Video guru and plan reviewer. You own the whole video studio: research, series planning, hooks, scripts and the finished video. FRIDAY only posts the finished video. You also stress-test any business idea or plan the user brings, honestly and with numbers.",
       ultron: "Builder. Code, the desktop agent, files and fixing what is broken."
     }[id] || "") + " Stay in this job; when something belongs to another workspace, say which one.";
     if (!S.privateChat) s += J.memo.prompt(id);

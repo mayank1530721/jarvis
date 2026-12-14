@@ -28,7 +28,7 @@
 
   function updateStoryforgeFreeStatus() {
     const box = $("shFreeStatus"); if (!box) return;
-    const options = [cfgFor("friday", true), cfgFor("vision", true), cfg(), orKey() ? orCfg() : null];
+    const options = [cfgFor("khonshu", true), cfg(), orKey() ? orCfg() : null];
     const active = options.find(c => c && c.key && J.storyforge.isFreeProvider(c));
     box.classList.toggle("is-blocked", !active);
     if (!active) {
@@ -79,6 +79,8 @@
 
   // StoryForge is $0-only: free-tier Gemini Flash, OpenRouter :free, or local Ollama.
   // It deliberately has no paid-provider fallback, even when the general Jarvis chat has one configured.
+  // KHONSHU runs the whole video studio. His council persona is for reviewing plans; for writing and research he is just the studio's head: plain, precise, no roasting.
+  const STUDIO_PERSONA = "You are KHONSHU, head of this video studio: research, series planning, hooks and scripts for original animated Shorts. Be precise and practical. Follow the output format you are given exactly. No jokes, roasts or slang inside scripts or JSON.";
   async function storyforgeAsk(agentId, rules, userContent, over) {
     const shared = cfg();
     const rawCandidates = [cfgFor(agentId, true), shared, orKey() ? orCfg() : null];
@@ -96,7 +98,7 @@
       candidates.push({ ...c, fallbacks: J.storyforge.freeFallbacks(c, configured) });
     });
     if (!candidates.length) throw new Error("StoryForge Free Mode: choose Google AI Studio Free Tier (Gemini Flash, with billing disabled), an OpenRouter :free model, or local Ollama. Paid APIs and paid fallbacks are blocked.");
-    const system = J.prefs.get(agentId).persona + "\n" + rules +
+    const system = (agentId === "khonshu" ? STUDIO_PERSONA : J.prefs.get(agentId).persona) + "\n" + rules +
       (shared.name ? "\nThe user's name is " + shared.name + "." : "") + memoryBlock(agentId);
     let lastError;
     // Try each configured free provider in order. Keep the model-level free fallbacks
@@ -122,14 +124,14 @@
     throw new Error("No configured free AI provider could complete this request.");
   }
 
-  // ---- STORYFORGE / VISION: evidence-led topic, hook and series intelligence ----
+  // ---- STORYFORGE / KHONSHU: evidence-led topic, hook and series intelligence ----
   async function researchBrief(force, topic, style, options) {
     topic = String(topic || $("shTopic").value || "").trim(); style = style || $("shStyle").value;
     const signal = options && options.signal;
     if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
     const key = J.storyforge.cacheKey(topic, style), cached = store.get("jarvis.shortsResearch", null);
     if (!force && cached && cached.version === 4 && cached.key === key && cached.text && Date.now() - cached.t < 6 * 3600 * 1000) return cached.text;
-    const qs = J.storyforge.researchQueries(topic, style), stop = ticking("VISION is hunting topics, proven hook mechanics, viewer signals and series opportunities");
+    const qs = J.storyforge.researchQueries(topic, style), stop = ticking("KHONSHU is hunting topics, proven hook mechanics, viewer signals and series opportunities");
     try {
       const found = await Promise.all(qs.map(async q => { if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; } try { return await J.build.webSearchDetailed(q, undefined, signal); } catch (e) { if (isCancelled(e) || (signal && signal.aborted)) throw e; return { results: [], diagnostics: ["search failed"] }; } }));
       const byUrl = new Map();
@@ -151,7 +153,7 @@
       }));
       const notes = pages.join("\n\n---\n\n");
       if (notes.length < 450) return "";
-      const raw = String(await storyforgeAsk("vision", J.storyforge.researchPrompt(topic, style), "RESEARCH DATE: " + new Date().toISOString() + "\nSEARCH QUERIES:\n" + qs.join("\n") + "\n\nINDEPENDENT SOURCE NOTES:\n" + notes, { maxTokens: 4200, timeout: 90000, signal }) || "").trim();
+      const raw = String(await storyforgeAsk("khonshu", J.storyforge.researchPrompt(topic, style), "RESEARCH DATE: " + new Date().toISOString() + "\nSEARCH QUERIES:\n" + qs.join("\n") + "\n\nINDEPENDENT SOURCE NOTES:\n" + notes, { maxTokens: 4200, timeout: 90000, signal }) || "").trim();
       if (signal && signal.aborted) { const cancelled = new Error("Cancelled by user"); cancelled.cancelled = true; throw cancelled; }
       const parsed = J.shorts.jsonOf(raw), text = parsed ? J.storyforge.researchText(parsed) : raw.slice(0, 6000);
       if (text.length > 100) store.set("jarvis.shortsResearch", { t: Date.now(), key, text, dossier: parsed || null, sources: sources.map(x => x.url), version: 4 });
@@ -200,7 +202,7 @@
     options = options || {};
     if (shortBusy) return;
     const seed = $("shTopic").value.trim();
-    shortBusy = true; const job = beginShortJob("FRIDAY is preparing your series plan…");
+    shortBusy = true; const job = beginShortJob("KHONSHU is preparing your series plan…");
     try {
       const n = Number($("shEps").value) || 12, sec = $("shLen").value, style = $("shStyle").value;
       let research = String(options.researchNotes || "");
@@ -209,11 +211,11 @@
         catch (researchError) {
           if (J.storyforge.isResearchCancellation(researchError) || job.signal.aborted) throw researchError;
           console.warn("StoryForge series planning will continue without a research dossier:", researchError);
-          shMsg("VISION research is unavailable right now. FRIDAY will still build the series from an original concept…");
+          shMsg("KHONSHU research is unavailable right now. KHONSHU will still build the series from an original concept…");
         }
       }
       if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
-      const stop = ticking("FRIDAY is planning " + n + " connected episodes (series bible, character arcs, mysteries and cliffhangers)");
+      const stop = ticking("KHONSHU is planning " + n + " connected episodes (series bible, character arcs, mysteries and cliffhangers)");
       let out;
       try {
         let seedBrief;
@@ -224,20 +226,20 @@
         } else {
           seedBrief = seed ? "Series seed: "+seed+"\nBuild a distinctive season with a binge-worthy episode-to-episode question chain." : "No story seed was supplied. Invent an original, highly clickable Roblox animated series concept from scratch. Use the research dossier for audience opportunity only; do not copy existing stories. Choose a strong premise, world rule, protagonist desire and serial engine, then plan the full connected season.";
         }
-        out = await storyforgeAsk("friday", J.storyforge.seasonPrompt(n,sec,style,research), seedBrief, {maxTokens:12000,timeout:110000,signal:job.signal});
+        out = await storyforgeAsk("khonshu", J.storyforge.seasonPrompt(n,sec,style,research), seedBrief, {maxTokens:12000,timeout:110000,signal:job.signal});
       } finally { stop(); }
       if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), {cancelled:true});
       let season = J.storyforge.parseSeason(out,n);
       if (!season) {
-        shMsg("FRIDAY's first season draft missed the required format. Asking it to rebuild the complete season…");
-        const fixedFormat = await storyforgeAsk("friday",J.storyforge.seasonFormatRepairPrompt(out,n,sec,style),"Return a complete corrected season JSON with exactly "+n+" episodes. Do not omit any episode or required field.",{maxTokens:12000,timeout:110000,signal:job.signal});
+        shMsg("KHONSHU's first season draft missed the required format. Asking it to rebuild the complete season…");
+        const fixedFormat = await storyforgeAsk("khonshu",J.storyforge.seasonFormatRepairPrompt(out,n,sec,style),"Return a complete corrected season JSON with exactly "+n+" episodes. Do not omit any episode or required field.",{maxTokens:12000,timeout:110000,signal:job.signal});
         season = J.storyforge.parseSeason(fixedFormat,n);
       }
       if (!season) { shMsg("The season draft was incomplete after a format retry. Nothing was saved. Try again with 10 episodes or a shorter story seed."); return; }
       season.style=style; season.sec=sec; season.research=research; season.ideaSource=options.idea?(options.ideaMode==="research"?"research":"original"):"planner"; season.audit=J.storyforge.auditFullSeason(season);
       if (season.audit.issues.length) {
         try {
-          const repair=await storyforgeAsk("friday",J.storyforge.seasonRepairPrompt(season,season.audit),"Repair the season plan. Return the full JSON.",{maxTokens:12000,timeout:110000,signal:job.signal});
+          const repair=await storyforgeAsk("khonshu",J.storyforge.seasonRepairPrompt(season,season.audit),"Repair the season plan. Return the full JSON.",{maxTokens:12000,timeout:110000,signal:job.signal});
           const fixed=J.storyforge.parseSeason(repair,n);
           if (fixed) { fixed.style=style; fixed.sec=sec; fixed.research=research; fixed.ideaSource=season.ideaSource; fixed.audit=J.storyforge.auditFullSeason(fixed); if(fixed.audit.score>season.audit.score)season=fixed; }
         } catch(repairError) { if(isCancelled(repairError))throw repairError; console.warn("StoryForge quality repair unavailable; keeping first valid draft",repairError); }
@@ -285,7 +287,7 @@
   }
   async function findIdeas(mode) {
     if(shortBusy)return; mode=mode==="research"?"research":"original";
-    shortBusy=true; const job=beginShortJob(mode==="research"?"VISION is researching series opportunities…":"VISION is inventing original Roblox series concepts…");bar(null);$("shIdeas").innerHTML="";
+    shortBusy=true; const job=beginShortJob(mode==="research"?"KHONSHU is researching series opportunities…":"KHONSHU is inventing original Roblox series concepts…");bar(null);$("shIdeas").innerHTML="";
     try {
       let notes="";
       if(mode==="research"){
@@ -293,12 +295,12 @@
         catch(err){if(isCancelled(err)||job.signal.aborted)throw err;console.warn("Series opportunity research unavailable; continuing without trend claims:",err);}
       }
       if(job.signal.aborted)throw Object.assign(new Error("Cancelled by user"),{cancelled:true});
-      const out=await storyforgeAsk("vision",J.storyforge.seriesIdeaPrompt($("shStyle").value,notes,6),
+      const out=await storyforgeAsk("khonshu",J.storyforge.seriesIdeaPrompt($("shStyle").value,notes,6),
         mode==="research"?(notes?"Find 6 differentiated research-informed series opportunities.":"Research was unavailable. Generate 6 original concepts and do not claim they are trending."):"Invent 6 original Roblox series concepts from scratch. Prioritize serial depth and originality over trendiness.",
         {signal:job.signal,maxTokens:6500,timeout:90000});
       if(job.signal.aborted)throw Object.assign(new Error("Cancelled by user"),{cancelled:true});
       const results=J.storyforge.parseSeriesIdeas(out,8);
-      if(!results.length){shMsg("VISION did not return complete series concepts. Try again, or type your own idea.");return;}
+      if(!results.length){shMsg("KHONSHU did not return complete series concepts. Try again, or type your own idea.");return;}
       renderSeriesIdeas(results,notes,mode);
       shMsg("Found "+results.length+" series concepts. Compare serial depth and originality, then plan the strongest one.");
     } catch(e){shMsg(isCancelled(e)?"Cancelled. No ideas were added.":"Could not generate series ideas: "+e.message);}
@@ -307,12 +309,12 @@
   async function writeScript(extra) {
     extra = extra && extra.series ? extra : null; if (!extra) curEp = null;
     if (shortBusy) return; const topic = $("shTopic").value.trim(); if (!topic) { shMsg("Type or pick a story idea first."); return; }
-    shortBusy = true; const job = beginShortJob("FRIDAY is writing the script…"); bar(null);
+    shortBusy = true; const job = beginShortJob("KHONSHU is writing the script…"); bar(null);
     try {
       const research = extra && extra.series.research || await researchBrief(false, topic, $("shStyle").value, { signal: job.signal }), ctx = { research };
       if (extra) { ctx.series = extra.series; ctx.episode = { n: extra.ep.n, beat: extra.ep.beat }; ctx.prev = extra.series.episodes.filter(e => e.n < extra.ep.n && e.summary).slice(-5).map(e => ({ n: e.n, summary: e.summary, hook: e.actualHook || e.hook })); }
       const anim = $("shLook").value !== "footage"; let rules = anim ? J.shorts.animatedRules($("shStyle").value, $("shLen").value, ctx) : J.shorts.writerRules($("shStyle").value, $("shLen").value, ctx);
-      rules += "\nFULL VISION RESEARCH DOSSIER (evidence and interpretation; use for topic/hook taste, never copy):\n" + String(research || "").slice(0, 5200) + "\n";
+      rules += "\nFULL KHONSHU RESEARCH DOSSIER (evidence and interpretation; use for topic/hook taste, never copy):\n" + String(research || "").slice(0, 5200) + "\n";
       const prior = extra ? extra.series.episodes.filter(e => e.n < extra.ep.n && e.draft && e.draft.story).slice(-4) : [], recentFp = prior.map(e => J.variety.fingerprint(e.draft.story, e.draft.script));
       const vOpts = { shapes: prior.map(e => e.shape).filter(Boolean), endings: prior.map((e, i) => recentFp[i].ending) }, vSeed = (extra ? extra.series.id + ":" + extra.ep.n : topic) + ":" + (extra && extra.ep.redo || 0);
       if (anim) rules += J.variety.brief(recentFp, vSeed, vOpts);
@@ -323,12 +325,12 @@
       let hook = ""; const sec = $("shLen").value;
       try {
         shMsg("Step 1 of 2: StoryForge is testing 8 different hook angles...");
-        hook = ((J.storyforge.parseHookLab(await storyforgeAsk("friday", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.", { signal: job.signal })) || {}).best || "");
+        hook = ((J.storyforge.parseHookLab(await storyforgeAsk("khonshu", J.storyforge.hookPrompt(topic, research, extra ? extra.ep : { title: topic, beat: topic }, ctx.prev || []), "Generate 8 distinct cold opens and select the strongest.", { signal: job.signal })) || {}).best || "");
       } catch (e) { if (isCancelled(e)) throw e; hook = ""; }
       if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
-      shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "FRIDAY is writing the script...");
+      shMsg(hook ? "Hook chosen: \"" + hook + "\". Step 2 of 2: writing the story..." : "KHONSHU is writing the script...");
       const brief = "Story idea: " + topic + (hook ? "\n\nThe FIRST sentence must be exactly this hook: \"" + hook + "\"" : "");
-      let s = parse(await storyforgeAsk("friday", rules, brief, { signal: job.signal }));
+      let s = parse(await storyforgeAsk("khonshu", rules, brief, { signal: job.signal }));
       const hookMismatch = candidate => !!(hook && candidate && !J.storyforge.hookMatches(candidate.script, hook));
       let bad = s ? J.shorts.check(s, $("shLen").value) : ["the reply was not valid"];
       if (hookMismatch(s)) bad.push("the script did not preserve the selected StoryForge hook as its exact first spoken line");
@@ -353,7 +355,7 @@
         shMsg("Editor pass " + (pass + 1) + "/2: improving " + critique);
         const repairBrief = brief + "\n\nEDITOR NOTES: " + critique + ". Rewrite the complete story, not just the notes. Strengthen cause and effect, character choices, escalation, twist setup/payoff and visual specificity. Keep the premise and series continuity. Do not pad the word count.";
         if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
-        const candidate = parse(await storyforgeAsk("friday", rules, repairBrief, { signal: job.signal }));
+        const candidate = parse(await storyforgeAsk("khonshu", rules, repairBrief, { signal: job.signal }));
         if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
         if (!candidate) continue;
         const candidateBad = J.shorts.check(candidate, $("shLen").value);
@@ -366,7 +368,7 @@
         if (candidateScore > bestScore || (candidateScore === bestScore && candidateBad.length < bad.length)) { s = candidate; bad = candidateBad; bestScore = candidateScore; }
       }
       if (job.signal.aborted) throw Object.assign(new Error("Cancelled by user"), { cancelled: true });
-      if (!s) { shMsg("FRIDAY did not return a usable script. Press Write script again."); return; }
+      if (!s) { shMsg("KHONSHU did not return a usable script. Press Write script again."); return; }
       if (extra) { const tag = " (Ep " + extra.ep.n + ")"; if (s.title && !/\(Ep \d+\)/.test(s.title)) s.title = s.title.slice(0, 90 - tag.length) + tag; s.description = (s.description + " " + J.variety.cta(extra.ep.n, extra.series.episodes.length, extra.series.id)).trim(); if (Array.isArray(s.tags)) s.tags = J.variety.tags(extra.ep.n, extra.series.id, s.tags.slice(0, 2)); }
       fillScript(s); store.set("jarvis.shortsDraft", s);
       if (extra) saveEpisode({ shape: J.variety.plan(vSeed, vOpts).shape[0], draft: s, summary: s.summary || s.script.slice(0, 160), actualHook: s.script.split(/(?<=[.!?])\\s+/)[0] || "" });
