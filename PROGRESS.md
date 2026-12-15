@@ -430,3 +430,4 @@ Test GitHub "Creating new repositories" line (build E+), an OpenRouter key in Se
 - KHONSHU is the video guru: all Shorts studio research, series planning, hooks and scripts now run as KHONSHU (plain studio persona, not the council roast voice); VISION and FRIDAY are out of the video flow; FRIDAY only posts via Uplika. /studio opens the studio.
 
 - Premium look (css/premium.css, loaded last): readable sans for everything you read, mono only for tiny HUD labels, sentence-case pill controls, layered glass panels, tall input bar with a filled Send, side columns scroll instead of squashing, dialogs restyled. Per-agent colours and shapes unchanged.
+- Click feedback (feedback.js): every button dips when pressed, flashes a ring on click, and shows "Clicked: X - working..." when nothing on screen changes within 0.45 s. Disabled buttons look disabled.

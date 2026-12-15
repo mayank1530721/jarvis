@@ -206,3 +206,14 @@ dialog:not(.sf-dialog) label:first-of-type { margin-top: 8px; }
   .toolwrap { display: contents; }
   dialog:not(.sf-dialog) { padding: 18px; }
 }
+
+/* ---------- click feedback (feedback.js) ---------- */
+button, .act-card, [role=button] { cursor: pointer; }
+button:disabled, button[aria-disabled=true] { opacity: .45; cursor: not-allowed; filter: saturate(.6); }
+button.is-pressed, .act-card.is-pressed, .lig a.is-pressed { transform: scale(.95); filter: brightness(1.35); transition: transform .06s, filter .06s; }
+button.is-ok, .act-card.is-ok, .lig a.is-ok { animation: clickOk .5s ease-out; }
+@keyframes clickOk { 0% { box-shadow: 0 0 0 0 rgba(var(--c-rgb), .75); } 100% { box-shadow: 0 0 0 14px rgba(var(--c-rgb), 0); } }
+#clickToast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 9999; max-width: min(92vw, 460px); padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(var(--c-rgb), .6); background: rgba(5, 12, 20, .94); color: #fff; font: 12px var(--mono); letter-spacing: .5px; box-shadow: 0 8px 30px rgba(0, 0, 0, .5), 0 0 18px rgba(var(--c-rgb), .25); pointer-events: none; }
+#clickToast::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: var(--c); animation: toastDot 1s ease-in-out infinite; }
+@keyframes toastDot { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { button.is-ok, .act-card.is-ok { animation: none; } #clickToast::before { animation: none; } }
