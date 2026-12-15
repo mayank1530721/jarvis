@@ -1,0 +1,97 @@
+/* Premium finish. Same HUD identity and per-agent colours, but: readable sans for everything you read, mono kept for tiny
+   instrument labels, sentence-case controls, calmer contrast steps, one spacing rhythm, softer glass. Loaded last. */
+body {
+  --sans: Inter, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dim: color-mix(in srgb, var(--dim) 78%, #fff 22%);
+  font-family: var(--sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+
+/* ---- header: name with weight, controls as quiet pills ---- */
+.top { padding: 10px 18px; min-height: 62px; }
+.title { font: 700 15px var(--sans); letter-spacing: 5px; }
+.sub { font: 500 10.5px var(--sans); letter-spacing: 1.6px; opacity: .8; }
+#clock { font: 600 26px var(--mono); letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.actions button { font: 600 12.5px var(--sans); letter-spacing: .2px; text-transform: none; padding: 8px 14px; border-radius: 999px; color: color-mix(in srgb, var(--text) 78%, transparent); border-color: rgba(var(--base-rgb), .26); transition: color .18s var(--ease), border-color .18s var(--ease), background .18s var(--ease), box-shadow .18s var(--ease), transform .12s var(--ease); }
+.actions button:hover, .actions button.on { color: var(--text); background: rgba(var(--c-rgb), .12); }
+
+/* ---- panels: layered glass, quieter section labels ---- */
+.panel { padding: 16px 18px; border-radius: 14px; box-shadow: 0 18px 46px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(var(--hi-rgb), .10), inset 0 0 0 1px rgba(var(--base-rgb), .05); }
+.ph { font: 600 10.5px var(--sans); letter-spacing: 2.2px; color: color-mix(in srgb, var(--text) 62%, transparent); margin-bottom: 12px; }
+.ph::before { width: 6px; height: 6px; margin-right: 10px; }
+.ph::after { background: linear-gradient(90deg, rgba(var(--base-rgb), .3), transparent); }
+.col { gap: 16px; }
+.rows { scrollbar-width: thin; scrollbar-color: rgba(var(--base-rgb), .35) transparent; }
+.row2 { font: 500 13px var(--sans); padding: 8px 0; }
+.row2 .k { font: 600 10.5px var(--sans); letter-spacing: 1.4px; }
+
+/* ---- reading text is sans, with room ---- */
+.msg { font: 400 14.5px/1.62 var(--sans); padding: 12px 16px; border-radius: 14px; letter-spacing: .1px; }
+.msg.setup { font: 400 14px/1.6 var(--sans); padding: 16px 18px; }
+.msg.setup b { font: 700 14.5px var(--sans); letter-spacing: .2px; }
+.msg.setup ol { margin: 10px 0; }
+.msg.setup li { margin: 4px 0; }
+.msg.setup small { font: 400 12px/1.5 var(--sans); margin-top: 8px; }
+.msg.setup button { padding: 9px 18px; border-radius: 999px; font: 600 13px var(--sans); letter-spacing: .2px; background: rgba(var(--c-rgb), .12); transition: background .18s var(--ease), box-shadow .18s var(--ease); }
+.msg.setup button:hover { background: rgba(var(--c-rgb), .22); box-shadow: 0 0 22px rgba(var(--c-rgb), .25); }
+.ai { box-shadow: 0 10px 30px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(var(--hi-rgb), .06); }
+.me { box-shadow: 0 10px 30px rgba(0, 0, 0, .22); }
+.sys { font: 500 12px var(--sans); letter-spacing: .3px; opacity: .85; }
+.confirm button { font: 600 12px var(--sans); letter-spacing: .2px; text-transform: none; padding: 8px 16px; border-radius: 999px; }
+
+/* ---- suggestion chips: sentence case pills ---- */
+#chips { gap: 8px; padding: 4px 2px 6px; }
+#chips button { font: 500 13px var(--sans); letter-spacing: .1px; text-transform: none; padding: 9px 16px; border-radius: 999px; transition: background .18s var(--ease), border-color .18s var(--ease), box-shadow .18s var(--ease), transform .12s var(--ease); }
+#chips button::before { width: 4px; height: 4px; border-radius: 50%; transform: none; }
+
+/* ---- the input bar: one calm, tall control ---- */
+form { gap: 10px; }
+form input { padding: 14px 18px; font: 400 15px var(--sans); border-radius: 14px; }
+form button { font: 600 13px var(--sans); letter-spacing: .3px; text-transform: none; border-radius: 14px; min-width: 76px; transition: background .18s var(--ease), box-shadow .18s var(--ease), transform .12s var(--ease); }
+form button#send, form button[type=submit] { background: var(--c); color: var(--ink); border-color: var(--c); box-shadow: 0 6px 24px rgba(var(--c-rgb), .3); }
+form button#send:hover, form button[type=submit]:hover { filter: brightness(1.1); box-shadow: 0 8px 30px rgba(var(--c-rgb), .45); }
+
+/* ---- left-hand actions and cards ---- */
+.quick button { font: 600 12.5px var(--sans); padding: 10px 12px; border-radius: 10px; text-align: left; transition: color .18s var(--ease), border-color .18s var(--ease), background .18s var(--ease), transform .12s var(--ease); }
+.quick button.wide { font-weight: 700; }
+.qh { font: 600 10.5px var(--sans); letter-spacing: 2px; margin: 12px 0 4px; opacity: .75; }
+.act-card { border-radius: 12px; transition: border-color .18s var(--ease), background .18s var(--ease), transform .12s var(--ease); }
+.act-card b { font: 650 13.5px var(--sans); }
+.act-card small { font: 400 12px var(--sans); }
+.act-card:hover { background: rgba(var(--c-rgb), .08); border-color: rgba(var(--c-rgb), .5); }
+
+/* ---- dialogs ---- */
+dialog:not(.sf-dialog) { border-radius: 18px; box-shadow: 0 30px 90px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(var(--hi-rgb), .12); font-family: var(--sans); }
+dialog:not(.sf-dialog) h3 { font: 700 16px var(--sans); letter-spacing: .4px; text-transform: none; color: var(--text); }
+dialog:not(.sf-dialog) label { font: 600 12px var(--sans); letter-spacing: .3px; text-transform: none; color: color-mix(in srgb, var(--text) 70%, transparent); }
+dialog:not(.sf-dialog) small { font: 400 12.5px/1.55 var(--sans); }
+dialog:not(.sf-dialog) input, dialog:not(.sf-dialog) select, dialog:not(.sf-dialog) textarea { font: 400 14px var(--sans); border-radius: 10px; }
+dialog button, .drow button, .ltools button, .lacts button, .lig button { font-family: var(--sans); font-weight: 600; font-size: 12.5px; letter-spacing: .2px; text-transform: none; border-radius: 999px; }
+.drow button { padding: 10px 18px; }
+.ltools button, .lacts button, .lig button, .lig a { padding: 0 16px; }
+.lig a { font: 600 12.5px var(--sans); letter-spacing: .2px; text-transform: none; border-radius: 999px; }
+
+/* ---- small things ---- */
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: rgba(var(--base-rgb), .3); border-radius: 8px; } ::-webkit-scrollbar-thumb:hover { background: rgba(var(--base-rgb), .55); } ::-webkit-scrollbar-track { background: transparent; }
+::selection { background: rgba(var(--c-rgb), .35); }
+#clickToast { font: 500 13px var(--sans); letter-spacing: .1px; }
+
+/* ---- phones ---- */
+@media (max-width: 560px) {
+  .actions button { font-size: 12px; padding: 8px 4px; }
+  .msg { font-size: 14px; padding: 11px 14px; }
+  form input { padding: 12px 14px; }
+  #clock { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .actions button, #chips button, form button, .quick button, .act-card { transition: none; } }
+
+/* ---- side columns scroll instead of squashing panels ---- */
+.col { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(var(--base-rgb), .3) transparent; padding-right: 2px; }
+.col > .panel { flex-shrink: 0; }
+.col > .panel.grow { flex: 1 0 auto; min-height: 150px; }
+.col .rows, .col .rows * { font-family: var(--sans); }
+.col .rows small { font-size: 12px; line-height: 1.45; }
+.col input { font-family: var(--sans); }
+#verdictBox, #verdictBox *, .col .empty, .col [class*="empty"] { font-family: var(--sans); }
+dialog:not(.sf-dialog) button, dialog:not(.sf-dialog) .lig a { font: 600 12.5px var(--sans); letter-spacing: .2px; text-transform: none; border-radius: 999px; }
+@media (max-width: 560px) { form button { min-width: 52px; padding: 0 12px; } form { gap: 8px; } }
