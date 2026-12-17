@@ -2103,6 +2103,17 @@ test("calendar: understands natural times, repeats, reminders, alarms and .ics r
   assert.deepStrictEqual(J.memo.recall("vision", "blue door"), [], "each workspace keeps its own memory");
   J.store = old;
 }
+{
+  const R = J.shorts.retention;
+  const good = "Nobody opened the red door. Mia counted nine steps to it. \"Don't,\" Ben whispered, but she turned the handle. Inside, a clock ran backwards. Her own name was on every page of the book beside it. Ben grabbed her sleeve and they ran. The door slammed behind them. At dawn the handle was warm. Nobody opened the red door.";
+  const bad = "Hey guys, today we look at a story. It was a very very really long story about a player who just basically walked down the road for a really long time without anything happening to anyone at all today. The player walked. The player walked more. The player kept on walking for a long time. It was fine.";
+  assert.equal(R(good).hard.length, 0);
+  assert.ok(R(good).score > R(bad).score);
+  assert.ok(R(bad).hard.some(x => /greeting/.test(x)));
+  assert.ok(R(bad).soft.some(x => /filler/.test(x)));
+  assert.ok(R(bad).soft.some(x => /never echoes the first/.test(x)));
+  assert.equal(R("Short text.").score, 100);
+}
 console.log(process.exitCode ? "\nSome checks FAILED." : "\nAll " + passed + " checks passed.");
 })();  test("shotspec: story to shots with consistent characters, mapped cameras, deterministic seeds and shots.md", () => {
     const story = J.scenes.normalize({ characters: [{ id: "a", name: "Marta", color: "red", accessory: "hat" }, { id: "b", name: "Odd", color: "blue" }], scenes: [

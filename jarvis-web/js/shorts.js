@@ -46,13 +46,13 @@
   }
   function writerRules(style, sec, ctx) {
     return ctxBlock(ctx) + "You write voice-over scripts for faceless YouTube Shorts about Roblox. Write " + (STYLES[style] || STYLES.emotional) + "\n" +
-      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 8 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
+      CRAFT + "LENGTH: " + plan(sec).lo + " to " + plan(sec).hi + " words, about " + plan(sec).sec + " seconds when spoken. The FIRST sentence is the hook: 8 words or fewer, it makes a stranger stop scrolling. Short spoken sentences, simple words, no stage directions, no emojis, no hashtags, no headings inside the script. Build tension, then a twist or a punchy ending that makes people comment. RETENTION: no greeting and no 'did you know'; start inside the action. Put a reversal or a spoken line around the halfway point so viewers who drifted come back. Vary sentence length (short punches between longer lines, none over 20 words). End on a line of 12 words or fewer that echoes the first line or asks the viewer a pointed question, so the Short loops and people comment. Invent no real usernames, real people or real statistics, never claim Roblox said or did anything, and never present the story as true: it is fiction.\n" +
       "Reply with ONLY a JSON object: {\"title\": \"under 70 characters, curiosity but no lies\", \"script\": \"the full voice-over\", \"description\": \"one line plus a call to comment\", \"summary\": \"one sentence: what happened in this story, for continuity\", \"tags\": [\"5 to 8 single words without #\"], \"scenes\": [\"4 to 6 short notes on what the background footage should show, in order\"]}";
   }
   function animatedRules(style, sec, ctx) {
     return ctxBlock(ctx) + "You write voice-over stories for faceless YouTube Shorts that are ACTED OUT as a cartoon animation. Write " + (STYLES[style] || STYLES.emotional) + "\n" + (style === "whatif" ? whatifRules() : "") +
       CRAFT + "STORY ENGINE: before writing, silently decide the hero's concrete want, the rule or obstacle, the cost of failure, three attempts that escalate, and a reveal that changes the meaning of an earlier detail. The plot must be original, not a shuffled version of a common ghost/egg/secret-box story. Every sentence must do at least one job: raise a question, cause an action, change the stakes, reveal information, or pay off a setup. Use specific names, objects, numbers and choices instead of generic phrases. Include 2 to 4 short lines of natural character dialogue in quotation marks where it helps; the narrator remains the voice-over. The ending must be earned by the events, not a random twist.\n" +
-      "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "9 to 11" : plan(sec).sec <= 45 ? "13 to 16" : "17 to 20") + " SCENES (each one a new shot of about 3 seconds; one short sentence or two per scene). Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
+      "The story is a narrator talking while cartoon characters act. Split it into " + (plan(sec).sec <= 30 ? "9 to 11" : plan(sec).sec <= 45 ? "13 to 16" : "17 to 20") + " SCENES (each one a new shot of about 3 seconds; one short sentence or two per scene). Together the scene texts are " + plan(sec).lo + " to " + plan(sec).hi + " words (about " + plan(sec).sec + " seconds when spoken, no longer). Scene 1 starts with the hook sentence. RETENTION: no greeting and no 'did you know'; start inside the action. Put a reversal or a spoken line around the halfway point so viewers who drifted come back. Vary sentence length (short punches between longer lines, none over 20 words). End on a line of 12 words or fewer that echoes the first line or asks the viewer a pointed question, so the Short loops and people comment. No emojis, no hashtags, no real names or statistics, never claim it is true or that Roblox said anything: it is fiction.\n" +
       "You may ONLY use these names (anything else is replaced):\n" + J.scenes.lib() + "\n" +
       "STORYBOARD QUALITY (miniature film, not slideshow): build a visible cause-and-effect chain. Each scene must show a new event, choice, consequence, clue or reaction; a new background alone does NOT count. Give the hero a physical objective in the opening, show at least three attempts that change the situation, let the obstacle push back, then stage the reveal and payoff as separate visual beats. Characters must interact: approach, hand over, take, point at, protect, block, chase, help or react to another character; do not place everyone facing the viewer in every shot. Use at least 4 backgrounds, 5 distinct actions, 3 meaningful props and 3 camera types when the scene count allows. Avoid adjacent repeated lead actions and avoid using the same camera more than 3 scenes in a row. Make each prop causally relevant, not decorative. Use wide shots to establish geography, medium shots for interaction, close shots for evidence, over-shoulder for discovery and reaction shots after a reversal. At least one scene must show a visible consequence of the previous scene. The climax must be visually larger or closer than the setup. The final image must pay off the hook or create the next episode question. Give each scene an emotional intention expressed through character action. The final scene must not introduce an unrelated object or location.\n" +
       "CALLOUTS: for up to 4 scenes add \"callout\": a 1-to-4-word stamp shown big on screen with the key fact or number of that scene (for example \"1.5 BILLION TIRES\", \"10 SECONDS\", \"NO BRAKES\"); leave it out when a scene has nothing worth stamping.\n" +
@@ -133,6 +133,26 @@
     return j.map(function (x) { return typeof x === "string" ? { idea: x, game: "" } : { idea: String(x && x.idea || "").trim(), game: String(x && x.game || "").trim(), hook: String(x && x.hook || "").trim(), worldRule: String(x && x.worldRule || "").trim(), heroWant: String(x && x.heroWant || "").trim(), episodeEngine: String(x && x.episodeEngine || "").trim(), emotion: String(x && x.emotion || "").trim(), visualSignature: String(x && x.visualSignature || "").trim(), evidenceNote: String(x && x.evidenceNote || "").trim(), scores: x && x.scores || {} }; }).filter(function (x) { return x.idea; }).slice(0, 10);
   }
   function words(s) { return (String(s || "").match(/\S+/g) || []); }
+  // Retention audit: the Shorts feed rewards a clean first line, a turn in the middle, a punchy ending and a reason to replay or comment.
+  var STOPW = /^(the|a|an|and|but|or|so|to|of|in|on|at|it|is|was|i|you|he|she|we|they|my|his|her|their|your|that|this|with|for|not|had|has|have|just|then|there)$/i;
+  function retention(text) {
+    var t = String(text || "").replace(/\s+/g, " ").trim(), sents = t.split(/(?<=[.!?])\s+/).filter(Boolean), wc = words(t).length, hard = [], soft = [];
+    if (wc < 40 || sents.length < 5) return { hard: hard, soft: soft, score: 100 };
+    var first = sents[0], last = sents[sents.length - 1];
+    if (/^(hey|hi|hello|welcome|what's up|today|in this (video|short)|so,? |did you know|have you ever|let me tell you|you won't believe)/i.test(first)) hard.push("opens with a greeting or stock intro; start inside the action");
+    var lens = sents.map(function (x) { return words(x).length; }), mean = lens.reduce(function (a, b) { return a + b; }, 0) / lens.length, sd = Math.sqrt(lens.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / lens.length);
+    if (Math.max.apply(null, lens) > 20) soft.push("one sentence runs past 20 words; split it so the voice never drags");
+    if (sd < 2) soft.push("every sentence is the same length; vary short punches with longer lines for rhythm");
+    var mid = sents.slice(Math.floor(sents.length * 0.35), Math.ceil(sents.length * 0.7)).join(" ");
+    if (!/(\?|\b(but|except|until|instead|then|wrong|never|only|suddenly|turns out|that's when)\b|["“][^"”]{2,}["”])/i.test(mid)) soft.push("the middle has no turn or re-hook; add a reversal, a question or a spoken line around the halfway point");
+    function keys(x) { return words(x).map(function (w) { return w.toLowerCase().replace(/[^a-z0-9']/g, ""); }).filter(function (w) { return w.length > 3 && !STOPW.test(w); }); }
+    var fk = keys(first), lk = keys(last), loop = fk.some(function (w) { return lk.indexOf(w) >= 0; }) || /\?$/.test(last);
+    if (!loop) soft.push("the last line never echoes the first or asks something; end on a callback or a question so viewers replay or comment");
+    if (words(last).length > 12) soft.push("the final line is too long; end on a short punch of 12 words or fewer");
+    var fill = (t.match(/\b(very|really|literally|basically|actually|just)\b/gi) || []).length;
+    if (fill > 3) soft.push("cut filler words (very, really, literally, basically, actually, just)");
+    return { hard: hard, soft: soft, score: Math.max(0, 100 - hard.length * 15 - soft.length * 6) };
+  }
   // Deterministic draft score for comparing revisions; it is a useful gate, not a substitute for human taste.
   function quality(s, sec) {
     var P = plan(sec), text = String(s && s.script || ""), scenes = s && s.story && Array.isArray(s.story.scenes) ? s.story.scenes : [];
@@ -183,6 +203,7 @@
       if (sameCam > 2) penalize(5, "camera repeats for too many consecutive scenes");
       if (scenes.length >= 9 && scenes.filter(function(x){ return (x.chars || []).every(function(c){ return c.act === "stand" || c.act === "talk"; }); }).length > scenes.length * 0.45) penalize(8, "too many scenes are static talking poses");
     }
+    var ret = retention(text); ret.hard.forEach(function (x) { penalize(10, x); }); ret.soft.forEach(function (x) { penalize(3, x); });
     if (dialogue < 2) penalize(3, "add a couple of short character dialogue lines where they improve the story");
     return { score: Math.max(0, Math.round(score)), issues: issues, metrics: { words: wc, sentences: sentences.length, scenes: scenes.length, backgrounds: Object.keys(bgs).length, actions: Object.keys(acts).length, cameras: Object.keys(cams).length, props: Object.keys(props).length, dialogueLines: dialogue, missingObjectProps: missingObjects } };
   }
@@ -225,6 +246,7 @@
     if (/\b(roblox (said|announced|confirmed|banned)|true story|this really happened|real story)\b/i.test(t)) bad.push("claims something real or official");
     stockCheck(t).issues.forEach(function (x) { bad.push(x); });
     fragments(t).forEach(function (x) { bad.push(x); });
+    retention(t).hard.forEach(function (x) { bad.push(x); });
     if (!s || !String(s.title || "").trim()) bad.push("no title");
     // A valid JSON response is not automatically a good animated story.
     if (s && s.story && Array.isArray(s.story.scenes)) {
@@ -329,6 +351,6 @@
     throw new Error("The voice could not be made: " + errs.join(" | "));
   }
 
-  J.shorts = { wavStats: wavStats, whatifRules: whatifRules, wordAt: wordAt, quality: quality, storyJudgeRules: storyJudgeRules, stockCheck: stockCheck, fragments: fragments, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
+  J.shorts = { retention: retention, wavStats: wavStats, whatifRules: whatifRules, wordAt: wordAt, quality: quality, storyJudgeRules: storyJudgeRules, stockCheck: stockCheck, fragments: fragments, parseStoryJudge: parseStoryJudge, seriesRules: seriesRules, parseSeries: parseSeries, ctxBlock: ctxBlock, parsePick: parsePick, hookRules: hookRules, judgeRules: judgeRules, parseHooks: parseHooks, parseJudge: parseJudge, plan: plan, animatedRules: animatedRules, parseStory: parseStory, STYLES: STYLES, VOICES: VOICES, writerRules: writerRules, ideaRules: ideaRules, parseScript: parseScript, parseIdeas: parseIdeas, check: check, splitCaptions: splitCaptions, timeCaptions: timeCaptions, pcmToWav: pcmToWav, findAudio: findAudio, toWav: toWav, speak: speak, jsonOf: jsonOf };
   if (typeof module !== "undefined" && module.exports) module.exports = J;
 })(typeof window !== "undefined" ? window : globalThis);
