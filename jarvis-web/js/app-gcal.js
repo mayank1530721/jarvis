@@ -27,6 +27,11 @@
     const list = (r.items || []).filter(e => e.start && e.start.dateTime && !mine.has(e.id) && !mine.has(e.recurringEventId)).map(e => ({ id: e.id, title: String(e.summary || "(no title)").slice(0, 120), start: Date.parse(e.start.dateTime), end: Date.parse(e.end && e.end.dateTime) || 0 }));
     store.set(GKEY, list); return list;
   }
+  // After an email to a cafe goes out: a reminder in 3 days at 11:00 to check for a reply and follow up once.
+  J.gcalFollowUp = async name => {
+    const d = new Date(); d.setDate(d.getDate() + 3); d.setHours(11, 0, 0, 0); const e = new Date(d.getTime() + 15 * 60000), tz = tzName();
+    return greq("POST", "calendars/primary/events", { summary: "Follow up: " + String(name).slice(0, 80), description: "Check for a reply from " + name + ". If none, send one short follow-up, then stop.", start: { dateTime: d.toISOString(), timeZone: tz }, end: { dateTime: e.toISOString(), timeZone: tz } }, true);
+  };
   J.gcalCache = () => store.get(GKEY, []) || [];
   async function syncAll() {
     const d = CAL.load(); let n = 0;
