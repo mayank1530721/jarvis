@@ -12,7 +12,7 @@
         parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
     { type: "function", function: { name: "remember", description: "Save one short fact about the user to long-term memory (a single plain sentence). Use it when the user asks you to remember something, and also on your own when they tell you something that will matter later: their projects, preferences, plans, deadlines, people in their life, goals. Do not announce it every time. Never save passwords, keys, card numbers or other secrets, and nothing from a private vault chat.",
         parameters: { type: "object", properties: { fact: { type: "string" } }, required: ["fact"] } } },
-    { type: "function", function: { name: "recall_memory", description: "Search everything you have remembered about the user for a topic. Only the most relevant facts are shown to you automatically, so use this when you need something that might be stored.",
+    { type: "function", function: { name: "recall_facts", description: "Search everything you have remembered about the user for a topic. Only the most relevant facts are shown to you automatically, so use this when you need something that might be stored.",
         parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
     { type: "function", function: { name: "set_timer", description: "Set a timer that alerts the user when it ends.",
         parameters: { type: "object", properties: { seconds: { type: "number" }, label: { type: "string" } }, required: ["seconds"] } } },
@@ -559,7 +559,7 @@
       if (r.status === "duplicate") return "Already remembered.";
       S.memories = r.facts; store.set("jarvis.memories", S.memories); renderVitals(); return "Saved.";
     },
-    recall_memory: ({ query }) => {
+    recall_facts: ({ query }) => {
       const hits = J.memory.select(S.memories, query, 12).map(f => f.replace(J.memory.PIN, ""));
       return hits.length ? hits.join("\n") : "Nothing remembered about that.";
     },

@@ -132,7 +132,8 @@
     var res;
     try {
       var body = { model: model, messages: /generativelanguage\.googleapis\.com/i.test(c.base) ? withSignatures(messages) : /api\.mistral\.ai/i.test(c.base) ? mistralSafe(messages) : messages, stream: stream };
-      if (tools && tools.length) { body.tools = tools; body.tool_choice = "auto"; }
+      if (tools && tools.length) { var seenT = {}; tools = tools.filter(function (t) { var n = t && t.function && t.function.name; if (!n || seenT[n]) return !n; seenT[n] = 1; return true; }); body.tools = tools;   // providers such as Gemini reject two tools with one name
+       body.tool_choice = "auto"; }
       if (c.maxTokens) body.max_tokens = c.maxTokens;   // long outputs such as a whole website
       if (c.reasoning && /gpt-oss/i.test(model)) body.reasoning_effort = c.reasoning;   // think harder on code (Groq gpt-oss)
       res = await fetch(c.base.replace(/\/+$/, "") + "/chat/completions", {
