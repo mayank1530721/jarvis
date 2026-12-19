@@ -10,7 +10,7 @@
     if (sum) s += "\nNotes from your earlier conversations with the user (older than the messages below):\n" + sum;
     if (S.memories.length) {
       const pick = J.memory.select(S.memories, S.query, 30).map(f => f.replace(J.memory.PIN, ""));
-      s += "\nThings you remember about the user" + (pick.length < S.memories.length ? " (the " + pick.length + " most relevant of " + S.memories.length + "; use recall_memory to search the rest)" : "") + ":\n- " + pick.join("\n- ");
+      s += "\nThings you remember about the user" + (pick.length < S.memories.length ? " (the " + pick.length + " most relevant of " + S.memories.length + "; use recall_facts to search the rest)" : "") + ":\n- " + pick.join("\n- ");
     }
     return s;
   };
