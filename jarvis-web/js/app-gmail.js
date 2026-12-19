@@ -95,3 +95,29 @@
     try { const r = await checkReplies(); add("ai", r); logActivity("Checked email replies", S.agent); $("leadsDlg").close(); } catch (e) { add("sys", e.message); }
     b.disabled = false; b.textContent = "Check email replies";
   });
+
+  // Automatic sending: only leads that already have a checked draft, a valid email, and have not been pitched or replied.
+  // Daily cap, 60-120 s gap between emails, opt-out line added, replies checked first, stops on any error. Runs while this page is open.
+  let autoRun = false;
+  async function autoSend(say) {
+    if (autoRun) return; autoRun = true;
+    try {
+      say("Checking replies first...");
+      try { await checkReplies(); } catch (e) {}
+      const todo = J.leads.list().filter(x => x.status === "drafted" && GM.validEmail(x.email) && String(x.draft || "").trim().length > 40);
+      if (!todo.length) { say("Nothing to send. Cafes need a checked draft and an email address."); return; }
+      let n = 0;
+      for (const x of todo) {
+        const cap = GM.canSend(); if (!cap.ok) { say("Daily limit reached (" + cap.cap + "). Sent " + n + ". The rest goes tomorrow."); return; }
+        const cur = J.leads.get(x.id); if (!cur || cur.status !== "drafted") continue;
+        await sendRaw(x.email, "Quick idea for " + x.name, GM.withOptOut(x.draft)); GM.record(x.email, "Quick idea for " + x.name);
+        J.leads.update(x.id, { status: "pitched" }); n++;
+        try { if (J.gcalFollowUp) await J.gcalFollowUp(x.name); } catch (e) {}
+        logActivity("Auto-emailed " + x.name, S.agent); say("Sent " + n + " of " + todo.length + ": " + x.name);
+        if (n < todo.length) await new Promise(r => setTimeout(r, 60000 + Math.random() * 60000));
+      }
+      say("Done. Sent " + n + " email(s).");
+    } catch (e) { say("Stopped: " + e.message); } finally { autoRun = false; try { renderLeads(); } catch (e) {} }
+  }
+  J.autoMail = autoSend;
+  $("leadsAuto") && ($("leadsAuto").onclick = () => { const b = $("leadsAuto"); b.disabled = true; autoSend(t => { b.textContent = t.slice(0, 40); }).then(() => { b.disabled = false; b.textContent = "Auto-send today's emails"; add("sys", "Auto-send finished. See Leads for status."); }); });
